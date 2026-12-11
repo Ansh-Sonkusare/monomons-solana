@@ -30,7 +30,7 @@ export default function WalletScreen() {
             <div className="row"><span className="up">Registered</span><span className="dim">· {short(w.publicKey)}</span></div>
           ) : (
             <>
-              <div className="dim">Registering creates your player record and grants {snap?.config?.starterGrant ?? "…"} MONO, enough for your first pulls.</div>
+              <div className="dim">Registering creates your player record and lends you three starter heroes{snap?.config?.starterGrant ? ` plus ${snap.config.starterGrant} MONO` : ""}. Buy MONO below to summon.</div>
               <button className="btn" disabled={busy || !snap?.config} onClick={() => run("Register", () => register(w, snap!))}>Register</button>
             </>
           )}

@@ -144,6 +144,20 @@ fn register_grants_three_loaners_that_stay_off_the_banner_supply() {
     assert_error(w.register(&me), E::AlreadyRegistered);
 }
 
+/// codex M7: a MONO starter grant is farmable with free wallets, so the shipped config grants none.
+/// A new player still gets the three loaners and can play PvE and ranked with them.
+#[test]
+fn with_no_starter_grant_register_mints_no_mono_but_still_lends_the_loaners() {
+    let mut w = World::bare();
+    w.initialize(MONO_PRICE, 0, RESALE_FEE_BPS).unwrap();
+    w.create_roster().unwrap();
+    w.set_loaners([301, 302, 901]).unwrap();
+    let k = w.funded_wallet(0);
+    w.register(&k).unwrap();
+    assert_eq!(w.mono(&k.pubkey()), 0);
+    assert!((0..3).all(|i| w.character(&loaner_pda(&k.pubkey(), i)).loaner));
+}
+
 #[test]
 fn register_needs_the_loaner_accounts_once_loaners_are_set() {
     let mut w = loaner_world();

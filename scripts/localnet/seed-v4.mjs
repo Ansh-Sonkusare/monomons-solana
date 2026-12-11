@@ -34,7 +34,7 @@ if (!(await exists(PDA.config))) {
   log("initialize");
   usdcMint = await spl.createMint(conn, admin, admin.publicKey, null, 6);
   treasury = (await spl.getOrCreateAssociatedTokenAccount(conn, admin, usdcMint, admin.publicKey)).address;
-  await program.methods.initialize(new BN(100_000), new BN(100_000_000), 500, 500, new BN(150))
+  await program.methods.initialize(new BN(100_000), new BN(0), 500, 500, new BN(150))
     .accountsStrict({ admin: admin.publicKey, config: PDA.config, monoMint: PDA.monoMint, arenaVault: PDA.arenaVault, adminMono: spl.getAssociatedTokenAddressSync(PDA.monoMint, admin.publicKey), usdcMint, treasury, tokenProgram: spl.TOKEN_PROGRAM_ID, associatedTokenProgram: spl.ASSOCIATED_TOKEN_PROGRAM_ID, systemProgram: web3.SystemProgram.programId }).rpc();
 }
 let config = await program.account.config.fetch(PDA.config);
@@ -80,7 +80,8 @@ if (!(await exists(PDA.season(SEASON)))) {
   log("season", SEASON);
 }
 
-// Demo players: registered (100 MONO starter grant and the three loaners), plus test USDC to buy more MONO.
+// Demo players: registered (the three loaners; no MONO grant, since free wallets would farm it), plus
+// test USDC, 10 of which buys their first 100 MONO.
 const registered = [];
 for (const kp of [demo, rival]) {
   if (!(await exists(PDA.player(kp.publicKey)))) {
@@ -89,7 +90,9 @@ for (const kp of [demo, rival]) {
     registered.push(kp.publicKey.toBase58());
   }
   const ata = (await spl.getOrCreateAssociatedTokenAccount(conn, admin, usdcMint, kp.publicKey)).address;
-  if ((await spl.getAccount(conn, ata)).amount === 0n) await spl.mintTo(conn, admin, usdcMint, ata, admin, 1_000_000_000);
+  if ((await spl.getAccount(conn, ata)).amount > 0n) continue;
+  await spl.mintTo(conn, admin, usdcMint, ata, admin, 1_000_000_000);
+  await program.methods.buyMono(new BN(100_000_000)).accountsStrict({ player: kp.publicKey, config: PDA.config, playerUsdc: ata, treasury: config.treasury, monoMint: PDA.monoMint, playerMono: spl.getAssociatedTokenAddressSync(PDA.monoMint, kp.publicKey), tokenProgram: spl.TOKEN_PROGRAM_ID }).signers([kp]).rpc();
 }
 log("registered", registered.length, "players");
 

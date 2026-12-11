@@ -15,7 +15,7 @@ Project status, decisions and next steps are in [`docs/STATUS.md`](docs/STATUS.m
 |---|---|---|
 | 01 | `initialize` | Creates the config, the MONO mint and the arena vault |
 | 02 | `create_banner` | Admin creates a banner with four tiers whose odds sum to 10,000 bps |
-| 03 | `register` | Creates the player record and mints the starter grant |
+| 03 | `register` | Creates the player record, lends the three loaners and mints the starter grant (0 in the shipped config) |
 | 04 | `buy_mono` | Pays USDC to the treasury and mints MONO |
 | 05 | `pull` | Burns the pull price and reserves a character against a fresh randomness account |
 | 06 | `reveal` | Anyone reveals; awards the tier (with sold-out fallback) and rolls stats to the puller |

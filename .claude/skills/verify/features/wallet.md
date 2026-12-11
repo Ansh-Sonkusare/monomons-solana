@@ -2,7 +2,7 @@
 
 ## Sub-features
 - Burner or Phantom wallet connect; SOL airdrop button.
-- `register`: creates the player record and grants 100 MONO. The seeded demo and rival players are already registered.
+- `register`: creates the player record and lends the three loaner heroes. The starter grant is 0 (free wallets would farm it). The seeded demo and rival players are already registered.
 - `buy_mono`: 50 MONO for 5 USDC (1 MONO = 0.10 USDC), USDC goes to the treasury. This is the only place the UI shows USDC (the shop's `You pay` line and its not-enough message).
 
 ## How to get to it (user POV)
