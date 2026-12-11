@@ -1913,6 +1913,7 @@ dependencies = [
  "anchor-spl",
  "litesvm",
  "litesvm-token",
+ "solana-account",
  "solana-keypair",
  "solana-signer",
  "solana-transaction",
