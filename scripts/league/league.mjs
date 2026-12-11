@@ -412,16 +412,10 @@ const board = await program.account.leaderboard.fetch(PDA.leaderboard(SEASON));
 const tierNames = ["Bronze", "Silver", "Gold", "Platinum", "Diamond", "Master"];
 const checks = {};
 
-// 1. Conservation: Σ(rating − 1000) equals Σ of the rated deltas, and every equal-K match nets zero.
+// 1. Conservation: every rated match nets zero (one K per match), so Σ(rating − 1000) is 0.
 const sumDev = profiles.reduce((a, x) => a + (x.p.rating - 1000), 0);
-const sumDelta = rated.reduce((a, e) => a + e.delta[0] + e.delta[1], 0);
-const equalK = rated.filter((e) => e.k[0] === e.k[1]);
-const mixedK = rated.filter((e) => e.k[0] !== e.k[1]);
-checks.conservation = {
-  ok: sumDev === sumDelta && equalK.every((e) => e.delta[0] + e.delta[1] === 0),
-  sum_rating_minus_1000: sumDev, sum_rated_deltas: sumDelta, equal_k_matches: equalK.length, equal_k_nonzero: equalK.filter((e) => e.delta[0] + e.delta[1] !== 0).length,
-  mixed_k_matches: mixedK.length, mixed_k_net: mixedK.reduce((a, e) => a + e.delta[0] + e.delta[1], 0),
-};
+const nonzero = rated.filter((e) => e.delta[0] + e.delta[1] !== 0);
+checks.conservation = { ok: sumDev === 0 && nonzero.length === 0, sum_rating_minus_1000: sumDev, matches: rated.length, nonzero_matches: nonzero.length };
 // 2. No double rating: one event per match, and games add up.
 const perMatch = new Map();
 for (const e of rated) perMatch.set(e.arenaMatch.toBase58(), (perMatch.get(e.arenaMatch.toBase58()) ?? 0) + 1);

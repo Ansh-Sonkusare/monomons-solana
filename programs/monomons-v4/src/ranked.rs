@@ -83,20 +83,20 @@ pub struct Settled {
 }
 
 /// Elo for a finished match. `winner` None is a draw; `no_contest` (a repeat opponent, or settled
-/// after the season's grace) sets K = 0 for both. Each side uses its own K, so a provisional player
-/// against an established one is not zero-sum.
+/// after the season's grace) sets K = 0. One K per match, the larger of the two sides' (so 40 when
+/// either side is provisional), gives one delta: side 0 gains what side 1 loses. The delta is clamped
+/// so neither rating leaves 0..=u16::MAX, which keeps the match zero-sum at the bounds too.
 pub fn settle(sides: [Side; 2], winner: Option<u8>, no_contest: bool) -> Settled {
-    let score = |i: u8| match winner {
+    let score = match winner {
         None => rating::DRAW,
-        Some(w) if w == i => rating::WIN,
+        Some(0) => rating::WIN,
         Some(_) => rating::LOSS,
     };
-    let k = sides.map(|s| if no_contest { 0 } else { k_factor(s.games) });
-    let d = [
-        delta(sides[0].rating, sides[1].rating, score(0), k[0]),
-        delta(sides[1].rating, sides[0].rating, score(1), k[1]),
-    ];
-    Settled { k, delta: d, after: [apply(sides[0].rating, d[0]), apply(sides[1].rating, d[1])] }
+    let k = if no_contest { 0 } else { k_factor(sides[0].games).max(k_factor(sides[1].games)) };
+    let [a, b] = sides.map(|s| i32::from(s.rating));
+    let max = i32::from(u16::MAX);
+    let d = i32::from(delta(sides[0].rating, sides[1].rating, score, k)).clamp((-a).max(b - max), (max - a).min(b)) as i16;
+    Settled { k: [k; 2], delta: [d, -d], after: [apply(sides[0].rating, d), apply(sides[1].rating, -d)] }
 }
 
 #[cfg(test)]
@@ -168,17 +168,33 @@ mod tests {
         assert!(!rows.iter().any(|r| r.player == key(100)), "the lowest row dropped off");
     }
 
+    /// codex M3: independent K factors minted rating (+20 / -10) between a provisional and an
+    /// established player. Every settlement must be zero-sum, whatever the K and the bounds.
     #[test]
-    fn settlement_is_zero_sum_for_equal_k_and_not_for_mixed_k() {
+    fn rating_deltas_always_sum_to_zero() {
+        let s = |rating, games| Side { rating, games };
+        for ra in [0u16, 5, 990, 1_000, 1_310, 1_420, 2_500, u16::MAX - 3, u16::MAX] {
+            for rb in [0u16, 7, 1_000, 1_100, 1_800, u16::MAX - 1] {
+                for (ga, gb) in [(0, 0), (0, 25), (25, 0), (30, 30), (19, 20)] {
+                    for winner in [Some(0), Some(1), None] {
+                        let r = settle([s(ra, ga), s(rb, gb)], winner, false);
+                        assert_eq!(r.delta[0] + r.delta[1], 0, "{ra}/{ga} vs {rb}/{gb}, winner {winner:?}: {r:?}");
+                        assert_eq!(i32::from(r.after[0]) + i32::from(r.after[1]), i32::from(ra) + i32::from(rb), "{r:?}");
+                    }
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn settlement_uses_one_k_per_match() {
         let s = |rating, games| Side { rating, games };
         let r = settle([s(1_420, 30), s(1_310, 30)], Some(0), false);
         assert_eq!((r.k, r.delta, r.after), ([20, 20], [7, -7], [1_427, 1_303]));
         let r = settle([s(1_000, 0), s(1_000, 0)], Some(1), false);
         assert_eq!((r.k, r.delta), ([40, 40], [-20, 20]));
         let r = settle([s(1_000, 0), s(1_000, 25)], Some(0), false);
-        assert_eq!((r.k, r.delta), ([40, 20], [20, -10]), "provisional K is not zero-sum");
-        let r = settle([s(1_000, 0), s(1_100, 0)], None, false);
-        assert_eq!(r.delta[0] + r.delta[1], 0);
+        assert_eq!((r.k, r.delta), ([40, 40], [20, -20]), "a provisional side makes the match provisional");
         let r = settle([s(1_000, 0), s(1_100, 0)], Some(0), true);
         assert_eq!((r.k, r.delta, r.after), ([0, 0], [0, 0], [1_000, 1_100]));
     }

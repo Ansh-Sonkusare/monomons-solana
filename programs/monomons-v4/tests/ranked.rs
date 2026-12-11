@@ -297,14 +297,14 @@ fn a_rated_win_is_zero_sum_for_equal_k_and_rates_exactly_once() {
 }
 
 #[test]
-fn provisional_k_is_40_against_an_established_20() {
+fn a_provisional_side_makes_the_match_k_40_for_both() {
     let mut r = Ranked::new();
     let (p, key) = r.paired();
     r.edit::<RankedProfile>(&profile_pda(&p[1].pubkey()), |x| x.games = 25);
     r.forfeit(&p, &key, 1);
     r.rate(&key).unwrap();
     let (a, b) = (r.profile(&p[0].pubkey()), r.profile(&p[1].pubkey()));
-    assert_eq!((a.rating, b.rating), (1_020, 990), "provisional winner +20, established loser -10");
+    assert_eq!((a.rating, b.rating), (1_020, 980), "one K per match: +20 / -20");
     assert!(a.provisional() && !b.provisional());
 }
 
@@ -434,7 +434,7 @@ fn a_played_ranked_match_rates_its_winner_and_the_board_orders_by_rating() {
         assert_eq!(r.profile(player).rating, *rating);
     }
     assert_eq!(board[0], (win, 1_020));
-    assert_eq!(board[1], (q[1].pubkey(), 1_010), "an established winner gains K = 20 / 2");
+    assert_eq!(board[1], (q[1].pubkey(), 1_020), "a provisional loser makes the match K = 40, and a tie keeps the earlier row first");
     assert_eq!(board[2..], [(lose, 980), (q[0].pubkey(), 980)], "a tie keeps the earlier row first");
 }
 
