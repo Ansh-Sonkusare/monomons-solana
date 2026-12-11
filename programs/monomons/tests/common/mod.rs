@@ -499,9 +499,9 @@ impl World {
             escrow: escrow_pda(&battle_key),
             arena_vault: arena_vault(),
             challenger_char: b.challenger_char,
-            opponent_char: b.opponent_char,
+            opponent_char: (b.opponent_char != Pubkey::default()).then_some(b.opponent_char),
             challenger_mono: ata(&b.challenger, &mono_mint()),
-            opponent_mono: ata(&b.opponent, &mono_mint()),
+            opponent_mono: (b.opponent != Pubkey::default()).then(|| ata(&b.opponent, &mono_mint())),
             challenger: b.challenger,
             token_program: token::ID,
         };

@@ -287,12 +287,13 @@ pub struct TakeTurn<'info> {
     pub arena_vault: Box<Account<'info, TokenAccount>>,
     #[account(mut, address = battle.challenger_char @ MonomonsError::WrongBattleAccount)]
     pub challenger_char: Box<Account<'info, Character>>,
+    /// `Option` so a battle with no opponent yet reaches the handler and fails with `NotActive`.
     #[account(mut, address = battle.opponent_char @ MonomonsError::WrongBattleAccount)]
-    pub opponent_char: Box<Account<'info, Character>>,
+    pub opponent_char: Option<Box<Account<'info, Character>>>,
     #[account(mut, token::authority = battle.challenger)]
     pub challenger_mono: Box<Account<'info, TokenAccount>>,
     #[account(mut, token::authority = battle.opponent)]
-    pub opponent_mono: Box<Account<'info, TokenAccount>>,
+    pub opponent_mono: Option<Box<Account<'info, TokenAccount>>>,
     /// CHECK: receives the battle's rent.
     #[account(mut, address = battle.challenger @ MonomonsError::WrongBattleAccount)]
     pub challenger: UncheckedAccount<'info>,
@@ -310,8 +311,11 @@ pub fn take_turn(mut ctx: Context<TakeTurn>, mv: u8) -> Result<()> {
     let mover = if side == CHALLENGER { battle.challenger } else { battle.opponent };
     require_keys_eq!(mover, a.player.key(), MonomonsError::NotYourTurn);
     require!(Clock::get()?.slot <= battle.deadline_slot, MonomonsError::TurnExpired);
+    let (Some(opponent_char), Some(opponent_mono)) = (a.opponent_char.as_mut(), a.opponent_mono.as_ref()) else {
+        return err!(MonomonsError::WrongBattleAccount);
+    };
 
-    let stats = [a.challenger_char.stats, a.opponent_char.stats];
+    let stats = [a.challenger_char.stats, opponent_char.stats];
     combat::apply(battle, &stats, side, Move::try_from(mv)?)?;
 
     let Some(winner) = combat::winner(battle) else {
@@ -326,9 +330,9 @@ pub fn take_turn(mut ctx: Context<TakeTurn>, mv: u8) -> Result<()> {
         token_program: &a.token_program,
         rent_to: a.challenger.to_account_info(),
     };
-    let winner_mono = if winner == CHALLENGER { &a.challenger_mono } else { &a.opponent_mono };
+    let winner_mono = if winner == CHALLENGER { &a.challenger_mono } else { opponent_mono };
     let payout = pot.settle_pvp(battle.wager, winner_mono.to_account_info())?;
-    finish(battle, &pot, &mut [&mut a.challenger_char, &mut a.opponent_char], winner, payout)
+    finish(battle, &pot, &mut [&mut a.challenger_char, opponent_char], winner, payout)
 }
 
 // ---------- PvE ----------
