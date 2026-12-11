@@ -1,11 +1,10 @@
 use anchor_lang::prelude::*;
 use anchor_spl::token::{self, Burn, Mint, Token, TokenAccount};
 
-use crate::constants::ABANDON_SLOTS;
 use crate::errors::MonomonsError;
 use crate::gacha;
 use crate::randomness;
-use crate::randomness::{SlotHash, TARGET_DELAY};
+use crate::randomness::SlotHash;
 use crate::state::{Banner, Character, Config, Pity, Pull};
 use crate::types::MULTI;
 
@@ -35,8 +34,7 @@ pub struct PullCtx<'info> {
         bump
     )]
     pub pity: Box<Account<'info, Pity>>,
-    /// One randomness request gives exactly one pull: the pull PDA is seeded by it. With SlotHashes
-    /// the client passes any unused key instead.
+    /// Seeded by any unused key the client picks, so one key gives exactly one pull.
     #[account(
         init,
         payer = player,
@@ -45,7 +43,7 @@ pub struct PullCtx<'info> {
         bump
     )]
     pub pull: Box<Account<'info, Pull>>,
-    /// CHECK: Switchboard: parsed by `randomness::commit`. SlotHashes: only a seed.
+    /// CHECK: only its key, which seeds the pull.
     pub randomness_account: UncheckedAccount<'info>,
     #[account(mut, seeds = [b"mono_mint"], bump)]
     pub mono_mint: Box<Account<'info, Mint>>,
@@ -55,12 +53,12 @@ pub struct PullCtx<'info> {
     pub system_program: Program<'info, System>,
 }
 
-/// `count` is 1 or 10. A 10-pull is one pull: one randomness account, one reveal.
+/// `count` is 1 or 10. A 10-pull is one pull: one target slot, one reveal.
 pub fn pull(mut ctx: Context<PullCtx>, count: u8) -> Result<()> {
     let a = &mut ctx.accounts;
     require!(count == 1 || count == MULTI, MonomonsError::BadPullCount);
     let clock = Clock::get()?;
-    let target_slot = randomness::commit(a.config.randomness_source, &a.randomness_account)?;
+    let target_slot = randomness::target()?;
 
     let banner = &mut a.banner;
     require!(
@@ -114,14 +112,13 @@ pub struct Reveal<'info> {
     pub banner: Box<Account<'info, Banner>>,
     #[account(mut, seeds = [b"pity", banner.key().as_ref(), puller.key().as_ref()], bump = pity.bump)]
     pub pity: Box<Account<'info, Pity>>,
-    /// Seeded by the randomness account, so the randomness passed here is the one stored at pull time.
     #[account(mut, seeds = [b"pull", randomness_account.key().as_ref()], bump = pull.bump)]
     pub pull: Box<Account<'info, Pull>>,
-    /// CHECK: Switchboard: parsed by `randomness::value`. SlotHashes: only the pull's seed.
+    /// CHECK: only its key, which seeds the pull.
     pub randomness_account: UncheckedAccount<'info>,
     pub system_program: Program<'info, System>,
-    /// CHECK: SlotHashes pulls only; `randomness::slot_hash` checks the address.
-    pub slot_hashes: Option<UncheckedAccount<'info>>,
+    /// CHECK: `randomness::slot_hash` checks the address.
+    pub slot_hashes: UncheckedAccount<'info>,
 }
 
 /// Creates the character PDA at `info` (which may already hold lamports) and writes `data` into it.
@@ -159,8 +156,7 @@ pub fn reveal<'info>(mut ctx: Context<'info, Reveal<'info>>) -> Result<()> {
     let a = &mut ctx.accounts;
     require!(!a.pull.revealed, MonomonsError::AlreadyRevealed);
     let pull_key = a.pull.key();
-    let sysvar = a.slot_hashes.as_ref().map(|s| s.to_account_info());
-    let value = randomness::value(&a.randomness_account, sysvar.as_ref(), a.pull.target_slot, &pull_key)?;
+    let value = randomness::value(&a.slot_hashes, a.pull.target_slot, &pull_key)?;
     let count = a.pull.count;
     require!(ctx.remaining_accounts.len() == count as usize, MonomonsError::WrongCharacterAccount);
 
@@ -214,36 +210,6 @@ pub fn reveal<'info>(mut ctx: Context<'info, Reveal<'info>>) -> Result<()> {
     Ok(())
 }
 
-/// A pull the oracle never revealed would freeze the player's pity and the banner's reserved supply.
-/// After `ABANDON_SLOTS` anyone can release it. There is no refund: a refund would mint MONO.
-#[derive(Accounts)]
-pub struct AbandonPull<'info> {
-    pub caller: Signer<'info>,
-    #[account(mut, address = pull.banner)]
-    pub banner: Box<Account<'info, Banner>>,
-    #[account(mut, seeds = [b"pity", banner.key().as_ref(), pull.player.as_ref()], bump = pity.bump)]
-    pub pity: Box<Account<'info, Pity>>,
-    #[account(mut, seeds = [b"pull", randomness_account.key().as_ref()], bump = pull.bump)]
-    pub pull: Box<Account<'info, Pull>>,
-    /// CHECK: only its key, which seeds the pull.
-    pub randomness_account: UncheckedAccount<'info>,
-}
-
-pub fn abandon_pull(ctx: Context<AbandonPull>) -> Result<()> {
-    let a = ctx.accounts;
-    require!(!a.pull.revealed, MonomonsError::AlreadyRevealed);
-    let due = a.pull.pulled_slot.checked_add(ABANDON_SLOTS).ok_or(ProgramError::ArithmeticOverflow)?;
-    require!(Clock::get()?.slot >= due, MonomonsError::NotAbandonable);
-    a.banner.pending = a
-        .banner
-        .pending
-        .checked_sub(a.pull.count as u32)
-        .ok_or(ProgramError::ArithmeticOverflow)?;
-    a.pity.in_flight = None;
-    a.pull.revealed = true;
-    Ok(())
-}
-
 /// Anyone may call. A SlotHashes pull whose target hash has aged out of the sysvar (512 slots) can
 /// never be revealed, so it is forfeited. A skipped target is not forfeited: see `RerollPull`.
 /// The pull closes to the player, the banner's reserved supply and the player's pity `in_flight` are
@@ -267,7 +233,7 @@ pub struct ForfeitPull<'info> {
 pub fn forfeit_pull(ctx: Context<ForfeitPull>) -> Result<()> {
     let a = ctx.accounts;
     require!(!a.pull.revealed, MonomonsError::AlreadyRevealed);
-    let target = a.pull.target_slot.ok_or(MonomonsError::WrongRandomness)?;
+    let target = a.pull.target_slot;
     require!(
         Clock::get()?.slot > target && matches!(randomness::slot_hash(&a.slot_hashes, target)?, SlotHash::Missing),
         MonomonsError::NotExpired
@@ -296,12 +262,12 @@ pub struct RerollPull<'info> {
 pub fn reroll_pull(ctx: Context<RerollPull>) -> Result<()> {
     let a = ctx.accounts;
     require!(!a.pull.revealed, MonomonsError::AlreadyRevealed);
-    let target = a.pull.target_slot.ok_or(MonomonsError::WrongRandomness)?;
+    let target = a.pull.target_slot;
     let slot = Clock::get()?.slot;
     require!(
         slot > target && matches!(randomness::slot_hash(&a.slot_hashes, target)?, SlotHash::Skipped),
         MonomonsError::NotSkipped
     );
-    a.pull.target_slot = Some(slot.checked_add(TARGET_DELAY).ok_or(ProgramError::ArithmeticOverflow)?);
+    a.pull.target_slot = randomness::target()?;
     Ok(())
 }

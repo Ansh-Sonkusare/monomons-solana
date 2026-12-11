@@ -1,8 +1,7 @@
 #![allow(dead_code, clippy::result_large_err)]
 //! Shared LiteSVM world for the Monomons integration tests.
 //!
-//! Switchboard is faked by writing accounts with the Switchboard On-Demand owner and the
-//! `RandomnessAccountData` layout, so the program runs exactly the code it runs on devnet.
+//! Randomness is the SlotHashes sysvar, which the tests write directly (`set_slot_hashes`).
 
 use anchor_lang::{
     error::ERROR_CODE_OFFSET, prelude::Pubkey, solana_program::instruction::Instruction,
@@ -259,45 +258,28 @@ impl World {
 
     // ---------- randomness ----------
 
-    /// A fresh Switchboard randomness account: committed in the previous slot, not yet revealed.
+    /// An unused key to seed a pull.
     pub fn new_randomness(&mut self) -> Pubkey {
-        let key = Pubkey::new_unique();
-        let seed_slot = self.slot() - 1;
-        self.write_randomness(&key, seed_slot, 0, [0; 32]);
-        key
+        Pubkey::new_unique()
     }
 
-    /// The oracle reveals `value` for `key` in the next slot, and the clock moves there.
-    pub fn reveal_randomness(&mut self, key: &Pubkey, value: [u8; 32]) {
-        self.warp(1);
-        let seed_slot = self.read_seed_slot(key);
-        let slot = self.slot();
-        self.write_randomness(key, seed_slot, slot, value);
+    /// The block for `target` is produced with `hash`, and the clock moves past it if needed.
+    pub fn produce_slot(&mut self, target: u64, hash: [u8; 32]) {
+        if self.slot() <= target {
+            self.warp(target + 1 - self.slot());
+        }
+        self.set_slot_hashes(&[(target, hash)]);
     }
 
-    pub fn write_randomness(&mut self, key: &Pubkey, seed_slot: u64, reveal_slot: u64, value: [u8; 32]) {
-        let mut data = vec![0u8; randomness::LEN];
-        data[..8].copy_from_slice(&randomness::DISCRIMINATOR);
-        data[104..112].copy_from_slice(&seed_slot.to_le_bytes());
-        data[144..152].copy_from_slice(&reveal_slot.to_le_bytes());
-        data[152..184].copy_from_slice(&value);
-        self.svm
-            .set_account(
-                *key,
-                Account {
-                    lamports: 10_000_000,
-                    data,
-                    owner: randomness::SWITCHBOARD_DEVNET,
-                    executable: false,
-                    rent_epoch: 0,
-                },
-            )
-            .unwrap();
+    /// The pull seeded by `key` becomes revealable with its target slot's hash set to `hash`.
+    pub fn reveal_randomness(&mut self, key: &Pubkey, hash: [u8; 32]) {
+        let target = self.pull_account(key).target_slot;
+        self.produce_slot(target, hash);
     }
 
-    fn read_seed_slot(&self, key: &Pubkey) -> u64 {
-        let d = self.svm.get_account(key).unwrap().data;
-        u64::from_le_bytes(d[104..112].try_into().unwrap())
+    /// The value `reveal` reads for the pull seeded by `key` once its target slot's hash is `hash`.
+    pub fn pull_value(&self, key: &Pubkey, hash: [u8; 32]) -> [u8; 32] {
+        solana_sha256_hasher::hashv(&[&hash, pull_pda(key).as_ref()]).to_bytes()
     }
 
     // ---------- IX-01 .. IX-04 ----------
@@ -496,7 +478,7 @@ impl World {
             pull: pull_pda(randomness),
             randomness_account: *randomness,
             system_program: system_program::ID,
-            slot_hashes: self.pull_account(randomness).target_slot.map(|_| randomness::SLOT_HASHES),
+            slot_hashes: randomness::SLOT_HASHES,
         };
         self.send_remaining(revealer, &[], accounts, chars, instruction::Reveal {})
     }
@@ -505,11 +487,6 @@ impl World {
     pub fn set_slot_hashes(&mut self, entries: &[(u64, [u8; 32])]) {
         let entries: Vec<_> = entries.iter().map(|(s, h)| (*s, solana_hash::Hash::new_from_array(*h))).collect();
         self.svm.set_sysvar(&solana_slot_hashes::SlotHashes::new(&entries));
-    }
-
-    pub fn set_randomness_source(&mut self, signer: &Keypair, source: RandomnessSource) -> TransactionResult {
-        let accounts = accounts::SetRandomnessSource { admin: signer.pubkey(), config: config_pda(), system_program: system_program::ID };
-        self.send(signer, accounts, instruction::SetRandomnessSource { source })
     }
 
     pub fn forfeit_pull(&mut self, caller: &Keypair, player: &Pubkey, banner_id: u64, ticket: &Pubkey) -> TransactionResult {
@@ -529,20 +506,7 @@ impl World {
         self.send(caller, accounts, instruction::RerollPull {})
     }
 
-    pub fn abandon_pull(&mut self, caller: &Keypair, banner_id: u64, randomness: &Pubkey) -> TransactionResult {
-        let banner = banner_pda(banner_id);
-        let player = self.pull_account(randomness).player;
-        let accounts = accounts::AbandonPull {
-            caller: caller.pubkey(),
-            banner,
-            pity: pity_pda(&banner, &player),
-            pull: pull_pda(randomness),
-            randomness_account: *randomness,
-        };
-        self.send(caller, accounts, instruction::AbandonPull {})
-    }
-
-    /// Pull `count`, oracle reveals `value`, anyone reveals. Returns the pull's randomness account.
+    /// Pull `count`, the target slot's hash is `hash`, the player reveals. Returns the pull's randomness account.
     pub fn pull_and_reveal(&mut self, player: &Keypair, banner_id: u64, count: u8, value: [u8; 32]) -> Pubkey {
         let rnd = self.new_randomness();
         self.pull(player, banner_id, &rnd, count).unwrap();
@@ -726,19 +690,19 @@ impl World {
         self.send(player, accounts, instruction::StartPve { wager })
     }
 
-    pub fn commit_pve_turn(&mut self, player: &Keypair, character: &Pubkey, mv: Move, randomness: &Pubkey) -> TransactionResult {
+    pub fn commit_pve_turn(&mut self, player: &Keypair, character: &Pubkey, mv: Move) -> TransactionResult {
         let accounts = accounts::CommitPveTurn {
             player: player.pubkey(),
             config: config_pda(),
             battle: battle_pda(character),
             character: *character,
             hero: self.hero_of(character),
-            randomness_account: *randomness,
         };
         self.send(player, accounts, instruction::CommitPveTurn { mv })
     }
 
-    pub fn resolve_pve_turn(&mut self, resolver: &Keypair, character: &Pubkey, randomness: &Pubkey) -> TransactionResult {
+    /// `sysvar` is the account passed as SlotHashes (normally `randomness::SLOT_HASHES`).
+    pub fn resolve_pve_turn(&mut self, resolver: &Keypair, character: &Pubkey, sysvar: &Pubkey) -> TransactionResult {
         let battle_key = battle_pda(character);
         let b = self.battle(&battle_key);
         let enemy: Enemy = self.fetch(&b.enemy);
@@ -746,7 +710,7 @@ impl World {
             resolver: resolver.pubkey(),
             config: config_pda(),
             battle: battle_key,
-            randomness_account: *randomness,
+            slot_hashes: *sysvar,
             escrow: escrow_pda(&battle_key),
             arena_vault: arena_vault(),
             character: b.challenger_char,
@@ -760,13 +724,13 @@ impl World {
         self.send(resolver, accounts, instruction::ResolvePveTurn {})
     }
 
-    /// One full PvE round: commit `mv`, the oracle reveals `value`, then the player resolves.
-    pub fn pve_round(&mut self, player: &Keypair, character: &Pubkey, mv: Move, value: [u8; 32]) -> TransactionResult {
-        let rnd = self.new_randomness();
-        self.commit_pve_turn(player, character, mv, &rnd)?;
-        self.reveal_randomness(&rnd, value);
+    /// One full PvE round: commit `mv`, the target slot's hash is `hash`, then the player resolves.
+    pub fn pve_round(&mut self, player: &Keypair, character: &Pubkey, mv: Move, hash: [u8; 32]) -> TransactionResult {
+        self.commit_pve_turn(player, character, mv)?;
+        let target = self.battle(&battle_pda(character)).pending_target_slot;
+        self.produce_slot(target, hash);
         let resolver = player.insecure_clone();
-        self.resolve_pve_turn(&resolver, character, &rnd)
+        self.resolve_pve_turn(&resolver, character, &randomness::SLOT_HASHES)
     }
 
     pub fn claim_timeout(&mut self, claimer: &Keypair, challenger_char: &Pubkey) -> TransactionResult {

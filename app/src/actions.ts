@@ -160,7 +160,7 @@ export async function startPve(w: Wallet, c: Character, e: Enemy, wager: number)
 export async function pveRound(w: Wallet, s: Snapshot, b: Battle, move: MoveName, stage: Stage): Promise<Finished | null> {
   const c = s.characters.get(b.challengerChar.toBase58())!;
   stage("Committing");
-  await send(w, [await m.commitPveTurn(mv(move)).accountsStrict({ player: w.publicKey, config: PDA.config, battle: b.pk, character: b.challengerChar, hero: PDA.hero(c.heroId), randomnessAccount: SLOT_HASHES }).instruction()]);
+  await send(w, [await m.commitPveTurn(mv(move)).accountsStrict({ player: w.publicKey, config: PDA.config, battle: b.pk, character: b.challengerChar, hero: PDA.hero(c.heroId) }).instruction()]);
   return resolvePve(w, s, b, stage);
 }
 
@@ -171,7 +171,7 @@ export async function resolvePve(w: Wallet, s: Snapshot, b: Battle, stage: Stage
   const battle = await acc.battle.fetch(b.pk);
   await waitPast(Number(battle.pendingTargetSlot), stage);
   stage("Resolving");
-  const ix = await m.resolvePveTurn().accountsStrict({ resolver: w.publicKey, config: PDA.config, battle: b.pk, randomnessAccount: SLOT_HASHES, escrow: PDA.escrow(b.pk), arenaVault: PDA.arenaVault, character: b.challengerChar, hero: PDA.hero(c.heroId), enemy: e.pk, enemyHero: PDA.hero(e.heroId), playerMono: monoOf(b.challenger), challenger: b.challenger, tokenProgram: TOKEN.tokenProgram }).instruction();
+  const ix = await m.resolvePveTurn().accountsStrict({ resolver: w.publicKey, config: PDA.config, battle: b.pk, slotHashes: SLOT_HASHES, escrow: PDA.escrow(b.pk), arenaVault: PDA.arenaVault, character: b.challengerChar, hero: PDA.hero(c.heroId), enemy: e.pk, enemyHero: PDA.hero(e.heroId), playerMono: monoOf(b.challenger), challenger: b.challenger, tokenProgram: TOKEN.tokenProgram }).instruction();
   return finishedIn(await send(w, [ix]));
 }
 

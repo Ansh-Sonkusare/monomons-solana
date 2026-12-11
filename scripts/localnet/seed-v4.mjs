@@ -68,11 +68,6 @@ for (const e of ENEMIES) {
   log("enemy", e.enemyId);
 }
 
-// A local validator keeps the SlotHashes sysvar, and there is no Switchboard oracle here.
-if (!("slotHashes" in config.randomnessSource)) {
-  await program.methods.setRandomnessSource({ slotHashes: {} }).accountsStrict({ admin: admin.publicKey, config: PDA.config, systemProgram: web3.SystemProgram.programId }).rpc();
-  log("randomness source: SlotHashes");
-}
 if (!config.loaners) {
   await program.methods.setLoaners(LOANERS).accountsStrict({ admin: admin.publicKey, config: PDA.config })
     .remainingAccounts(LOANERS.map((id) => ({ pubkey: PDA.hero(id), isWritable: false, isSigner: false }))).rpc();

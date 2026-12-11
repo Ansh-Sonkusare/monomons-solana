@@ -12,7 +12,6 @@ pub enum MonomonsError {
     ZeroCost,
     SoldOut,
     NotEnoughMono,
-    RandomnessAlreadyRevealed,
     WrongPuller,
     RandomnessNotReady,
     AlreadyRevealed,
@@ -54,7 +53,6 @@ pub enum MonomonsError {
     PullInFlight,
     /// A character account passed to reveal is not the PDA for its index.
     WrongCharacterAccount,
-    NotAbandonable,
     /// The hero's rarity is above the enemy's `max_rarity`.
     RarityTooHigh,
     NotExpired,

@@ -72,20 +72,12 @@ pub mod monomons_v4 {
         instructions::pull::reveal(ctx)
     }
 
-    pub fn abandon_pull(ctx: Context<AbandonPull>) -> Result<()> {
-        instructions::pull::abandon_pull(ctx)
-    }
-
     pub fn forfeit_pull(ctx: Context<ForfeitPull>) -> Result<()> {
         instructions::pull::forfeit_pull(ctx)
     }
 
     pub fn reroll_pull(ctx: Context<RerollPull>) -> Result<()> {
         instructions::pull::reroll_pull(ctx)
-    }
-
-    pub fn set_randomness_source(ctx: Context<SetRandomnessSource>, source: RandomnessSource) -> Result<()> {
-        instructions::setup::set_randomness_source(ctx, source)
     }
 
     pub fn list(ctx: Context<List>, price: u64) -> Result<()> {

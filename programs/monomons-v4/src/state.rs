@@ -19,18 +19,6 @@ pub struct Config {
     /// The three 3★ heroes `register` grants as loaners. `None` until the admin calls `set_loaners`.
     pub loaners: Option<[u16; 3]>,
     pub bump: u8,
-    /// Where `pull` and `commit_pve_turn` get randomness. Last, so a config one byte shorter is
-    /// grown by `set_randomness_source`.
-    pub randomness_source: RandomnessSource,
-}
-
-#[derive(AnchorSerialize, AnchorDeserialize, Clone, Copy, PartialEq, Eq, Debug, Default, InitSpace)]
-pub enum RandomnessSource {
-    /// Switchboard On-Demand. A zero byte, so a grown config reads as Switchboard.
-    #[default]
-    Switchboard,
-    /// The SlotHashes sysvar: the hash of the slot `TARGET_DELAY` slots after the commit.
-    SlotHashes,
 }
 
 #[account]
@@ -161,7 +149,7 @@ pub struct Pity {
     pub bump: u8,
 }
 
-/// ["pull", randomness_account]
+/// ["pull", randomness_account]: the client picks any unused key to seed it.
 #[account]
 #[derive(InitSpace)]
 pub struct Pull {
@@ -172,8 +160,8 @@ pub struct Pull {
     pub pulled_slot: u64,
     pub revealed: bool,
     pub bump: u8,
-    /// SlotHashes pulls: the slot whose hash reveals this pull. `None` for Switchboard.
-    pub target_slot: Option<u64>,
+    /// The slot whose hash reveals this pull.
+    pub target_slot: u64,
 }
 
 /// ["character", pull, index u8], or ["loaner", player, index u8]. Stats and kit come from
@@ -230,9 +218,8 @@ pub struct Battle {
     pub duel: Duel,
     pub deadline_slot: u64,
     pub pending_move: Move,
-    pub pending_randomness: Pubkey,
-    /// SlotHashes PvE rounds: the slot whose hash resolves the pending move. `None` for Switchboard.
-    pub pending_target_slot: Option<u64>,
+    /// The slot whose hash resolves the pending move; 0 when no move is pending.
+    pub pending_target_slot: u64,
     pub winner: u8,
     pub bump: u8,
 }

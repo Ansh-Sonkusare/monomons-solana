@@ -1,10 +1,11 @@
 //! LiteSVM tests for the v4 instructions: heroes, banners, pity pulls, reveal and ability combat.
-//! Randomness is faked the way the v3 tests do it (a Switchboard-shaped account written into the SVM).
+//! Randomness is the SlotHashes sysvar, written directly by the tests.
 mod common;
 
 use common::*;
 use monomons_v4::errors::MonomonsError as E;
 use monomons_v4::gacha::draw_many;
+use monomons_v4::randomness::SLOT_HASHES;
 use monomons_v4::state::*;
 use monomons_v4::types::*;
 use solana_signer::Signer;
@@ -227,16 +228,6 @@ fn pull_needs_the_mono() {
     assert_error(w.pull(&p, 1, &rnd, 1), E::NotEnoughMono);
 }
 
-#[test]
-fn pull_rejects_randomness_that_is_already_revealed() {
-    let mut w = World::with_banner();
-    let p = w.player(0);
-    let rnd = w.new_randomness();
-    w.reveal_randomness(&rnd, [1; 32]);
-    w.warp(1);
-    assert_error(w.pull(&p, 1, &rnd, 1), E::RandomnessAlreadyRevealed);
-}
-
 // ---------- reveal ----------
 
 /// What the pure functions award for `value`, from the banner and pity as stored right now.
@@ -257,13 +248,17 @@ fn reveal_a_single_pull_mints_the_drawn_hero() {
     let p = w.player(0);
     let rnd = w.new_randomness();
     w.pull(&p, 1, &rnd, 1).unwrap();
-    w.reveal_randomness(&rnd, value_for_roll(0));
-    let (heroes, serials, banner, pity) = expected(&w, &p.pubkey(), value_for_roll(0), 1);
+    let hash = (0..=u16::MAX)
+        .map(|i| [i as u8, (i >> 8) as u8].repeat(16).try_into().unwrap())
+        .find(|h| w.hero(expected(&w, &p.pubkey(), w.pull_value(&rnd, *h), 1).0[0]).rarity == Rarity::Five)
+        .unwrap();
+    w.reveal_randomness(&rnd, hash);
+    let (heroes, serials, banner, pity) = expected(&w, &p.pubkey(), w.pull_value(&rnd, hash), 1);
     w.reveal(&p, &p.pubkey(), 1, &rnd).unwrap();
     let c = w.character(&character_pda(&pull_pda(&rnd), 0));
     assert_eq!((c.hero_id, c.serial, c.owner), (heroes[0], serials[0], p.pubkey()));
     assert_eq!((c.banner, c.listed, c.in_battle), (banner_pda(1), false, false));
-    assert_eq!(w.hero(c.hero_id).rarity, Rarity::Five, "a roll of 0 is a 5-star");
+    assert_eq!(w.hero(c.hero_id).rarity, Rarity::Five);
     assert_eq!(w.banner(1).slots(), banner.slots());
     assert_eq!(w.banner(1).pending, 0);
     let after = w.pity(1, &p.pubkey());
@@ -275,11 +270,10 @@ fn reveal_a_single_pull_mints_the_drawn_hero() {
 fn reveal_a_ten_pull_matches_draw_many_and_keeps_serials_unique() {
     let mut w = World::with_banner();
     let p = w.player(0);
-    let value = [42; 32];
     let rnd = w.new_randomness();
     w.pull(&p, 1, &rnd, 10).unwrap();
-    w.reveal_randomness(&rnd, value);
-    let (heroes, serials, banner, pity) = expected(&w, &p.pubkey(), value, 10);
+    w.reveal_randomness(&rnd, [42; 32]);
+    let (heroes, serials, banner, pity) = expected(&w, &p.pubkey(), w.pull_value(&rnd, [42; 32]), 10);
     assert_eq!(heroes.len(), 10);
     w.reveal(&p, &p.pubkey(), 1, &rnd).unwrap();
     for i in 0..10u8 {
@@ -320,12 +314,14 @@ fn reveal_names_the_real_puller() {
 }
 
 #[test]
-fn reveal_waits_for_the_oracle() {
+fn reveal_waits_for_the_target_slot() {
     let mut w = World::with_banner();
     let p = w.player(0);
     let rnd = w.new_randomness();
     w.pull(&p, 1, &rnd, 1).unwrap();
-    w.warp(1);
+    let target = w.pull_account(&rnd).target_slot;
+    w.warp(target - w.slot());
+    w.set_slot_hashes(&[(target - 1, [1; 32])]);
     assert_error(w.reveal(&p, &p.pubkey(), 1, &rnd), E::RandomnessNotReady);
 }
 
@@ -400,44 +396,6 @@ fn reveal_frees_the_pity_for_the_next_pull() {
     w.pull_and_reveal(&p, 1, 1, [5; 32]);
     let rnd = w.new_randomness();
     w.pull(&p, 1, &rnd, 1).unwrap();
-}
-
-// ---------- abandon_pull ----------
-
-#[test]
-fn abandon_waits_then_releases_supply_and_pity_without_a_refund() {
-    let mut w = World::with_banner();
-    let p = w.player(10 * UNIT);
-    let rnd = w.new_randomness();
-    w.pull(&p, 1, &rnd, 10).unwrap();
-    w.buy_mono(&p, 100 * UNIT).unwrap();
-    let anyone = w.wallet();
-    assert_error(w.abandon_pull(&anyone, 1, &rnd), E::NotAbandonable);
-    w.warp(monomons_v4::constants::ABANDON_SLOTS);
-    w.abandon_pull(&anyone, 1, &rnd).unwrap();
-    assert_eq!(w.banner(1).pending, 0);
-    assert_eq!(w.pity(1, &p.pubkey()).in_flight, None);
-    assert!(w.pull_account(&rnd).revealed);
-    assert_eq!(w.mono(&p.pubkey()), 100 * UNIT, "the burned MONO is not refunded: only the bought MONO is there");
-    assert_eq!(w.pity(1, &p.pubkey()).track, PityTrack::default(), "pity did not advance");
-    let again = w.new_randomness();
-    w.pull(&p, 1, &again, 1).unwrap();
-}
-
-#[test]
-fn abandon_and_reveal_exclude_each_other() {
-    let mut w = World::with_banner();
-    let p = w.player(0);
-    let rnd = w.pull_and_reveal(&p, 1, 1, [5; 32]);
-    w.warp(monomons_v4::constants::ABANDON_SLOTS);
-    assert_error(w.abandon_pull(&p, 1, &rnd), E::AlreadyRevealed);
-
-    let rnd2 = w.new_randomness();
-    w.pull(&p, 1, &rnd2, 1).unwrap();
-    w.warp(monomons_v4::constants::ABANDON_SLOTS);
-    w.abandon_pull(&p, 1, &rnd2).unwrap();
-    let chars = [character_pda(&pull_pda(&rnd2), 0)];
-    assert_error(w.reveal_with(&p, &p.pubkey(), 1, &rnd2, &chars), E::AlreadyRevealed);
 }
 
 // ---------- create_enemy ----------
@@ -602,47 +560,47 @@ fn start_pve_checks_wager_range_and_rarity() {
 
 #[test]
 fn a_pve_round_applies_the_move_then_the_enemy_vrf_move() {
-    let (mut w, p, c) = pve_world();
-    w.start_pve(&p, &c, 1, 5 * UNIT).unwrap();
-    w.pve_round(&p, &c, Move::Basic, [1; 32]).unwrap();
-    let b = w.battle(&battle_pda(&c));
+    let b = (0..64u8)
+        .find_map(|i| {
+            let (mut w, p, c) = pve_world();
+            w.start_pve(&p, &c, 1, 5 * UNIT).unwrap();
+            w.pve_round(&p, &c, Move::Basic, [i; 32]).unwrap();
+            let b = w.battle(&battle_pda(&c));
+            (b.duel.sides[1].hp == 100 - (28 - 5)).then_some(b)
+        })
+        .expect("some round lands 103's basic against 10 def unguarded");
     assert_eq!(b.status, Status::Active);
-    assert_eq!(b.duel.sides[1].hp, 100 - (28 - 5), "103's basic against 10 def");
     assert!(b.duel.turns >= 2, "the enemy answered");
-    assert_eq!(b.pending_randomness, anchor_lang::prelude::Pubkey::default());
+    assert_eq!(b.pending_target_slot, 0);
 }
 
 #[test]
 fn commit_checks_the_move_resources_and_the_player() {
     let (mut w, p, c) = pve_world();
     w.start_pve(&p, &c, 1, UNIT).unwrap();
-    let rnd = w.new_randomness();
-    assert_error(w.commit_pve_turn(&p, &c, Move::Burst, &rnd), E::NotEnoughEnergy);
+    assert_error(w.commit_pve_turn(&p, &c, Move::Burst), E::NotEnoughEnergy);
     let other = w.player(0);
-    assert_error(w.commit_pve_turn(&other, &c, Move::Basic, &rnd), E::NotYourTurn);
-    w.reveal_randomness(&rnd, [1; 32]);
-    w.warp(1);
-    assert_error(w.commit_pve_turn(&p, &c, Move::Basic, &rnd), E::RandomnessAlreadyRevealed);
-    let fresh = w.new_randomness();
-    w.commit_pve_turn(&p, &c, Move::Basic, &fresh).unwrap();
-    assert_eq!(w.battle(&battle_pda(&c)).status, Status::AwaitingRandomness);
+    assert_error(w.commit_pve_turn(&other, &c, Move::Basic), E::NotYourTurn);
+    w.commit_pve_turn(&p, &c, Move::Basic).unwrap();
+    let b = w.battle(&battle_pda(&c));
+    assert_eq!(b.status, Status::AwaitingRandomness);
+    assert!(b.pending_target_slot > w.slot(), "the round waits on a slot nobody has seen yet");
 }
 
 #[test]
-fn resolve_needs_a_commit_the_right_randomness_and_a_reveal() {
+fn resolve_needs_a_commit_the_sysvar_and_the_target_slot() {
     let (mut w, p, c) = pve_world();
     w.start_pve(&p, &c, 1, UNIT).unwrap();
-    let rnd = w.new_randomness();
-    assert_error(w.resolve_pve_turn(&p, &c, &rnd), E::WrongRandomness);
-    w.commit_pve_turn(&p, &c, Move::Basic, &rnd).unwrap();
+    assert_error(w.resolve_pve_turn(&p, &c, &SLOT_HASHES), E::NotAwaitingRandomness);
+    w.commit_pve_turn(&p, &c, Move::Basic).unwrap();
     let wrong = w.new_randomness();
-    w.reveal_randomness(&wrong, [1; 32]);
     assert_error(w.resolve_pve_turn(&p, &c, &wrong), E::WrongRandomness);
-    assert_error(w.resolve_pve_turn(&p, &c, &rnd), E::RandomnessNotReady);
-    w.reveal_randomness(&rnd, [1; 32]);
+    assert_error(w.resolve_pve_turn(&p, &c, &SLOT_HASHES), E::RandomnessNotReady);
+    let target = w.battle(&battle_pda(&c)).pending_target_slot;
+    w.produce_slot(target, [1; 32]);
     let anyone = w.wallet();
-    w.resolve_pve_turn(&anyone, &c, &rnd).unwrap();
-    assert_error(w.resolve_pve_turn(&anyone, &c, &rnd), E::WrongRandomness);
+    w.resolve_pve_turn(&anyone, &c, &SLOT_HASHES).unwrap();
+    assert_error(w.resolve_pve_turn(&anyone, &c, &SLOT_HASHES), E::NotAwaitingRandomness);
 }
 
 fn play_pve_to_the_end(w: &mut World, p: &solana_keypair::Keypair, c: &anchor_lang::prelude::Pubkey) {

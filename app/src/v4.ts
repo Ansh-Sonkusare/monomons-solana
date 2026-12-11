@@ -56,7 +56,7 @@ export type Status = "open" | "active" | "awaitingRandomness" | "finished";
 export const MAX_TURNS = 120;
 export type Battle = {
   pk: PublicKey; mode: Mode; status: Status; challenger: PublicKey; challengerChar: PublicKey; opponent: PublicKey; opponentChar: PublicKey;
-  target: PublicKey | null; enemy: PublicKey; wager: number; duel: Duel; deadlineSlot: number; pendingMove: string; pendingRandomness: PublicKey; pendingTargetSlot: number | null;
+  target: PublicKey | null; enemy: PublicKey; wager: number; duel: Duel; deadlineSlot: number; pendingMove: string; pendingTargetSlot: number;
 };
 export type Enemy = { pk: PublicKey; enemyId: number; heroId: number; rewardBps: number; minWager: number; maxWager: number; maxStars: Stars };
 export type Character = { pk: PublicKey; owner: PublicKey; banner: PublicKey; heroId: number; serial: number; listed: boolean; inBattle: boolean };
@@ -84,7 +84,7 @@ const toBanner = (pk: PublicKey, a: any): Banner => ({
   pending: a.pending,
 });
 const toBattle = ({ publicKey, account: a }: any): Battle => ({
-  ...a, pk: publicKey, mode: variant(a.mode), status: variant(a.status), wager: Number(a.wager) / UNIT, deadlineSlot: Number(a.deadlineSlot), pendingMove: variant(a.pendingMove), pendingTargetSlot: a.pendingTargetSlot === null ? null : Number(a.pendingTargetSlot),
+  ...a, pk: publicKey, mode: variant(a.mode), status: variant(a.status), wager: Number(a.wager) / UNIT, deadlineSlot: Number(a.deadlineSlot), pendingMove: variant(a.pendingMove), pendingTargetSlot: Number(a.pendingTargetSlot),
 });
 const toEnemy = ({ publicKey, account: a }: any): Enemy => ({
   pk: publicKey, enemyId: Number(a.enemyId), heroId: a.heroId, rewardBps: a.rewardBps, minWager: Number(a.minWager) / UNIT, maxWager: Number(a.maxWager) / UNIT, maxStars: STARS[variant(a.maxRarity)],

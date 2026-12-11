@@ -361,8 +361,7 @@
         {
           "name": "pull",
           "docs": [
-            "One randomness request gives exactly one pull: the pull PDA is seeded by it. With SlotHashes",
-            "the client passes any unused key instead."
+            "Seeded by any unused key the client picks, so one key gives exactly one pull."
           ],
           "writable": true
         },
@@ -422,9 +421,6 @@
         },
         {
           "name": "pull",
-          "docs": [
-            "Seeded by the randomness account, so the randomness passed here is the one stored at pull time."
-          ],
           "writable": true
         },
         {
@@ -434,43 +430,7 @@
           "name": "system_program"
         },
         {
-          "name": "slot_hashes",
-          "optional": true
-        }
-      ],
-      "args": []
-    },
-    {
-      "name": "abandon_pull",
-      "discriminator": [
-        164,
-        254,
-        114,
-        218,
-        59,
-        71,
-        120,
-        95
-      ],
-      "accounts": [
-        {
-          "name": "caller",
-          "signer": true
-        },
-        {
-          "name": "banner",
-          "writable": true
-        },
-        {
-          "name": "pity",
-          "writable": true
-        },
-        {
-          "name": "pull",
-          "writable": true
-        },
-        {
-          "name": "randomness_account"
+          "name": "slot_hashes"
         }
       ],
       "args": []
@@ -532,46 +492,6 @@
         }
       ],
       "args": []
-    },
-    {
-      "name": "set_randomness_source",
-      "discriminator": [
-        211,
-        136,
-        252,
-        240,
-        143,
-        148,
-        245,
-        106
-      ],
-      "accounts": [
-        {
-          "name": "admin",
-          "writable": true,
-          "signer": true
-        },
-        {
-          "name": "config",
-          "docs": [
-            "parsed until it is grown, so the handler grows it, then parses it and checks the admin."
-          ],
-          "writable": true
-        },
-        {
-          "name": "system_program"
-        }
-      ],
-      "args": [
-        {
-          "name": "source",
-          "type": {
-            "defined": {
-              "name": "RandomnessSource"
-            }
-          }
-        }
-      ]
     },
     {
       "name": "list",
@@ -1101,9 +1021,6 @@
         },
         {
           "name": "hero"
-        },
-        {
-          "name": "randomness_account"
         }
       ],
       "args": [
@@ -1142,7 +1059,7 @@
           "writable": true
         },
         {
-          "name": "randomness_account"
+          "name": "slot_hashes"
         },
         {
           "name": "escrow",
@@ -2204,17 +2121,11 @@
             }
           },
           {
-            "name": "pending_randomness",
-            "type": "pubkey"
-          },
-          {
             "name": "pending_target_slot",
             "docs": [
-              "SlotHashes PvE rounds: the slot whose hash resolves the pending move. `None` for Switchboard."
+              "The slot whose hash resolves the pending move; 0 when no move is pending."
             ],
-            "type": {
-              "option": "u64"
-            }
+            "type": "u64"
           },
           {
             "name": "winner",
@@ -2371,18 +2282,6 @@
           {
             "name": "bump",
             "type": "u8"
-          },
-          {
-            "name": "randomness_source",
-            "docs": [
-              "Where `pull` and `commit_pve_turn` get randomness. Last, so a config one byte shorter is",
-              "grown by `set_randomness_source`."
-            ],
-            "type": {
-              "defined": {
-                "name": "RandomnessSource"
-              }
-            }
           }
         ]
       }
@@ -2953,7 +2852,7 @@
     {
       "name": "Pull",
       "docs": [
-        "[\"pull\", randomness_account]"
+        "[\"pull\", randomness_account]: the client picks any unused key to seed it."
       ],
       "type": {
         "kind": "struct",
@@ -2989,11 +2888,9 @@
           {
             "name": "target_slot",
             "docs": [
-              "SlotHashes pulls: the slot whose hash reveals this pull. `None` for Switchboard."
+              "The slot whose hash reveals this pull."
             ],
-            "type": {
-              "option": "u64"
-            }
+            "type": "u64"
           }
         ]
       }
@@ -3081,20 +2978,6 @@
           {
             "name": "bump",
             "type": "u8"
-          }
-        ]
-      }
-    },
-    {
-      "name": "RandomnessSource",
-      "type": {
-        "kind": "enum",
-        "variants": [
-          {
-            "name": "Switchboard"
-          },
-          {
-            "name": "SlotHashes"
           }
         ]
       }
@@ -4222,274 +4105,266 @@
     },
     {
       "code": 6009,
-      "name": "RandomnessAlreadyRevealed"
-    },
-    {
-      "code": 6010,
       "name": "WrongPuller"
     },
     {
-      "code": 6011,
+      "code": 6010,
       "name": "RandomnessNotReady"
     },
     {
-      "code": 6012,
+      "code": 6011,
       "name": "AlreadyRevealed"
     },
     {
-      "code": 6013,
+      "code": 6012,
       "name": "NotOwner"
     },
     {
-      "code": 6014,
+      "code": 6013,
       "name": "AlreadyListed"
     },
     {
-      "code": 6015,
+      "code": 6014,
       "name": "ZeroPrice"
     },
     {
-      "code": 6016,
+      "code": 6015,
       "name": "NotSeller"
     },
     {
-      "code": 6017,
+      "code": 6016,
       "name": "PriceChanged"
     },
     {
-      "code": 6018,
+      "code": 6017,
       "name": "BuyingOwnListing"
     },
     {
-      "code": 6019,
+      "code": 6018,
       "name": "NotListed"
     },
     {
-      "code": 6020,
+      "code": 6019,
       "name": "CharacterListed"
     },
     {
-      "code": 6021,
+      "code": 6020,
       "name": "AlreadyInBattle"
     },
     {
-      "code": 6022,
+      "code": 6021,
       "name": "ZeroWager"
     },
     {
-      "code": 6023,
+      "code": 6022,
       "name": "NotChallenger"
     },
     {
-      "code": 6024,
+      "code": 6023,
       "name": "NotOpen"
     },
     {
-      "code": 6025,
+      "code": 6024,
       "name": "NotTarget"
     },
     {
-      "code": 6026,
+      "code": 6025,
       "name": "OwnChallenge"
     },
     {
-      "code": 6027,
+      "code": 6026,
       "name": "NotYourTurn"
     },
     {
-      "code": 6028,
+      "code": 6027,
       "name": "TurnExpired"
     },
     {
-      "code": 6029,
+      "code": 6028,
       "name": "NotActive"
     },
     {
-      "code": 6030,
+      "code": 6029,
       "name": "WagerOutOfRange"
     },
     {
-      "code": 6031,
+      "code": 6030,
       "name": "WrongRandomness"
     },
     {
-      "code": 6032,
+      "code": 6031,
       "name": "NotAwaitingRandomness"
     },
     {
-      "code": 6033,
+      "code": 6032,
       "name": "SkillOnCooldown"
     },
     {
-      "code": 6034,
+      "code": 6033,
       "name": "NotEnoughEnergy"
     },
     {
-      "code": 6035,
+      "code": 6034,
       "name": "BattleOver"
     },
     {
-      "code": 6036,
+      "code": 6035,
       "name": "BadAbility"
     },
     {
-      "code": 6037,
+      "code": 6036,
       "name": "BadRoster"
     },
     {
-      "code": 6038,
+      "code": 6037,
       "name": "WrongHeroDef"
     },
     {
-      "code": 6039,
+      "code": 6038,
       "name": "BadWindow"
     },
     {
-      "code": 6040,
+      "code": 6039,
       "name": "BadPullCount"
     },
     {
-      "code": 6041,
+      "code": 6040,
       "name": "BannerNotOpen"
     },
     {
-      "code": 6042,
+      "code": 6041,
       "name": "PullInFlight"
     },
     {
-      "code": 6043,
+      "code": 6042,
       "name": "WrongCharacterAccount"
     },
     {
-      "code": 6044,
-      "name": "NotAbandonable"
-    },
-    {
-      "code": 6045,
+      "code": 6043,
       "name": "RarityTooHigh"
     },
     {
-      "code": 6046,
+      "code": 6044,
       "name": "NotExpired"
     },
     {
-      "code": 6047,
+      "code": 6045,
       "name": "WrongBattleAccount"
     },
     {
-      "code": 6048,
+      "code": 6046,
       "name": "BadConstellation"
     },
     {
-      "code": 6049,
+      "code": 6047,
       "name": "NotSameHero"
     },
     {
-      "code": 6050,
+      "code": 6048,
       "name": "SameCharacter"
     },
     {
-      "code": 6051,
+      "code": 6049,
       "name": "MaxConstellation"
     },
     {
-      "code": 6052,
+      "code": 6050,
       "name": "LoanerLocked"
     },
     {
-      "code": 6053,
+      "code": 6051,
       "name": "BadLoaners"
     },
     {
-      "code": 6054,
+      "code": 6052,
       "name": "WrongBanner"
     },
     {
-      "code": 6055,
+      "code": 6053,
       "name": "NotInMatch"
     },
     {
-      "code": 6056,
+      "code": 6054,
       "name": "WrongPhase"
     },
     {
-      "code": 6057,
+      "code": 6055,
       "name": "AlreadyCommitted"
     },
     {
-      "code": 6058,
+      "code": 6056,
       "name": "PhaseExpired"
     },
     {
-      "code": 6059,
+      "code": 6057,
       "name": "BadReveal"
     },
     {
-      "code": 6060,
+      "code": 6058,
       "name": "BadBring"
     },
     {
-      "code": 6061,
+      "code": 6059,
       "name": "BadSession"
     },
     {
-      "code": 6062,
+      "code": 6060,
       "name": "BadSwitch"
     },
     {
-      "code": 6063,
+      "code": 6061,
       "name": "TargetSkipped"
     },
     {
-      "code": 6064,
+      "code": 6062,
       "name": "RandomnessExpired"
     },
     {
-      "code": 6065,
+      "code": 6063,
       "name": "NotSkipped"
     },
     {
-      "code": 6066,
+      "code": 6064,
       "name": "NotRated"
     },
     {
-      "code": 6067,
+      "code": 6065,
       "name": "AlreadyRated"
     },
     {
-      "code": 6068,
+      "code": 6066,
       "name": "NotRanked"
     },
     {
-      "code": 6069,
+      "code": 6067,
       "name": "SeasonClosed"
     },
     {
-      "code": 6070,
+      "code": 6068,
       "name": "WrongBucket"
     },
     {
-      "code": 6071,
+      "code": 6069,
       "name": "QueueFull"
     },
     {
-      "code": 6072,
+      "code": 6070,
       "name": "Busy"
     },
     {
-      "code": 6073,
+      "code": 6071,
       "name": "NotQueued"
     },
     {
-      "code": 6074,
+      "code": 6072,
       "name": "NotYourEntry"
     },
     {
-      "code": 6075,
+      "code": 6073,
       "name": "WrongPair"
     },
     {
-      "code": 6076,
+      "code": 6074,
       "name": "WrongProfile"
     }
   ],

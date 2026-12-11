@@ -1,7 +1,7 @@
-//! The SlotHashes randomness source: `set_randomness_source`, pull, reveal, `forfeit_pull`, `reroll_pull` and PvE rounds.
+//! The SlotHashes randomness source: pull, reveal, `forfeit_pull`, `reroll_pull` and PvE rounds.
 mod common;
 
-use anchor_lang::{prelude::Pubkey, AccountDeserialize, Discriminator, Space};
+use anchor_lang::prelude::Pubkey;
 use common::*;
 use monomons_v4::{errors::MonomonsError as E, gacha::draw_many, randomness::SLOT_HASHES, state::*, types::*};
 use solana_account::Account;
@@ -11,10 +11,7 @@ use solana_signer::Signer;
 const HASH: [u8; 32] = [42; 32];
 
 fn slot_hashes_world() -> World {
-    let mut w = World::with_banner();
-    let admin = w.admin.insecure_clone();
-    w.set_randomness_source(&admin, RandomnessSource::SlotHashes).unwrap();
-    w
+    World::with_banner()
 }
 
 fn expected_value(hash: [u8; 32], key: &Pubkey) -> [u8; 32] {
@@ -28,48 +25,17 @@ fn pull(w: &mut World, player: &Keypair, count: u8) -> Pubkey {
 }
 
 fn target_slot(w: &World, ticket: &Pubkey) -> u64 {
-    w.pull_account(ticket).target_slot.unwrap()
+    w.pull_account(ticket).target_slot
 }
 
 #[test]
-fn set_randomness_source_is_admin_only_and_defaults_to_switchboard() {
-    let mut w = World::with_banner();
-    assert_eq!(w.config().randomness_source, RandomnessSource::Switchboard);
-    let stranger = w.wallet();
-    assert_error(w.set_randomness_source(&stranger, RandomnessSource::SlotHashes), E::NotAdmin);
-    assert_eq!(w.config().randomness_source, RandomnessSource::Switchboard);
-}
-
-#[test]
-fn set_randomness_source_grows_a_config_written_without_it() {
-    let mut w = World::with_banner();
-    let key = config_pda();
-    let mut acc = w.svm.get_account(&key).unwrap();
-    let before = w.config();
-    acc.data.truncate(acc.data.len() - 1);
-    acc.lamports = w.svm.minimum_balance_for_rent_exemption(acc.data.len());
-    w.svm.set_account(key, Account { ..acc }).unwrap();
-
-    let admin = w.admin.insecure_clone();
-    w.set_randomness_source(&admin, RandomnessSource::SlotHashes).unwrap();
-
-    let acc = w.svm.get_account(&key).unwrap();
-    assert_eq!(acc.data.len(), 8 + Config::INIT_SPACE);
-    assert_eq!(acc.lamports, w.svm.minimum_balance_for_rent_exemption(acc.data.len()));
-    assert_eq!(&acc.data[..8], Config::DISCRIMINATOR);
-    let after = Config::try_deserialize(&mut acc.data.as_slice()).unwrap();
-    assert_eq!(after.randomness_source, RandomnessSource::SlotHashes);
-    assert_eq!((after.admin, after.treasury, after.loaners, after.bump), (before.admin, before.treasury, before.loaners, before.bump));
-}
-
-#[test]
-fn pull_targets_two_slots_ahead_without_a_switchboard_account() {
+fn pull_targets_two_slots_ahead() {
     let mut w = slot_hashes_world();
     let p = w.player(0);
     let slot = w.slot();
     let ticket = pull(&mut w, &p, 10);
     let pulled = w.pull_account(&ticket);
-    assert_eq!(pulled.target_slot, Some(slot + 2));
+    assert_eq!(pulled.target_slot, slot + 2);
     assert_eq!((pulled.randomness, pulled.count), (ticket, 10));
     assert_eq!(w.mono(&p.pubkey()), GRANT - 10 * PULL_PRICE);
     assert_eq!(w.banner(1).pending, 10);
@@ -234,13 +200,6 @@ fn reroll_is_refused_unless_the_target_is_provably_skipped() {
     w.set_slot_hashes(&[(target, HASH)]);
     w.reveal(&p, &p.pubkey(), 1, &ticket).unwrap();
     assert_error(w.reroll_pull(&p, &ticket), E::AlreadyRevealed);
-
-    let mut w = World::with_banner();
-    let p = w.player(0);
-    let rnd = w.new_randomness();
-    w.pull(&p, 1, &rnd, 1).unwrap();
-    w.warp(600);
-    assert_error(w.reroll_pull(&p, &rnd), E::WrongRandomness);
 }
 
 #[test]
@@ -258,7 +217,7 @@ fn an_aged_out_target_is_forfeited_not_rerolled() {
 }
 
 #[test]
-fn forfeit_is_refused_for_revealed_wrong_player_and_switchboard_pulls() {
+fn forfeit_is_refused_for_revealed_and_wrong_player_pulls() {
     let mut w = slot_hashes_world();
     let p = w.player(0);
     let other = w.player(1);
@@ -275,17 +234,10 @@ fn forfeit_is_refused_for_revealed_wrong_player_and_switchboard_pulls() {
     w.warp(600);
     w.set_slot_hashes(&[(w.slot() - 1, [9; 32])]);
     assert_error(w.forfeit_pull(&p, &other.pubkey(), 1, &second), E::WrongPuller);
-
-    let mut w = World::with_banner();
-    let p = w.player(0);
-    let rnd = w.new_randomness();
-    w.pull(&p, 1, &rnd, 1).unwrap();
-    w.warp(600);
-    assert_error(w.forfeit_pull(&p, &p.pubkey(), 1, &rnd), E::WrongRandomness);
 }
 
 #[test]
-fn a_switchboard_pull_ignores_a_passed_sysvar_and_a_slot_hashes_pull_needs_it() {
+fn reveal_needs_the_slot_hashes_sysvar() {
     let mut w = slot_hashes_world();
     let p = w.player(0);
     let ticket = pull(&mut w, &p, 1);
@@ -301,7 +253,7 @@ fn a_switchboard_pull_ignores_a_passed_sysvar_and_a_slot_hashes_pull_needs_it() 
         pull: pull_pda(&ticket),
         randomness_account: ticket,
         system_program: anchor_lang::system_program::ID,
-        slot_hashes: None,
+        slot_hashes: ticket,
     };
     let chars = [character_pda(&pull_pda(&ticket), 0)];
     assert_error(w.send_remaining(&p, &[], accounts, &chars, monomons_v4::instruction::Reveal {}), E::WrongRandomness);
@@ -314,17 +266,8 @@ fn pve_world() -> (World, Keypair, Pubkey) {
     w.create_enemy(1, 901, 5_000, UNIT, 10 * UNIT, Rarity::Five).unwrap();
     let p = w.player(0);
     let c = w.grant_character(&p.pubkey(), 103);
-    let admin = w.admin.insecure_clone();
-    w.set_randomness_source(&admin, RandomnessSource::SlotHashes).unwrap();
     w.start_pve(&p, &c, 1, 5 * UNIT).unwrap();
     (w, p, c)
-}
-
-#[test]
-fn pve_commit_needs_the_slot_hashes_sysvar() {
-    let (mut w, p, c) = pve_world();
-    let rnd = w.new_randomness();
-    assert_error(w.commit_pve_turn(&p, &c, Move::Basic, &rnd), E::WrongRandomness);
 }
 
 #[test]
@@ -332,11 +275,10 @@ fn a_pve_round_resolves_from_the_target_slot_hash() {
     let (mut w, p, c) = pve_world();
     let battle_key = battle_pda(&c);
     let slot = w.slot();
-    w.commit_pve_turn(&p, &c, Move::Basic, &SLOT_HASHES).unwrap();
+    w.commit_pve_turn(&p, &c, Move::Basic).unwrap();
     let committed = w.battle(&battle_key);
     assert_eq!(committed.status, Status::AwaitingRandomness);
-    assert_eq!(committed.pending_target_slot, Some(slot + 2));
-    assert_eq!(committed.pending_randomness, SLOT_HASHES);
+    assert_eq!(committed.pending_target_slot, slot + 2);
 
     let anyone = w.wallet();
     w.warp(2);
@@ -348,7 +290,7 @@ fn a_pve_round_resolves_from_the_target_slot_hash() {
     w.resolve_pve_turn(&anyone, &c, &SLOT_HASHES).unwrap();
     let b = w.battle(&battle_key);
     assert_eq!(b.status, Status::Active);
-    assert_eq!(b.pending_target_slot, None);
+    assert_eq!(b.pending_target_slot, 0);
     assert!(b.duel.sides[1].hp < 100, "the player's basic landed (the enemy's reply depends on the battle key)");
     assert!(b.duel.turns >= 2, "the enemy answered");
 }
@@ -357,7 +299,7 @@ fn a_pve_round_resolves_from_the_target_slot_hash() {
 fn an_expired_pve_commit_ends_by_timeout() {
     let (mut w, p, c) = pve_world();
     let slot = w.slot();
-    w.commit_pve_turn(&p, &c, Move::Basic, &SLOT_HASHES).unwrap();
+    w.commit_pve_turn(&p, &c, Move::Basic).unwrap();
     w.warp(600);
     w.set_slot_hashes(&[(w.slot() - 1, HASH)]);
     let anyone = w.wallet();
@@ -366,4 +308,27 @@ fn an_expired_pve_commit_ends_by_timeout() {
     w.claim_timeout(&anyone, &c).unwrap();
     assert!(!w.exists(&battle_pda(&c)));
     assert!(!w.character(&c).in_battle);
+}
+
+// ---------- review fixes ----------
+
+/// codex H1: a Switchboard request seeded last slot and already revealed passed `pull`'s freshness
+/// check, so its known value decided the pull in the same slot. v4 reads SlotHashes only, so an
+/// account's contents never decide a pull and the reveal waits for a future slot.
+#[test]
+fn an_already_revealed_switchboard_account_cannot_decide_a_pull() {
+    let mut w = World::with_banner();
+    let p = w.player(0);
+    let known = Pubkey::new_unique();
+    let slot = w.slot();
+    let mut data = vec![0u8; 8 + 32 * 3 + 8 + 32 + 8 + 32 + 96 + 128];
+    data[..8].copy_from_slice(&[10, 66, 229, 135, 220, 239, 217, 114]);
+    data[104..112].copy_from_slice(&(slot - 1).to_le_bytes());
+    data[144..152].copy_from_slice(&slot.to_le_bytes());
+    data[152..184].copy_from_slice(&[7; 32]);
+    let owner = Pubkey::from_str_const("Aio4gaXjXzJNVLtzwtNVmSqGKpANtXhybbkhtAC94ji2");
+    w.svm.set_account(known, Account { lamports: 10_000_000, data, owner, executable: false, rent_epoch: 0 }).unwrap();
+    w.pull(&p, 1, &known, 1).unwrap();
+    assert!(w.reveal(&p, &p.pubkey(), 1, &known).is_err(), "a pull was revealed in its own slot from a value known before it was sent");
+    assert!(!w.exists(&character_pda(&pull_pda(&known), 0)));
 }
