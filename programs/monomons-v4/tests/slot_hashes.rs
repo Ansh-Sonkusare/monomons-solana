@@ -3,7 +3,7 @@ mod common;
 
 use anchor_lang::prelude::Pubkey;
 use common::*;
-use monomons_v4::{errors::MonomonsError as E, gacha::draw_many, randomness::SLOT_HASHES, state::*, types::*};
+use monomons_v4::{errors::MonomonsError as E, gacha::draw_many, randomness::{SLOT_HASHES, TARGET_DELAY as D}, state::*, types::*};
 use solana_account::Account;
 use solana_keypair::Keypair;
 use solana_signer::Signer;
@@ -28,14 +28,28 @@ fn target_slot(w: &World, ticket: &Pubkey) -> u64 {
     w.pull_account(ticket).target_slot
 }
 
+/// opus L4: a target 2 slots out sits inside the committing leader's own 4-slot window, so one
+/// leader could both land the commit and grind or skip the target. The target is a later leader's.
 #[test]
-fn pull_targets_two_slots_ahead() {
+fn the_target_slot_belongs_to_a_later_leader_window() {
     let mut w = slot_hashes_world();
     let p = w.player(0);
-    let slot = w.slot();
+    for _ in 0..4 {
+        let ticket = pull(&mut w, &p, 1);
+        let (slot, target) = (w.slot(), w.pull_account(&ticket).target_slot);
+        assert!(target >= slot + 8 && target / 4 > slot / 4 + 1, "commit at {slot} targets {target}");
+        w.reveal_randomness(&ticket, HASH);
+        w.reveal(&p, &p.pubkey(), 1, &ticket).unwrap();
+        w.warp(1);
+    }
+}
+
+#[test]
+fn pull_reserves_supply_and_burns_the_mono() {
+    let mut w = slot_hashes_world();
+    let p = w.player(0);
     let ticket = pull(&mut w, &p, 10);
     let pulled = w.pull_account(&ticket);
-    assert_eq!(pulled.target_slot, slot + 2);
     assert_eq!((pulled.randomness, pulled.count), (ticket, 10));
     assert_eq!(w.mono(&p.pubkey()), GRANT - 10 * PULL_PRICE);
     assert_eq!(w.banner(1).pending, 10);
@@ -48,7 +62,7 @@ fn reveal_is_refused_until_the_target_slot_has_passed() {
     let ticket = pull(&mut w, &p, 1);
     let target = target_slot(&w, &ticket);
     w.set_slot_hashes(&[(target, HASH)]);
-    w.warp(2);
+    w.warp(D);
     assert_eq!(w.slot(), target);
     assert_error(w.reveal(&p, &p.pubkey(), 1, &ticket), E::RandomnessNotReady);
     assert_eq!(w.banner(1).pending, 1);
@@ -61,7 +75,7 @@ fn a_ten_pull_reveals_from_sha256_of_the_target_hash_and_the_pull() {
     let revealer = w.wallet();
     let ticket = pull(&mut w, &p, 10);
     let target = target_slot(&w, &ticket);
-    w.warp(3);
+    w.warp(D + 1);
     w.set_slot_hashes(&[(target + 1, [1; 32]), (target, HASH), (target - 1, [2; 32])]);
 
     let pull_key = pull_pda(&ticket);
@@ -92,7 +106,7 @@ fn the_same_slot_hash_always_gives_the_same_heroes() {
         let p = w.player(0);
         w.pull(&p, 1, &ticket, 10).unwrap();
         let target = target_slot(&w, &ticket);
-        w.warp(5);
+        w.warp(D + 3);
         w.set_slot_hashes(&[(target, hash)]);
         w.reveal(&p, &p.pubkey(), 1, &ticket).unwrap();
         (0..10).map(|i| w.character(&character_pda(&pull_pda(&ticket), i)).hero_id).collect::<Vec<_>>()
@@ -111,7 +125,7 @@ fn an_expired_pull_is_forfeited_releasing_supply_and_pity_but_not_mono() {
     let target = target_slot(&w, &ticket);
     let pull_key = pull_pda(&ticket);
 
-    w.warp(3);
+    w.warp(D + 1);
     w.set_slot_hashes(&[(target, HASH)]);
     assert_error(w.forfeit_pull(&anyone, &p.pubkey(), 1, &ticket), E::NotExpired);
 
@@ -142,7 +156,7 @@ fn a_skipped_target_is_rerolled_not_forfeited_and_a_later_reveal_mints() {
     let anyone = w.wallet();
     let ticket = pull(&mut w, &p, 1);
     let target = target_slot(&w, &ticket);
-    w.warp(3);
+    w.warp(D + 1);
     w.set_slot_hashes(&[(target + 1, [1; 32]), (target - 1, [2; 32])]);
     assert_error(w.reveal(&p, &p.pubkey(), 1, &ticket), E::TargetSkipped);
     assert_error(w.forfeit_pull(&p, &p.pubkey(), 1, &ticket), E::NotExpired);
@@ -150,7 +164,7 @@ fn a_skipped_target_is_rerolled_not_forfeited_and_a_later_reveal_mints() {
     let (mono, supply, banner, pity) = (w.mono(&p.pubkey()), w.mono_supply(), w.banner(1), w.pity(1, &p.pubkey()));
     w.reroll_pull(&anyone, &ticket).unwrap();
     let new_target = target_slot(&w, &ticket);
-    assert_eq!(new_target, w.slot() + 2);
+    assert_eq!(new_target, w.slot() + D);
     assert_eq!(w.banner(1).slots(), banner.slots());
     assert_eq!(w.banner(1).pending, banner.pending);
     assert_eq!(w.pity(1, &p.pubkey()).in_flight, pity.in_flight);
@@ -159,7 +173,7 @@ fn a_skipped_target_is_rerolled_not_forfeited_and_a_later_reveal_mints() {
 
     assert_error(w.reveal(&anyone, &p.pubkey(), 1, &ticket), E::RandomnessNotReady);
     assert_error(w.reroll_pull(&anyone, &ticket), E::NotSkipped);
-    w.warp(3);
+    w.warp(D + 1);
     w.set_slot_hashes(&[(new_target, HASH)]);
     w.reveal(&anyone, &p.pubkey(), 1, &ticket).unwrap();
     assert_eq!((w.banner(1).pending, w.banner(1).minted()), (0, banner.minted() + 1));
@@ -173,7 +187,7 @@ fn a_rerolled_target_that_is_skipped_again_can_be_rerolled_again() {
     let ticket = pull(&mut w, &p, 1);
     for _ in 0..2 {
         let target = target_slot(&w, &ticket);
-        w.warp(3);
+        w.warp(D + 1);
         w.set_slot_hashes(&[(target + 1, [1; 32]), (target - 1, [2; 32])]);
         w.reroll_pull(&p, &ticket).unwrap();
         assert!(target_slot(&w, &ticket) > target);
@@ -188,7 +202,7 @@ fn reroll_is_refused_unless_the_target_is_provably_skipped() {
     let target = target_slot(&w, &ticket);
 
     assert_error(w.reroll_pull(&p, &ticket), E::NotSkipped);
-    w.warp(3);
+    w.warp(D + 1);
     w.set_slot_hashes(&[(target + 1, [1; 32]), (target, HASH), (target - 1, [2; 32])]);
     assert_error(w.reroll_pull(&p, &ticket), E::NotSkipped);
     w.set_slot_hashes(&[(target - 1, [2; 32])]);
@@ -223,7 +237,7 @@ fn forfeit_is_refused_for_revealed_and_wrong_player_pulls() {
     let other = w.player(1);
     let ticket = pull(&mut w, &p, 1);
     let target = target_slot(&w, &ticket);
-    w.warp(3);
+    w.warp(D + 1);
     w.set_slot_hashes(&[(target, HASH)]);
     w.reveal(&p, &p.pubkey(), 1, &ticket).unwrap();
     w.warp(600);
@@ -242,7 +256,7 @@ fn reveal_needs_the_slot_hashes_sysvar() {
     let p = w.player(0);
     let ticket = pull(&mut w, &p, 1);
     let target = target_slot(&w, &ticket);
-    w.warp(3);
+    w.warp(D + 1);
     w.set_slot_hashes(&[(target, HASH)]);
     let banner = banner_pda(1);
     let accounts = monomons_v4::accounts::Reveal {
@@ -278,15 +292,15 @@ fn a_pve_round_resolves_from_the_target_slot_hash() {
     w.commit_pve_turn(&p, &c, Move::Basic).unwrap();
     let committed = w.battle(&battle_key);
     assert_eq!(committed.status, Status::AwaitingRandomness);
-    assert_eq!(committed.pending_target_slot, slot + 2);
+    assert_eq!(committed.pending_target_slot, slot + D);
 
     let anyone = w.wallet();
-    w.warp(2);
-    w.set_slot_hashes(&[(slot + 2, HASH)]);
+    w.warp(D);
+    w.set_slot_hashes(&[(slot + D, HASH)]);
     assert_error(w.resolve_pve_turn(&anyone, &c, &SLOT_HASHES), E::RandomnessNotReady);
 
     w.warp(1);
-    w.set_slot_hashes(&[(slot + 3, [1; 32]), (slot + 2, HASH)]);
+    w.set_slot_hashes(&[(slot + D + 1, [1; 32]), (slot + D, HASH)]);
     w.resolve_pve_turn(&anyone, &c, &SLOT_HASHES).unwrap();
     let b = w.battle(&battle_key);
     assert_eq!(b.status, Status::Active);
@@ -303,7 +317,7 @@ fn an_expired_pve_commit_ends_by_timeout() {
     w.warp(600);
     w.set_slot_hashes(&[(w.slot() - 1, HASH)]);
     let anyone = w.wallet();
-    assert!(slot + 2 + 512 < w.slot());
+    assert!(slot + D + 512 < w.slot());
     assert_error(w.resolve_pve_turn(&anyone, &c, &SLOT_HASHES), E::TurnExpired);
     w.claim_timeout(&anyone, &c).unwrap();
     assert!(!w.exists(&battle_pda(&c)));

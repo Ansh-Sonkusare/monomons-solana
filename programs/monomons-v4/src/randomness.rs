@@ -5,8 +5,10 @@ use anchor_lang::prelude::*;
 use crate::errors::MonomonsError;
 
 pub const SLOT_HASHES: Pubkey = pubkey!("SysvarS1otHashes111111111111111111111111111");
-/// A SlotHashes commit targets the slot this many slots after the commit.
-pub const TARGET_DELAY: u64 = 2;
+/// A SlotHashes commit targets the slot this many slots after the commit. Leaders produce 4
+/// consecutive slots, so 8 puts the target in a later leader's window than the commit: the leader
+/// that lands a commit can't also produce (grind or skip) its target alone.
+pub const TARGET_DELAY: u64 = 8;
 
 pub enum SlotHash {
     Found([u8; 32]),

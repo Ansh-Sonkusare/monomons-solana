@@ -32,6 +32,6 @@ const [demoPity, demoBump] = pityPda(owners.demo.publicKey);
 const [rivalPity, rivalBump] = pityPda(owners.rival.publicKey);
 write(demoPity, PROGRAM_ID, await coder.encode("Pity", { track: { since_five: 58, since_four: 6, guaranteed: true }, in_flight: null, bump: demoBump }));
 write(rivalPity, PROGRAM_ID, await coder.encode("Pity", { track: { since_five: 12, since_four: 2, guaranteed: false }, in_flight: pullPk, bump: rivalBump }));
-write(pullPk, PROGRAM_ID, await coder.encode("Pull", { player: owners.rival.publicKey, banner, randomness, count: 10, pulled_slot: new BN(5), revealed: false, bump: pullBump, target_slot: new BN(7) }));
+write(pullPk, PROGRAM_ID, await coder.encode("Pull", { player: owners.rival.publicKey, banner, randomness, count: 10, pulled_slot: new BN(5), revealed: false, bump: pullBump, target_slot: new BN(13) }));
 
 console.log(`wrote ${OWNED.length} characters to ${out}`);
