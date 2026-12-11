@@ -3909,6 +3909,41 @@
       }
     },
     {
+      "name": "BattleFinished",
+      "type": {
+        "fields": [
+          {
+            "name": "battle",
+            "type": "pubkey"
+          },
+          {
+            "name": "mode",
+            "type": {
+              "defined": {
+                "name": "Mode"
+              }
+            }
+          },
+          {
+            "name": "winner",
+            "type": "u8"
+          },
+          {
+            "name": "turns",
+            "type": "u16"
+          },
+          {
+            "docs": [
+              "MONO paid to the winning player (0 when a PvE enemy wins)."
+            ],
+            "name": "payout",
+            "type": "u64"
+          }
+        ],
+        "kind": "struct"
+      }
+    },
+    {
       "name": "MatchRated",
       "type": {
         "fields": [
@@ -3977,41 +4012,6 @@
             ],
             "name": "repeat",
             "type": "bool"
-          }
-        ],
-        "kind": "struct"
-      }
-    },
-    {
-      "name": "BattleFinished",
-      "type": {
-        "fields": [
-          {
-            "name": "battle",
-            "type": "pubkey"
-          },
-          {
-            "name": "mode",
-            "type": {
-              "defined": {
-                "name": "Mode"
-              }
-            }
-          },
-          {
-            "name": "winner",
-            "type": "u8"
-          },
-          {
-            "name": "turns",
-            "type": "u16"
-          },
-          {
-            "docs": [
-              "MONO paid to the winning player (0 when a PvE enemy wins)."
-            ],
-            "name": "payout",
-            "type": "u64"
           }
         ],
         "kind": "struct"
@@ -4388,19 +4388,6 @@
     },
     {
       "discriminator": [
-        144,
-        145,
-        192,
-        190,
-        79,
-        12,
-        232,
-        61
-      ],
-      "name": "MatchRated"
-    },
-    {
-      "discriminator": [
         216,
         198,
         118,
@@ -4411,6 +4398,19 @@
         109
       ],
       "name": "BattleFinished"
+    },
+    {
+      "discriminator": [
+        144,
+        145,
+        192,
+        190,
+        79,
+        12,
+        232,
+        61
+      ],
+      "name": "MatchRated"
     },
     {
       "discriminator": [

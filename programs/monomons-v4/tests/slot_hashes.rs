@@ -304,7 +304,7 @@ fn an_expired_pve_commit_ends_by_timeout() {
     w.set_slot_hashes(&[(w.slot() - 1, HASH)]);
     let anyone = w.wallet();
     assert!(slot + 2 + 512 < w.slot());
-    assert_error(w.resolve_pve_turn(&anyone, &c, &SLOT_HASHES), E::RandomnessExpired);
+    assert_error(w.resolve_pve_turn(&anyone, &c, &SLOT_HASHES), E::TurnExpired);
     w.claim_timeout(&anyone, &c).unwrap();
     assert!(!w.exists(&battle_pda(&c)));
     assert!(!w.character(&c).in_battle);
@@ -375,4 +375,20 @@ fn opus_a_skipped_pve_target_must_not_cost_the_player_the_wager() {
     let skipped = w.battle(&battle_key);
     assert_eq!(skipped.status, Status::Active);
     assert_eq!((skipped.duel.sides[0].hp, skipped.duel.sides[1].hp, skipped.duel.turns), (produced.duel.sides[0].hp, produced.duel.sides[1].hp, produced.duel.turns));
+}
+
+/// codex M6: `resolve_pve_turn` ignored the deadline, so after a timeout the player could still
+/// resolve a favourable round (or reset the deadline) before anyone claimed it.
+#[test]
+fn a_pve_round_cannot_resolve_after_its_deadline() {
+    let (mut w, p, c) = pve_world();
+    let battle_key = battle_pda(&c);
+    w.commit_pve_turn(&p, &c, Move::Basic).unwrap();
+    let b = w.battle(&battle_key);
+    w.warp(b.deadline_slot + 1 - w.slot());
+    w.set_slot_hashes(&[(w.slot() - 1, [1; 32]), (b.pending_target_slot, HASH)]);
+    let anyone = w.wallet();
+    assert_error(w.resolve_pve_turn(&p, &c, &SLOT_HASHES), E::TurnExpired);
+    w.claim_timeout(&anyone, &c).unwrap();
+    assert!(!w.exists(&battle_key));
 }

@@ -527,6 +527,7 @@ pub fn resolve_pve_turn(mut ctx: Context<ResolvePveTurn>) -> Result<()> {
         battle.status == Status::AwaitingRandomness,
         MonomonsError::NotAwaitingRandomness
     );
+    require!(Clock::get()?.slot <= battle.deadline_slot, MonomonsError::TurnExpired);
     let key = battle.key();
     let value = randomness::round_value(&a.slot_hashes, battle.pending_target_slot, &key)?;
 
