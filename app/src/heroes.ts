@@ -15,14 +15,14 @@ export const HEROES: Record<number, Meta> = {
   204: H("Oskar Venn", "Alchemist", "Poison", "heroes/oskar"),
   205: H("Ysolde Marr", "Battle-priest", "Light", "heroes/ysolde"),
   206: H("Kael Duskmere", "Spellthief", "Void", "heroes/kael"),
-  301: H("Emberpup", "Fire hound", "Fire", "monsters/emberkit"),
-  302: H("Mossback", "Moss turtle", "Earth", "monsters/mossling"),
-  303: H("Glimmermoth", "Lantern moth", "Light", "monsters/voltwing"),
-  304: H("Bristlefang", "Tusked boar", "Earth", "monsters/thornback"),
-  305: H("Puddlewisp", "Water sprite", "Water", "monsters/puddlepup"),
-  306: H("Galeling", "Gust fox kit", "Wind", "monsters/frostfang"),
+  301: H("Emberpup", "Fire hound", "Fire", "creatures/emberpup"),
+  302: H("Mossback", "Moss turtle", "Earth", "creatures/mossback"),
+  303: H("Glimmermoth", "Lantern moth", "Light", "creatures/glimmermoth"),
+  304: H("Bristlefang", "Tusked boar", "Earth", "creatures/bristlefang"),
+  305: H("Puddlewisp", "Water sprite", "Water", "creatures/puddlewisp"),
+  306: H("Galeling", "Gust fox kit", "Wind", "creatures/galeling"),
 };
-export const heroMeta = (id: number): Meta => HEROES[id] ?? H(`Hero #${id}`, "Unknown", "", "monsters/emberkit");
+export const heroMeta = (id: number): Meta => HEROES[id] ?? H(`Hero #${id}`, "Unknown", "", "creatures/emberpup");
 export const artUrl = (id: number) => `/${heroMeta(id).art}.png`;
 /** Card rarity palette (cards.css .r1 blue, .r2 violet, .r3 gold). */
 export const rarityClass = (stars: Stars) => `r${stars - 2}`;
