@@ -105,7 +105,7 @@ pub struct Mod {
 }
 
 #[derive(AnchorSerialize, AnchorDeserialize, Clone, Copy, PartialEq, Eq, Debug, Default, InitSpace)]
-pub struct SideState {
+pub struct HeroState {
     pub hp: u16,
     pub shield: u16,
     pub energy: u8,
@@ -121,7 +121,7 @@ pub struct SideState {
 
 #[derive(AnchorSerialize, AnchorDeserialize, Clone, Copy, PartialEq, Eq, Debug, Default, InitSpace)]
 pub struct Duel {
-    pub sides: [SideState; 2],
+    pub sides: [HeroState; 2],
     pub to_move: u8,
     pub in_extra_turn: bool,
     /// Actions taken so far; the battle is decided on HP% at MAX_TURNS.
@@ -146,3 +146,66 @@ pub const GAIN_SKILL: u8 = 30;
 pub const GAIN_GUARD: u8 = 15;
 pub const GAIN_HIT: u8 = 10;
 pub const MAX_TURNS: u16 = 120;
+/// Arena turns (two actions each), the same liveness bound as the Duel's 120 actions.
+pub const ARENA_MAX_TURNS: u16 = 60;
+
+// ---------- Arena (docs/DESIGN-v4-arena.md section 1) ----------
+
+#[derive(AnchorSerialize, AnchorDeserialize, Clone, Copy, PartialEq, Eq, Debug, InitSpace)]
+pub enum Element {
+    Fire,
+    Water,
+    Wind,
+    Earth,
+    Light,
+    Shadow,
+}
+
+/// Attacker element (row) vs defender element (column), in bps. Applied to Damage only; DoT stays neutral.
+/// Cycle: Water > Fire > Wind > Earth > Water. Light and Shadow hit each other super-effectively.
+pub const CHART: [[u16; 6]; 6] = [
+    //  Fire   Water   Wind    Earth   Light   Shadow
+    [10_000, 7_500, 15_000, 10_000, 10_000, 10_000], // Fire
+    [15_000, 10_000, 10_000, 7_500, 10_000, 10_000], // Water
+    [7_500, 10_000, 10_000, 15_000, 10_000, 10_000], // Wind
+    [10_000, 15_000, 7_500, 10_000, 10_000, 10_000], // Earth
+    [10_000, 10_000, 10_000, 10_000, 10_000, 15_000], // Light
+    [10_000, 10_000, 10_000, 10_000, 15_000, 10_000], // Shadow
+];
+
+pub const TEAM: usize = 3;
+
+/// Frozen hero data copied into a match at team lock. HeroDef is frozen, so the copy can't drift.
+#[derive(AnchorSerialize, AnchorDeserialize, Clone, Copy, PartialEq, Eq, Debug, InitSpace)]
+pub struct Snap {
+    pub hero_id: u16,
+    pub element: Element,
+    pub stats: Stats,
+    pub kit: Kit,
+}
+
+#[derive(AnchorSerialize, AnchorDeserialize, Clone, Copy, PartialEq, Eq, Debug, InitSpace)]
+pub enum Action {
+    Use(Move),
+    /// Team slot 0..TEAM.
+    Switch(u8),
+}
+
+#[derive(AnchorSerialize, AnchorDeserialize, Clone, Copy, PartialEq, Eq, Debug, Default, InitSpace)]
+pub struct Field {
+    /// hp 0 = fainted.
+    pub team: [[HeroState; TEAM]; 2],
+    pub active: [u8; 2],
+    /// Set by `Effect::ExtraTurn` ("Quick"); consumed by the side's next action.
+    pub quick: [bool; 2],
+    pub turn: u16,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Outcome {
+    Continue,
+    /// Which sides' actives fainted with backups left.
+    Replace([bool; 2]),
+    Win(u8),
+    Draw,
+}

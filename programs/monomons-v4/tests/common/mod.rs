@@ -719,7 +719,7 @@ pub fn test_roster() -> Vec<(u16, HeroInput)> {
     let sh = |p| Effect::Shield { pct_max_hp: p };
     let def_up = Effect::Modify { target: Who::Me, stat: BuffStat::Def, bps: 4000, turns: 2 };
     let pierce = Effect::Damage { pct_atk: 220, pierce_bps: 5000, lifesteal_bps: 0 };
-    let h = |r, s, k| HeroInput { rarity: r, stats: s, kit: k };
+    let h = |r, s, k| HeroInput { rarity: r, stats: s, kit: k, element: Element::Fire };
     vec![
         (101, h(Five, st(130, 24, 14, 16), kit((2, [dmg(80), dot(40, 3), N]), (80, [dmg(150), dot(80, 3), N])))),
         (102, h(Five, st(175, 17, 26, 9), kit((3, [sh(25), def_up, N]), (100, [dmg(120), Effect::Stun { turns: 1 }, sh(20)])))),

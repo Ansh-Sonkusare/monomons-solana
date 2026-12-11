@@ -100,6 +100,7 @@ pub fn create_hero(ctx: Context<CreateHero>, hero_id: u16, def: HeroInput) -> Re
         kit: def.kit,
         locked: false,
         bump: ctx.bumps.hero,
+        element: def.element,
     });
     Ok(())
 }

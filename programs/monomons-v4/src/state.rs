@@ -74,6 +74,8 @@ pub struct HeroDef {
     pub kit: Kit,
     pub locked: bool,
     pub bump: u8,
+    /// Arena type (docs/DESIGN-v4-arena.md section 1).
+    pub element: Element,
 }
 
 /// What `create_hero` accepts. `hero_id` is the instruction arg.
@@ -82,6 +84,7 @@ pub struct HeroInput {
     pub rarity: Rarity,
     pub stats: Stats,
     pub kit: Kit,
+    pub element: Element,
 }
 
 #[derive(AnchorSerialize, AnchorDeserialize, Clone, Copy, PartialEq, Eq, Debug)]
