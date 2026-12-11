@@ -21,13 +21,19 @@ async function prepare(p: Keypair, label: string) {
   if ((await connection.getBalance(p.publicKey)) < 200_000_000 && !p.publicKey.equals(admin.publicKey)) {
     await send([SystemProgram.transfer({ fromPubkey: admin.publicKey, toPubkey: p.publicKey, lamports: 300_000_000 })], [admin], "fund 0.3 SOL");
   }
-  const usdc = await getOrCreateAssociatedTokenAccount(connection, admin, usdcMint, p.publicKey);
-  await mintTo(connection, admin, usdcMint, usdc.address, admin, 20n * UNIT);
   if (!(await connection.getAccountInfo(PDA.player(p.publicKey)))) {
     const ix = await program.methods.register()
       .accountsStrict({ player: p.publicKey, config: PDA.config, playerRecord: PDA.player(p.publicKey), monoMint: PDA.monoMint, playerMono: mono(p.publicKey), ...programs })
       .instruction();
     await send([ix], [p], "register (+100 MONO)");
+  }
+  let usdc: Awaited<ReturnType<typeof getOrCreateAssociatedTokenAccount>>;
+  try {
+    usdc = await getOrCreateAssociatedTokenAccount(connection, admin, usdcMint, p.publicKey);
+    await mintTo(connection, admin, usdcMint, usdc.address, admin, 20n * UNIT);
+  } catch {
+    console.log("  admin cannot mint this USDC (Circle devnet USDC?): skipping buy_mono, the starter grant covers the match");
+    return;
   }
   const buy = await program.methods.buyMono(bn(50n * UNIT))
     .accountsStrict({ player: p.publicKey, config: PDA.config, playerUsdc: usdc.address, treasury, monoMint: PDA.monoMint, playerMono: mono(p.publicKey), tokenProgram: programs.tokenProgram })

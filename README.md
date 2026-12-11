@@ -59,6 +59,18 @@ npx tsx play.ts    # two players register, buy MONO, pull and reveal with Switch
 
 `python3 scripts/build-idl.py` regenerates `idl/monomons.json` without the anchor CLI.
 
+## Web app
+
+`app/` is a Vite + React client for all four screens: Banner (pull and reveal), Collection (your monomons and the marketplace), Arena (PvP challenges, PvE enemies, live battles) and Wallet (register, buy MONO, devnet SOL airdrop). It connects Phantom, or a burner wallet kept in the browser so the game runs without an extension.
+
+```sh
+cd app && npm install
+npm run dev                                        # devnet
+VITE_RPC_URL=http://127.0.0.1:8899 npm run dev     # local validator
+```
+
+Pulls and PvE rounds need Switchboard, so they only run on devnet. `app/e2e/` drives two burner players through Chromium against a local validator: `fixtures.mjs` writes preloaded characters for `solana-test-validator --account-dir`, then `e2e.mjs` registers both players, buys MONO, lists and buys a character, plays a PvP duel to the end and starts a PvE fight.
+
 ## PvE enemies
 
 A higher tier beats a weaker enemy almost every time, so each enemy has a `max_tier` and `start_pve` refuses stronger characters with `TierTooHigh`. `sim/` tunes each enemy so its capped tier wins about half the time with the best of three strategies, and prices the reward for a 10% vault edge.

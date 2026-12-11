@@ -19,9 +19,13 @@ const ENEMIES = [
 
 console.log(`admin ${admin.publicKey.toBase58()} · program ${program.programId.toBase58()}`);
 
+/** Circle's devnet USDC, so players can fund themselves at faucet.circle.com. Other clusters get a fresh test mint. */
+const CIRCLE_DEVNET_USDC = "4zMMC9srt5Ri5X14GAgXhaHii3GnPAEERYPJgZJDncDU";
 let usdcMint: anchor.web3.PublicKey;
 if (existsSync("deployment.json")) {
   usdcMint = new anchor.web3.PublicKey(loadDeployment().usdcMint);
+} else if (connection.rpcEndpoint.includes("devnet")) {
+  usdcMint = new anchor.web3.PublicKey(process.env.USDC_MINT ?? CIRCLE_DEVNET_USDC);
 } else {
   usdcMint = await createMint(connection, admin, admin.publicKey, null, 6);
   console.log(`  test USDC mint: ${usdcMint.toBase58()}`);
