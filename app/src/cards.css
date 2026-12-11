@@ -1,0 +1,78 @@
+@import url("https://fonts.googleapis.com/css2?family=Cinzel:wght@500;600;700;800&family=Cinzel+Decorative:wght@700;900&family=Inter:wght@400;500;600;700&display=swap");
+
+.gx {
+  --gx-ink: #ece3d0; --gx-dim: #a89c86; --gx-faint: #6b5232; --gx-gold: #f0cf8e; --gx-bronze: #a8803e;
+  --gx-bg: #0a0807; --gx-stone: #120e0c; --gx-stone2: #1a1411; --gx-crimson: #d8473b; --gx-ember: #ff6a52;
+  --gx-line: rgba(168, 128, 62, .38);
+  color: var(--gx-ink);
+}
+.gx .serif { font-family: Cinzel, "Times New Roman", serif; }
+
+/* rarity palettes: hi / mid / lo metal tones and the element-lit art glow */
+.r0 { --hi: #c9bda6; --mid: #8a7a5e; --lo: #4a3d2a; --glow: rgba(168, 128, 62, .35); --pip: #c9bda6; }
+.r1 { --hi: #a8c8ff; --mid: #5b88d6; --lo: #24407a; --glow: rgba(91, 136, 214, .45); --pip: #7fa8f0; }
+.r2 { --hi: #e0c8ff; --mid: #9a6be0; --lo: #43257a; --glow: rgba(154, 107, 224, .5); --pip: #c9a0ff; }
+.r3 { --hi: #fff0b8; --mid: #d9a93a; --lo: #6b4a10; --glow: rgba(240, 190, 80, .55); --pip: #f0cf8e; }
+
+.gx-btn {
+  min-height: 40px; padding: 0 18px; border-radius: 2px; border: 1px solid #f0cf8e;
+  background: linear-gradient(180deg, #f0cf8e, #a8803e); color: #1a1208;
+  font: 700 13px/1 Cinzel, serif; letter-spacing: .12em; text-transform: uppercase;
+  box-shadow: inset 0 1px 0 rgba(255, 244, 200, .6), 0 4px 14px rgba(0, 0, 0, .5);
+}
+.gx-btn.crimson { background: linear-gradient(180deg, #e0473a, #7a1d16); border-color: #ff8a7a; color: #fff1ea; }
+.gx-btn.ghost { background: transparent; color: var(--gx-gold); border-color: var(--gx-line); box-shadow: none; }
+.gx-btn.danger { background: transparent; color: #ff8a7a; border-color: rgba(216, 71, 59, .55); box-shadow: none; }
+.gx-btn.sm { min-height: 32px; padding: 0 12px; font-size: 11px; }
+.gx-btn:disabled { opacity: .4; }
+
+.gx-panel, .gx-panel.panel {
+  position: relative; display: grid; gap: 14px; align-content: start; padding: 18px 20px;
+  background: linear-gradient(180deg, rgba(26, 20, 17, .96), rgba(14, 10, 9, .96));
+  border: 1px solid var(--gx-line); border-radius: 2px;
+  box-shadow: inset 0 1px 0 rgba(240, 207, 142, .07), 0 10px 30px rgba(0, 0, 0, .5);
+}
+.gx-panel::before, .gx-panel::after { content: ""; position: absolute; width: 10px; height: 10px; border: 1px solid var(--gx-bronze); pointer-events: none; }
+.gx-panel::before { top: 4px; left: 4px; border-right: 0; border-bottom: 0; }
+.gx-panel::after { bottom: 4px; right: 4px; border-left: 0; border-top: 0; }
+.gx-head { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.gx .gx-head h2 { margin: 0; font: 700 16px/1.2 Cinzel, serif; letter-spacing: .12em; text-transform: uppercase; color: var(--gx-gold); }
+.gx-head .rule { flex: 1; min-width: 20px; height: 1px; background: linear-gradient(90deg, rgba(168, 128, 62, .6), transparent); }
+.gx-head .meta { font-size: 12px; color: var(--gx-dim); }
+.gx-empty { color: var(--gx-dim); font-size: 13px; padding: 18px 0; text-align: center; font-style: italic; }
+
+/* TCG card */
+.card.tcg {
+  position: relative; display: flex; flex-direction: column; gap: 8px; padding: 0; border: 0; background: none; border-radius: 0;
+  transition: transform .18s ease, filter .18s ease;
+}
+.card.tcg:hover { transform: translateY(-3px); filter: brightness(1.08); }
+.tcg-frame {
+  padding: 3px; border-radius: 3px;
+  background: linear-gradient(145deg, var(--hi), var(--mid) 40%, var(--lo) 62%, var(--mid) 85%, var(--hi));
+  box-shadow: 0 8px 20px rgba(0, 0, 0, .6), 0 0 16px var(--glow);
+}
+.tcg-face { position: relative; display: flex; flex-direction: column; gap: 6px; padding: 8px; background: linear-gradient(180deg, #1a1411, #0d0a09); border-radius: 1px; }
+.tcg-face::after { content: ""; position: absolute; inset: 3px; border: 1px solid rgba(255, 255, 255, .07); pointer-events: none; }
+.tcg-top { display: flex; align-items: center; justify-content: space-between; gap: 6px; min-height: 20px; }
+.tcg-name { font: 700 14px/1.2 Cinzel, serif; letter-spacing: .02em; color: var(--gx-ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tcg-gem { flex: none; width: 12px; height: 12px; transform: rotate(45deg); background: linear-gradient(135deg, var(--hi), var(--lo)); border: 1px solid var(--hi); box-shadow: 0 0 8px var(--glow); }
+.tcg-stars { display: flex; gap: 2px; color: var(--pip); height: 10px; }
+.tcg-art {
+  position: relative; display: grid; place-items: center; overflow: hidden; padding: 10px 0 22px;
+  background: radial-gradient(ellipse at 50% 60%, var(--glow) 0%, rgba(10, 8, 7, .9) 75%), #0a0807;
+  border: 1px solid rgba(0, 0, 0, .8); box-shadow: inset 0 0 18px rgba(0, 0, 0, .8);
+}
+.tcg-art .art { position: relative; }
+.tcg-holo { position: absolute; inset: 0 auto 0 0; width: 60%; background: linear-gradient(105deg, transparent 20%, rgba(255, 240, 190, .9) 50%, transparent 80%); mix-blend-mode: screen; opacity: .16; pointer-events: none; animation: tcg-holo 4.5s ease-in-out infinite; }
+@keyframes tcg-holo { 0% { transform: translateX(-120%); } 100% { transform: translateX(180%); } }
+.tcg-ribbon { position: absolute; left: 0; right: 0; bottom: 0; padding: 3px 0; text-align: center; background: rgba(5, 4, 3, .78); font: 600 9px/1.2 Cinzel, serif; letter-spacing: .2em; text-transform: uppercase; color: var(--hi); }
+.tcg-stats { display: grid; grid-template-columns: repeat(4, 1fr); background: #0a0807; border: 1px solid rgba(168, 128, 62, .25); font: 600 11px/1 Inter, sans-serif; font-variant-numeric: tabular-nums; }
+.tcg-stats span { display: flex; align-items: center; justify-content: center; gap: 3px; min-height: 22px; color: var(--gx-ink); }
+.tcg-foot { display: flex; align-items: center; justify-content: space-between; gap: 6px; min-height: 16px; font-size: 10px; color: var(--gx-dim); }
+.tcg-foot .num { color: var(--gx-ink); font-size: 10px; }
+.tcg-tag { padding: 1px 6px; font: 700 9px/1.4 Inter, sans-serif; letter-spacing: .08em; text-transform: uppercase; border-radius: 1px; color: #0a0807; background: #7fe0b0; }
+.tcg-tag.bat { background: var(--gx-crimson); color: #fff1ea; }
+.tcg-tray { display: grid; gap: 8px; padding: 0 2px; }
+
+@media (prefers-reduced-motion: reduce) { .tcg-holo, .card.tcg { animation: none; transition: none; } }
