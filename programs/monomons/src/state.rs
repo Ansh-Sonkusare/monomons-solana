@@ -24,6 +24,14 @@ pub struct Tier {
     pub minted: u32,
 }
 
+/// One tier of `create_banner`'s input. Same bytes as the spec's `(u16, u32)` tuple, but named so
+/// the IDL can describe it.
+#[derive(AnchorSerialize, AnchorDeserialize, Clone, Copy, PartialEq, Eq, Debug)]
+pub struct TierConfig {
+    pub odds_bps: u16,
+    pub supply: u32,
+}
+
 #[account]
 #[derive(InitSpace)]
 pub struct Banner {

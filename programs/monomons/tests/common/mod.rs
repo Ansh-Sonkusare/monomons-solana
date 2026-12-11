@@ -305,6 +305,7 @@ impl World {
             banner: banner_pda(banner_id),
             system_program: system_program::ID,
         };
+        let tiers = tiers.map(|(odds_bps, supply)| TierConfig { odds_bps, supply });
         self.send(signer, accounts, instruction::CreateBanner { banner_id, price, tiers })
     }
 

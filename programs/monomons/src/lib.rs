@@ -28,7 +28,7 @@ pub mod monomons {
         instructions::setup::initialize(ctx, mono_price, starter_grant, resale_fee_bps, battle_fee_bps, turn_timeout_slots)
     }
 
-    pub fn create_banner(ctx: Context<CreateBanner>, banner_id: u64, price: u64, tiers: [(u16, u32); 4]) -> Result<()> {
+    pub fn create_banner(ctx: Context<CreateBanner>, banner_id: u64, price: u64, tiers: [TierConfig; 4]) -> Result<()> {
         instructions::setup::create_banner(ctx, banner_id, price, tiers)
     }
 

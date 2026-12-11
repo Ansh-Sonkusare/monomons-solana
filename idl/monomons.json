@@ -1,0 +1,1746 @@
+{
+  "address": "CSYXJneXt8EAQbhrj5bv14WjHKb3bHF7BLQTgY6NhtSG",
+  "metadata": {
+    "name": "monomons",
+    "version": "0.1.0",
+    "spec": "0.1.0"
+  },
+  "instructions": [
+    {
+      "name": "initialize",
+      "discriminator": [
+        175,
+        175,
+        109,
+        31,
+        13,
+        152,
+        155,
+        237
+      ],
+      "accounts": [
+        {
+          "name": "admin",
+          "writable": true,
+          "signer": true
+        },
+        {
+          "name": "config",
+          "writable": true
+        },
+        {
+          "name": "mono_mint",
+          "writable": true
+        },
+        {
+          "name": "arena_vault",
+          "writable": true
+        },
+        {
+          "name": "usdc_mint"
+        },
+        {
+          "name": "treasury"
+        },
+        {
+          "name": "token_program"
+        },
+        {
+          "name": "system_program"
+        }
+      ],
+      "args": [
+        {
+          "name": "mono_price",
+          "type": "u64"
+        },
+        {
+          "name": "starter_grant",
+          "type": "u64"
+        },
+        {
+          "name": "resale_fee_bps",
+          "type": "u16"
+        },
+        {
+          "name": "battle_fee_bps",
+          "type": "u16"
+        },
+        {
+          "name": "turn_timeout_slots",
+          "type": "u64"
+        }
+      ]
+    },
+    {
+      "name": "create_banner",
+      "discriminator": [
+        46,
+        225,
+        20,
+        199,
+        192,
+        162,
+        236,
+        46
+      ],
+      "accounts": [
+        {
+          "name": "admin",
+          "writable": true,
+          "signer": true
+        },
+        {
+          "name": "config"
+        },
+        {
+          "name": "banner",
+          "writable": true
+        },
+        {
+          "name": "system_program"
+        }
+      ],
+      "args": [
+        {
+          "name": "banner_id",
+          "type": "u64"
+        },
+        {
+          "name": "price",
+          "type": "u64"
+        },
+        {
+          "name": "tiers",
+          "type": {
+            "array": [
+              {
+                "defined": {
+                  "name": "TierConfig"
+                }
+              },
+              4
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "register",
+      "discriminator": [
+        211,
+        124,
+        67,
+        15,
+        211,
+        194,
+        178,
+        240
+      ],
+      "accounts": [
+        {
+          "name": "player",
+          "writable": true,
+          "signer": true
+        },
+        {
+          "name": "config"
+        },
+        {
+          "name": "player_record",
+          "writable": true
+        },
+        {
+          "name": "mono_mint",
+          "writable": true
+        },
+        {
+          "name": "player_mono",
+          "writable": true
+        },
+        {
+          "name": "token_program"
+        },
+        {
+          "name": "associated_token_program"
+        },
+        {
+          "name": "system_program"
+        }
+      ],
+      "args": []
+    },
+    {
+      "name": "buy_mono",
+      "discriminator": [
+        146,
+        117,
+        4,
+        110,
+        145,
+        161,
+        3,
+        207
+      ],
+      "accounts": [
+        {
+          "name": "player",
+          "signer": true
+        },
+        {
+          "name": "config"
+        },
+        {
+          "name": "player_usdc",
+          "writable": true
+        },
+        {
+          "name": "treasury",
+          "writable": true
+        },
+        {
+          "name": "mono_mint",
+          "writable": true
+        },
+        {
+          "name": "player_mono",
+          "writable": true
+        },
+        {
+          "name": "token_program"
+        }
+      ],
+      "args": [
+        {
+          "name": "amount",
+          "type": "u64"
+        }
+      ]
+    },
+    {
+      "name": "pull",
+      "discriminator": [
+        78,
+        119,
+        161,
+        115,
+        9,
+        167,
+        75,
+        125
+      ],
+      "accounts": [
+        {
+          "name": "player",
+          "writable": true,
+          "signer": true
+        },
+        {
+          "name": "banner",
+          "writable": true
+        },
+        {
+          "name": "pull",
+          "docs": [
+            "One randomness request gives exactly one pull: the pull PDA is seeded by it."
+          ],
+          "writable": true
+        },
+        {
+          "name": "randomness_account"
+        },
+        {
+          "name": "mono_mint",
+          "writable": true
+        },
+        {
+          "name": "player_mono",
+          "writable": true
+        },
+        {
+          "name": "token_program"
+        },
+        {
+          "name": "system_program"
+        }
+      ],
+      "args": []
+    },
+    {
+      "name": "reveal",
+      "discriminator": [
+        9,
+        35,
+        59,
+        190,
+        167,
+        249,
+        76,
+        115
+      ],
+      "accounts": [
+        {
+          "name": "revealer",
+          "writable": true,
+          "signer": true
+        },
+        {
+          "name": "puller"
+        },
+        {
+          "name": "banner",
+          "writable": true
+        },
+        {
+          "name": "pull",
+          "docs": [
+            "Seeded by the randomness account, so the randomness passed here is the one stored at pull time."
+          ],
+          "writable": true
+        },
+        {
+          "name": "randomness_account"
+        },
+        {
+          "name": "character",
+          "docs": [
+            "`init_if_needed` so a second reveal reaches the handler and fails with `AlreadyRevealed`."
+          ],
+          "writable": true
+        },
+        {
+          "name": "system_program"
+        }
+      ],
+      "args": []
+    },
+    {
+      "name": "list",
+      "discriminator": [
+        54,
+        174,
+        193,
+        67,
+        17,
+        41,
+        132,
+        38
+      ],
+      "accounts": [
+        {
+          "name": "owner",
+          "writable": true,
+          "signer": true
+        },
+        {
+          "name": "character",
+          "writable": true
+        },
+        {
+          "name": "listing",
+          "docs": [
+            "`init_if_needed` so listing twice reaches the handler and fails with `AlreadyListed`."
+          ],
+          "writable": true
+        },
+        {
+          "name": "system_program"
+        }
+      ],
+      "args": [
+        {
+          "name": "price",
+          "type": "u64"
+        }
+      ]
+    },
+    {
+      "name": "cancel",
+      "discriminator": [
+        232,
+        219,
+        223,
+        41,
+        219,
+        236,
+        220,
+        190
+      ],
+      "accounts": [
+        {
+          "name": "seller",
+          "writable": true,
+          "signer": true
+        },
+        {
+          "name": "character",
+          "writable": true
+        },
+        {
+          "name": "listing",
+          "writable": true
+        }
+      ],
+      "args": []
+    },
+    {
+      "name": "buy",
+      "discriminator": [
+        102,
+        6,
+        61,
+        18,
+        1,
+        218,
+        235,
+        234
+      ],
+      "accounts": [
+        {
+          "name": "buyer",
+          "signer": true
+        },
+        {
+          "name": "config"
+        },
+        {
+          "name": "character",
+          "writable": true
+        },
+        {
+          "name": "listing",
+          "docs": [
+            "character fails with `NotListed` rather than a missing-account error."
+          ],
+          "writable": true
+        },
+        {
+          "name": "seller",
+          "writable": true
+        },
+        {
+          "name": "buyer_usdc",
+          "writable": true
+        },
+        {
+          "name": "seller_usdc",
+          "docs": [
+            "`dup`: when buyer and seller are the same wallet this is `buyer_usdc`, and the handler refuses with `BuyingOwnListing`."
+          ],
+          "writable": true
+        },
+        {
+          "name": "treasury",
+          "writable": true
+        },
+        {
+          "name": "token_program"
+        }
+      ],
+      "args": [
+        {
+          "name": "expected_price",
+          "type": "u64"
+        }
+      ]
+    },
+    {
+      "name": "create_enemy",
+      "discriminator": [
+        81,
+        162,
+        169,
+        170,
+        196,
+        191,
+        252,
+        109
+      ],
+      "accounts": [
+        {
+          "name": "admin",
+          "writable": true,
+          "signer": true
+        },
+        {
+          "name": "config"
+        },
+        {
+          "name": "enemy",
+          "writable": true
+        },
+        {
+          "name": "system_program"
+        }
+      ],
+      "args": [
+        {
+          "name": "enemy_id",
+          "type": "u64"
+        },
+        {
+          "name": "stats",
+          "type": {
+            "defined": {
+              "name": "Stats"
+            }
+          }
+        },
+        {
+          "name": "reward_bps",
+          "type": "u16"
+        },
+        {
+          "name": "min_wager",
+          "type": "u64"
+        },
+        {
+          "name": "max_wager",
+          "type": "u64"
+        },
+        {
+          "name": "max_tier",
+          "type": "u8"
+        }
+      ]
+    },
+    {
+      "name": "create_challenge",
+      "discriminator": [
+        170,
+        244,
+        47,
+        1,
+        1,
+        15,
+        173,
+        239
+      ],
+      "accounts": [
+        {
+          "name": "challenger",
+          "writable": true,
+          "signer": true
+        },
+        {
+          "name": "config"
+        },
+        {
+          "name": "character",
+          "writable": true
+        },
+        {
+          "name": "battle",
+          "writable": true
+        },
+        {
+          "name": "escrow",
+          "writable": true
+        },
+        {
+          "name": "mono_mint"
+        },
+        {
+          "name": "challenger_mono",
+          "writable": true
+        },
+        {
+          "name": "token_program"
+        },
+        {
+          "name": "system_program"
+        }
+      ],
+      "args": [
+        {
+          "name": "wager",
+          "type": "u64"
+        },
+        {
+          "name": "target",
+          "type": {
+            "option": "pubkey"
+          }
+        }
+      ]
+    },
+    {
+      "name": "cancel_challenge",
+      "discriminator": [
+        231,
+        253,
+        0,
+        151,
+        179,
+        94,
+        5,
+        152
+      ],
+      "accounts": [
+        {
+          "name": "challenger",
+          "writable": true,
+          "signer": true
+        },
+        {
+          "name": "config"
+        },
+        {
+          "name": "battle",
+          "writable": true
+        },
+        {
+          "name": "escrow",
+          "writable": true
+        },
+        {
+          "name": "arena_vault"
+        },
+        {
+          "name": "character",
+          "writable": true
+        },
+        {
+          "name": "challenger_mono",
+          "writable": true
+        },
+        {
+          "name": "token_program"
+        }
+      ],
+      "args": []
+    },
+    {
+      "name": "accept_challenge",
+      "discriminator": [
+        195,
+        227,
+        139,
+        241,
+        55,
+        193,
+        153,
+        105
+      ],
+      "accounts": [
+        {
+          "name": "accepter",
+          "signer": true
+        },
+        {
+          "name": "config"
+        },
+        {
+          "name": "battle",
+          "writable": true
+        },
+        {
+          "name": "escrow",
+          "writable": true
+        },
+        {
+          "name": "challenger_char"
+        },
+        {
+          "name": "character",
+          "writable": true
+        },
+        {
+          "name": "accepter_mono",
+          "writable": true
+        },
+        {
+          "name": "token_program"
+        }
+      ],
+      "args": []
+    },
+    {
+      "name": "take_turn",
+      "discriminator": [
+        205,
+        189,
+        31,
+        152,
+        45,
+        84,
+        134,
+        48
+      ],
+      "accounts": [
+        {
+          "name": "player",
+          "signer": true
+        },
+        {
+          "name": "config"
+        },
+        {
+          "name": "battle",
+          "writable": true
+        },
+        {
+          "name": "escrow",
+          "writable": true
+        },
+        {
+          "name": "arena_vault",
+          "writable": true
+        },
+        {
+          "name": "challenger_char",
+          "writable": true
+        },
+        {
+          "name": "opponent_char",
+          "docs": [
+            "`Option` so a battle with no opponent yet reaches the handler and fails with `NotActive`."
+          ],
+          "writable": true,
+          "optional": true
+        },
+        {
+          "name": "challenger_mono",
+          "writable": true
+        },
+        {
+          "name": "opponent_mono",
+          "writable": true,
+          "optional": true
+        },
+        {
+          "name": "challenger",
+          "writable": true
+        },
+        {
+          "name": "token_program"
+        }
+      ],
+      "args": [
+        {
+          "name": "mv",
+          "type": "u8"
+        }
+      ]
+    },
+    {
+      "name": "start_pve",
+      "discriminator": [
+        0,
+        249,
+        133,
+        186,
+        58,
+        111,
+        3,
+        200
+      ],
+      "accounts": [
+        {
+          "name": "player",
+          "writable": true,
+          "signer": true
+        },
+        {
+          "name": "config"
+        },
+        {
+          "name": "character",
+          "writable": true
+        },
+        {
+          "name": "enemy"
+        },
+        {
+          "name": "battle",
+          "writable": true
+        },
+        {
+          "name": "escrow",
+          "writable": true
+        },
+        {
+          "name": "mono_mint"
+        },
+        {
+          "name": "player_mono",
+          "writable": true
+        },
+        {
+          "name": "token_program"
+        },
+        {
+          "name": "system_program"
+        }
+      ],
+      "args": [
+        {
+          "name": "wager",
+          "type": "u64"
+        }
+      ]
+    },
+    {
+      "name": "commit_pve_turn",
+      "discriminator": [
+        165,
+        219,
+        180,
+        90,
+        236,
+        24,
+        166,
+        108
+      ],
+      "accounts": [
+        {
+          "name": "player",
+          "signer": true
+        },
+        {
+          "name": "config"
+        },
+        {
+          "name": "battle",
+          "writable": true
+        },
+        {
+          "name": "randomness_account"
+        }
+      ],
+      "args": [
+        {
+          "name": "mv",
+          "type": "u8"
+        }
+      ]
+    },
+    {
+      "name": "resolve_pve_turn",
+      "discriminator": [
+        98,
+        248,
+        37,
+        59,
+        72,
+        206,
+        92,
+        134
+      ],
+      "accounts": [
+        {
+          "name": "resolver",
+          "signer": true
+        },
+        {
+          "name": "config"
+        },
+        {
+          "name": "battle",
+          "writable": true
+        },
+        {
+          "name": "randomness_account"
+        },
+        {
+          "name": "escrow",
+          "writable": true
+        },
+        {
+          "name": "arena_vault",
+          "writable": true
+        },
+        {
+          "name": "character",
+          "writable": true
+        },
+        {
+          "name": "enemy"
+        },
+        {
+          "name": "player_mono",
+          "writable": true
+        },
+        {
+          "name": "challenger",
+          "writable": true
+        },
+        {
+          "name": "token_program"
+        }
+      ],
+      "args": []
+    },
+    {
+      "name": "claim_timeout",
+      "discriminator": [
+        130,
+        234,
+        45,
+        53,
+        120,
+        90,
+        86,
+        178
+      ],
+      "accounts": [
+        {
+          "name": "claimer",
+          "signer": true
+        },
+        {
+          "name": "config"
+        },
+        {
+          "name": "battle",
+          "writable": true
+        },
+        {
+          "name": "escrow",
+          "writable": true
+        },
+        {
+          "name": "arena_vault",
+          "writable": true
+        },
+        {
+          "name": "challenger_char",
+          "writable": true
+        },
+        {
+          "name": "challenger_mono",
+          "writable": true
+        },
+        {
+          "name": "opponent_char",
+          "docs": [
+            "PvP only."
+          ],
+          "writable": true,
+          "optional": true
+        },
+        {
+          "name": "opponent_mono",
+          "docs": [
+            "PvP only."
+          ],
+          "writable": true,
+          "optional": true
+        },
+        {
+          "name": "challenger",
+          "writable": true
+        },
+        {
+          "name": "token_program"
+        }
+      ],
+      "args": []
+    }
+  ],
+  "accounts": [
+    {
+      "name": "Banner",
+      "discriminator": [
+        193,
+        208,
+        248,
+        19,
+        135,
+        231,
+        148,
+        237
+      ]
+    },
+    {
+      "name": "Battle",
+      "discriminator": [
+        81,
+        148,
+        121,
+        71,
+        63,
+        166,
+        116,
+        24
+      ]
+    },
+    {
+      "name": "Character",
+      "discriminator": [
+        140,
+        115,
+        165,
+        36,
+        241,
+        153,
+        102,
+        84
+      ]
+    },
+    {
+      "name": "Config",
+      "discriminator": [
+        155,
+        12,
+        170,
+        224,
+        30,
+        250,
+        204,
+        130
+      ]
+    },
+    {
+      "name": "Enemy",
+      "discriminator": [
+        167,
+        82,
+        35,
+        144,
+        124,
+        190,
+        3,
+        96
+      ]
+    },
+    {
+      "name": "Listing",
+      "discriminator": [
+        218,
+        32,
+        50,
+        73,
+        43,
+        134,
+        26,
+        58
+      ]
+    },
+    {
+      "name": "Player",
+      "discriminator": [
+        205,
+        222,
+        112,
+        7,
+        165,
+        155,
+        206,
+        218
+      ]
+    },
+    {
+      "name": "Pull",
+      "discriminator": [
+        65,
+        19,
+        46,
+        7,
+        253,
+        230,
+        71,
+        243
+      ]
+    }
+  ],
+  "types": [
+    {
+      "name": "Banner",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "banner_id",
+            "type": "u64"
+          },
+          {
+            "name": "price",
+            "docs": [
+              "MONO base units per pull."
+            ],
+            "type": "u64"
+          },
+          {
+            "name": "tiers",
+            "docs": [
+              "Common, Rare, Epic, Legendary."
+            ],
+            "type": {
+              "array": [
+                {
+                  "defined": {
+                    "name": "Tier"
+                  }
+                },
+                4
+              ]
+            }
+          },
+          {
+            "name": "total_supply",
+            "type": "u32"
+          },
+          {
+            "name": "pending",
+            "docs": [
+              "Pulled but not yet revealed."
+            ],
+            "type": "u32"
+          },
+          {
+            "name": "bump",
+            "type": "u8"
+          }
+        ]
+      }
+    },
+    {
+      "name": "Battle",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "mode",
+            "type": {
+              "defined": {
+                "name": "Mode"
+              }
+            }
+          },
+          {
+            "name": "status",
+            "type": {
+              "defined": {
+                "name": "Status"
+              }
+            }
+          },
+          {
+            "name": "challenger",
+            "type": "pubkey"
+          },
+          {
+            "name": "challenger_char",
+            "type": "pubkey"
+          },
+          {
+            "name": "opponent",
+            "docs": [
+              "PvP: the accepter, default while Open. PvE: default."
+            ],
+            "type": "pubkey"
+          },
+          {
+            "name": "opponent_char",
+            "type": "pubkey"
+          },
+          {
+            "name": "target",
+            "docs": [
+              "PvP: only this wallet may accept, if set."
+            ],
+            "type": {
+              "option": "pubkey"
+            }
+          },
+          {
+            "name": "enemy",
+            "docs": [
+              "PvE only."
+            ],
+            "type": "pubkey"
+          },
+          {
+            "name": "wager",
+            "docs": [
+              "MONO base units, per side."
+            ],
+            "type": "u64"
+          },
+          {
+            "name": "hp",
+            "type": {
+              "array": [
+                "u16",
+                2
+              ]
+            }
+          },
+          {
+            "name": "special_used",
+            "type": {
+              "array": [
+                "bool",
+                2
+              ]
+            }
+          },
+          {
+            "name": "guarding",
+            "type": {
+              "array": [
+                "bool",
+                2
+              ]
+            }
+          },
+          {
+            "name": "to_move",
+            "docs": [
+              "PvP: the side whose turn it is. PvE: the side that acts first in every round."
+            ],
+            "type": "u8"
+          },
+          {
+            "name": "turn",
+            "type": "u16"
+          },
+          {
+            "name": "deadline_slot",
+            "type": "u64"
+          },
+          {
+            "name": "pending_move",
+            "type": "u8"
+          },
+          {
+            "name": "pending_randomness",
+            "type": "pubkey"
+          },
+          {
+            "name": "winner",
+            "type": "u8"
+          },
+          {
+            "name": "bump",
+            "type": "u8"
+          }
+        ]
+      }
+    },
+    {
+      "name": "Character",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "owner",
+            "type": "pubkey"
+          },
+          {
+            "name": "banner",
+            "type": "pubkey"
+          },
+          {
+            "name": "tier",
+            "type": "u8"
+          },
+          {
+            "name": "listed",
+            "type": "bool"
+          },
+          {
+            "name": "stats",
+            "docs": [
+              "Rolled at reveal and never changed."
+            ],
+            "type": {
+              "defined": {
+                "name": "Stats"
+              }
+            }
+          },
+          {
+            "name": "in_battle",
+            "docs": [
+              "Locked in a battle: cannot be listed."
+            ],
+            "type": "bool"
+          },
+          {
+            "name": "bump",
+            "type": "u8"
+          }
+        ]
+      }
+    },
+    {
+      "name": "Config",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "admin",
+            "type": "pubkey"
+          },
+          {
+            "name": "treasury",
+            "docs": [
+              "The admin's USDC token account. Every fee lands here."
+            ],
+            "type": "pubkey"
+          },
+          {
+            "name": "usdc_mint",
+            "type": "pubkey"
+          },
+          {
+            "name": "mono_price",
+            "docs": [
+              "USDC base units per 1 MONO (10^6 MONO base units)."
+            ],
+            "type": "u64"
+          },
+          {
+            "name": "starter_grant",
+            "docs": [
+              "MONO base units."
+            ],
+            "type": "u64"
+          },
+          {
+            "name": "resale_fee_bps",
+            "type": "u16"
+          },
+          {
+            "name": "battle_fee_bps",
+            "type": "u16"
+          },
+          {
+            "name": "turn_timeout_slots",
+            "type": "u64"
+          },
+          {
+            "name": "bump",
+            "type": "u8"
+          }
+        ]
+      }
+    },
+    {
+      "name": "Enemy",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "enemy_id",
+            "type": "u64"
+          },
+          {
+            "name": "stats",
+            "type": {
+              "defined": {
+                "name": "Stats"
+              }
+            }
+          },
+          {
+            "name": "reward_bps",
+            "docs": [
+              "Reward on a win, as bps of the wager."
+            ],
+            "type": "u16"
+          },
+          {
+            "name": "min_wager",
+            "type": "u64"
+          },
+          {
+            "name": "max_wager",
+            "type": "u64"
+          },
+          {
+            "name": "max_tier",
+            "docs": [
+              "Highest character tier (0 Common .. 3 Legendary) allowed to fight this enemy, so strong",
+              "tiers cannot farm a weak enemy's reward."
+            ],
+            "type": "u8"
+          },
+          {
+            "name": "bump",
+            "type": "u8"
+          }
+        ]
+      }
+    },
+    {
+      "name": "Listing",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "seller",
+            "type": "pubkey"
+          },
+          {
+            "name": "price",
+            "docs": [
+              "USDC base units."
+            ],
+            "type": "u64"
+          },
+          {
+            "name": "bump",
+            "type": "u8"
+          }
+        ]
+      }
+    },
+    {
+      "name": "Mode",
+      "type": {
+        "kind": "enum",
+        "variants": [
+          {
+            "name": "Pvp"
+          },
+          {
+            "name": "Pve"
+          }
+        ]
+      }
+    },
+    {
+      "name": "Player",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "wallet",
+            "type": "pubkey"
+          },
+          {
+            "name": "bump",
+            "type": "u8"
+          }
+        ]
+      }
+    },
+    {
+      "name": "Pull",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "player",
+            "type": "pubkey"
+          },
+          {
+            "name": "banner",
+            "type": "pubkey"
+          },
+          {
+            "name": "randomness",
+            "type": "pubkey"
+          },
+          {
+            "name": "revealed",
+            "type": "bool"
+          },
+          {
+            "name": "bump",
+            "type": "u8"
+          }
+        ]
+      }
+    },
+    {
+      "name": "Stats",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "hp",
+            "type": "u16"
+          },
+          {
+            "name": "atk",
+            "type": "u16"
+          },
+          {
+            "name": "def",
+            "type": "u16"
+          },
+          {
+            "name": "spd",
+            "type": "u16"
+          }
+        ]
+      }
+    },
+    {
+      "name": "Status",
+      "type": {
+        "kind": "enum",
+        "variants": [
+          {
+            "name": "Open"
+          },
+          {
+            "name": "Active"
+          },
+          {
+            "name": "AwaitingRandomness"
+          },
+          {
+            "name": "Finished"
+          }
+        ]
+      }
+    },
+    {
+      "name": "Tier",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "odds_bps",
+            "type": "u16"
+          },
+          {
+            "name": "supply",
+            "type": "u32"
+          },
+          {
+            "name": "minted",
+            "type": "u32"
+          }
+        ]
+      }
+    },
+    {
+      "name": "TierConfig",
+      "docs": [
+        "One tier of `create_banner`'s input. Same bytes as the spec's `(u16, u32)` tuple, but named so",
+        "the IDL can describe it."
+      ],
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "odds_bps",
+            "type": "u16"
+          },
+          {
+            "name": "supply",
+            "type": "u32"
+          }
+        ]
+      }
+    },
+    {
+      "name": "BattleFinished",
+      "type": {
+        "fields": [
+          {
+            "name": "battle",
+            "type": "pubkey"
+          },
+          {
+            "name": "mode",
+            "type": {
+              "defined": {
+                "name": "Mode"
+              }
+            }
+          },
+          {
+            "name": "winner",
+            "type": "u8"
+          },
+          {
+            "name": "turns",
+            "type": "u16"
+          },
+          {
+            "docs": [
+              "MONO paid to the winning player (0 when a PvE enemy wins)."
+            ],
+            "name": "payout",
+            "type": "u64"
+          }
+        ],
+        "kind": "struct"
+      }
+    }
+  ],
+  "errors": [
+    {
+      "code": 6000,
+      "name": "AlreadyInitialized"
+    },
+    {
+      "code": 6001,
+      "name": "FeeTooHigh"
+    },
+    {
+      "code": 6002,
+      "name": "NotAdmin"
+    },
+    {
+      "code": 6003,
+      "name": "BadOdds"
+    },
+    {
+      "code": 6004,
+      "name": "AlreadyRegistered"
+    },
+    {
+      "code": 6005,
+      "name": "NotEnoughUsdc"
+    },
+    {
+      "code": 6006,
+      "name": "WrongTreasury"
+    },
+    {
+      "code": 6007,
+      "name": "ZeroCost"
+    },
+    {
+      "code": 6008,
+      "name": "SoldOut"
+    },
+    {
+      "code": 6009,
+      "name": "NotEnoughMono"
+    },
+    {
+      "code": 6010,
+      "name": "RandomnessAlreadyRevealed"
+    },
+    {
+      "code": 6011,
+      "name": "WrongPuller"
+    },
+    {
+      "code": 6012,
+      "name": "RandomnessNotReady"
+    },
+    {
+      "code": 6013,
+      "name": "AlreadyRevealed"
+    },
+    {
+      "code": 6014,
+      "name": "NotOwner"
+    },
+    {
+      "code": 6015,
+      "name": "AlreadyListed"
+    },
+    {
+      "code": 6016,
+      "name": "ZeroPrice"
+    },
+    {
+      "code": 6017,
+      "name": "NotSeller"
+    },
+    {
+      "code": 6018,
+      "name": "PriceChanged"
+    },
+    {
+      "code": 6019,
+      "name": "BuyingOwnListing"
+    },
+    {
+      "code": 6020,
+      "name": "NotListed"
+    },
+    {
+      "code": 6021,
+      "name": "CharacterListed"
+    },
+    {
+      "code": 6022,
+      "name": "AlreadyInBattle"
+    },
+    {
+      "code": 6023,
+      "name": "ZeroWager"
+    },
+    {
+      "code": 6024,
+      "name": "NotChallenger"
+    },
+    {
+      "code": 6025,
+      "name": "NotOpen"
+    },
+    {
+      "code": 6026,
+      "name": "NotTarget"
+    },
+    {
+      "code": 6027,
+      "name": "OwnChallenge"
+    },
+    {
+      "code": 6028,
+      "name": "NotYourTurn"
+    },
+    {
+      "code": 6029,
+      "name": "TurnExpired"
+    },
+    {
+      "code": 6030,
+      "name": "SpecialUsed"
+    },
+    {
+      "code": 6031,
+      "name": "BadMove"
+    },
+    {
+      "code": 6032,
+      "name": "NotActive"
+    },
+    {
+      "code": 6033,
+      "name": "WagerOutOfRange"
+    },
+    {
+      "code": 6034,
+      "name": "WrongRandomness"
+    },
+    {
+      "code": 6035,
+      "name": "NotAwaitingRandomness"
+    },
+    {
+      "code": 6036,
+      "name": "NotExpired"
+    },
+    {
+      "code": 6037,
+      "name": "WrongBattleAccount"
+    },
+    {
+      "code": 6038,
+      "name": "TierTooHigh"
+    },
+    {
+      "code": 6039,
+      "name": "BadTier"
+    }
+  ],
+  "events": [
+    {
+      "discriminator": [
+        216,
+        198,
+        118,
+        186,
+        252,
+        198,
+        15,
+        109
+      ],
+      "name": "BattleFinished"
+    }
+  ]
+}

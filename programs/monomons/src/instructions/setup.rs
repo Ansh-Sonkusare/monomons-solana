@@ -3,7 +3,7 @@ use anchor_spl::token::{Mint, Token, TokenAccount};
 
 use crate::constants::{MAX_FEE_BPS, MONO_DECIMALS};
 use crate::errors::MonomonsError;
-use crate::state::{Banner, Config, Enemy, Stats, Tier};
+use crate::state::{Banner, Config, Enemy, Stats, Tier, TierConfig};
 
 /// `init_if_needed` so a second call reaches the handler and fails with `AlreadyInitialized`.
 #[derive(Accounts)]
@@ -89,23 +89,23 @@ pub struct CreateBanner<'info> {
     pub system_program: Program<'info, System>,
 }
 
-/// `tiers` is (odds in bps, supply) for Common, Rare, Epic, Legendary.
+/// `tiers` is odds in bps and supply for Common, Rare, Epic, Legendary.
 pub fn create_banner(
     ctx: Context<CreateBanner>,
     banner_id: u64,
     price: u64,
-    tiers: [(u16, u32); 4],
+    tiers: [TierConfig; 4],
 ) -> Result<()> {
-    let odds: u32 = tiers.iter().map(|&(bps, _)| bps as u32).sum();
+    let odds: u32 = tiers.iter().map(|t| t.odds_bps as u32).sum();
     require!(odds == crate::constants::BPS as u32, MonomonsError::BadOdds);
     let total_supply = tiers
         .iter()
-        .try_fold(0u32, |sum, &(_, supply)| sum.checked_add(supply))
+        .try_fold(0u32, |sum, t| sum.checked_add(t.supply))
         .ok_or(ProgramError::ArithmeticOverflow)?;
     ctx.accounts.banner.set_inner(Banner {
         banner_id,
         price,
-        tiers: tiers.map(|(odds_bps, supply)| Tier { odds_bps, supply, minted: 0 }),
+        tiers: tiers.map(|t| Tier { odds_bps: t.odds_bps, supply: t.supply, minted: 0 }),
         total_supply,
         pending: 0,
         bump: ctx.bumps.banner,
