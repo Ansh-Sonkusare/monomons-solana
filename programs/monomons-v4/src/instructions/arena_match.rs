@@ -20,7 +20,7 @@ pub struct MatchSettled {
 }
 
 const EMPTY_ABILITY: Ability = Ability { cooldown: 0, cost: 0, effects: [Effect::None; 3] };
-const EMPTY_SNAP: Snap = Snap {
+pub(crate) const EMPTY_SNAP: Snap = Snap {
     hero_id: 0,
     element: Element::Fire,
     stats: Stats { hp: 0, atk: 0, def: 0, spd: 0 },
@@ -36,7 +36,7 @@ fn add(a: u64, b: u64) -> Result<u64> {
 }
 
 /// Locks `rem` = 3 to 6 Characters owned by `owner` and returns them as a bring. Loaners may play.
-fn lock_bring<'info>(rem: &'info [AccountInfo<'info>], owner: &Pubkey) -> Result<([Brought; BRING_MAX], u8)> {
+pub(crate) fn lock_bring<'info>(rem: &'info [AccountInfo<'info>], owner: &Pubkey) -> Result<([Brought; BRING_MAX], u8)> {
     require!((BRING_MIN..=BRING_MAX).contains(&rem.len()), MonomonsError::BadBring);
     let mut bring = [Brought::default(); BRING_MAX];
     for (b, info) in bring.iter_mut().zip(rem) {
@@ -73,7 +73,7 @@ fn bring_heroes<'info>(m: &Match, rem: &'info [AccountInfo<'info>]) -> Result<[V
 }
 
 /// Unlocks `rem`, which must be exactly the Characters of `bring`, in order.
-fn unlock<'info>(rem: &'info [AccountInfo<'info>], bring: &[Brought]) -> Result<()> {
+pub(crate) fn unlock<'info>(rem: &'info [AccountInfo<'info>], bring: &[Brought]) -> Result<()> {
     require!(rem.len() == bring.len(), MonomonsError::WrongBattleAccount);
     for (info, b) in rem.iter().zip(bring) {
         require_keys_eq!(info.key(), b.character, MonomonsError::WrongBattleAccount);
@@ -179,6 +179,10 @@ pub fn create_match<'info>(
         winner: None,
         nonce,
         bump: ctx.bumps.arena_match,
+        ranked: false,
+        season: 0,
+        rated: false,
+        payer: creator,
     });
     Ok(())
 }
@@ -236,20 +240,22 @@ pub fn cancel_match<'info>(ctx: Context<'info, CancelMatch<'info>>) -> Result<()
 pub struct CloseMatch<'info> {
     #[account(
         mut,
-        close = creator,
+        close = payer,
         seeds = [b"match", arena_match.players[0].as_ref(), arena_match.nonce.to_le_bytes().as_ref()],
         bump = arena_match.bump
     )]
     pub arena_match: Box<Account<'info, Match>>,
-    /// CHECK: the creator paid the rent and gets it back.
-    #[account(mut, address = arena_match.players[0] @ MonomonsError::WrongBattleAccount)]
-    pub creator: UncheckedAccount<'info>,
+    /// CHECK: paid the rent and gets it back.
+    #[account(mut, address = arena_match.payer @ MonomonsError::WrongBattleAccount)]
+    pub payer: UncheckedAccount<'info>,
 }
 
-/// Anyone, once Finished. Remaining accounts: side 0's then side 1's brought Characters, in order.
+/// Anyone, once Finished (and, if ranked, rated). Remaining accounts: side 0's then side 1's brought
+/// Characters, in order.
 pub fn close_match<'info>(ctx: Context<'info, CloseMatch<'info>>) -> Result<()> {
     let m = &ctx.accounts.arena_match;
     require!(m.phase == Phase::Finished, MonomonsError::WrongPhase);
+    require!(!m.ranked || m.rated, MonomonsError::NotRated);
     let n0 = m.bring_len[0] as usize;
     let all: Vec<Brought> = m.bring[0][..n0].iter().chain(&m.bring[1][..m.bring_len[1] as usize]).copied().collect();
     unlock(ctx.remaining_accounts, &all)

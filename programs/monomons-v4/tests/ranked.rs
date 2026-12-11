@@ -1,0 +1,495 @@
+#![allow(clippy::result_large_err)]
+//! LiteSVM tests for ranked play (docs/DESIGN-v4-arena.md phase A4): seasons, profiles, the bucket
+//! queue, rating once per match, decay and the leaderboard.
+mod common;
+
+use anchor_lang::{prelude::Pubkey, system_program, AccountDeserialize, AccountSerialize, AnchorSerialize};
+use common::*;
+use litesvm::types::TransactionResult;
+use monomons_v4::{
+    accounts, arena,
+    commit::commitment,
+    errors::MonomonsError as E,
+    instruction,
+    ranked::{EXPIRE_SLOTS, RANKED_NONCE},
+    state::*,
+    types::*,
+};
+use solana_account::Account;
+use solana_keypair::Keypair;
+use solana_signer::Signer;
+
+const SEASON: u16 = 1;
+const BRING: [u16; 3] = [101, 201, 301];
+const BRING_B: [u16; 3] = [103, 201, 302];
+
+fn season_pda() -> Pubkey {
+    pda(&[b"season", &SEASON.to_le_bytes()])
+}
+fn board_pda() -> Pubkey {
+    pda(&[b"leaderboard", &SEASON.to_le_bytes()])
+}
+fn profile_pda(p: &Pubkey) -> Pubkey {
+    pda(&[b"rank", &SEASON.to_le_bytes(), p.as_ref()])
+}
+fn queue_pda(bucket: u8) -> Pubkey {
+    pda(&[b"queue", &SEASON.to_le_bytes(), &[bucket]])
+}
+fn salt(round: u16, side: usize) -> [u8; 32] {
+    let mut s = [side as u8 + 7; 32];
+    s[..2].copy_from_slice(&round.to_le_bytes());
+    s
+}
+
+struct Ranked {
+    w: World,
+}
+
+impl Ranked {
+    fn new() -> Self {
+        let mut w = World::with_banner();
+        let admin = w.admin.insecure_clone();
+        let accounts = accounts::CreateSeason {
+            admin: admin.pubkey(),
+            config: config_pda(),
+            season: season_pda(),
+            leaderboard: board_pda(),
+            system_program: system_program::ID,
+        };
+        w.send(&admin, accounts, instruction::CreateSeason { id: SEASON, start_ts: T0 - DAY, end_ts: T0 + 56 * DAY }).unwrap();
+        Ranked { w }
+    }
+
+    /// A wallet with a profile and Characters of `heroes`.
+    fn player(&mut self, heroes: [u16; 3]) -> (Keypair, Vec<Pubkey>) {
+        let p = self.w.wallet();
+        let accounts = accounts::CreateProfile {
+            player: p.pubkey(),
+            season: season_pda(),
+            profile: profile_pda(&p.pubkey()),
+            system_program: system_program::ID,
+        };
+        self.w.send(&p, accounts, instruction::CreateProfile {}).unwrap();
+        let chars = heroes.iter().map(|&h| self.w.grant_character(&p.pubkey(), h)).collect();
+        (p, chars)
+    }
+
+    fn profile(&self, p: &Pubkey) -> RankedProfile {
+        self.w.fetch(&profile_pda(p))
+    }
+
+    fn edit<T: AccountSerialize + AccountDeserialize>(&mut self, key: &Pubkey, f: impl FnOnce(&mut T)) {
+        let mut acc = self.w.svm.get_account(key).unwrap();
+        let mut v = T::try_deserialize(&mut acc.data.as_slice()).unwrap();
+        f(&mut v);
+        let mut data = vec![];
+        v.try_serialize(&mut data).unwrap();
+        acc.data[..data.len()].copy_from_slice(&data);
+        self.w.svm.set_account(*key, Account { ..acc }).unwrap();
+    }
+
+    fn board(&self) -> Vec<(Pubkey, u16)> {
+        let lb: Leaderboard = self.w.fetch(&board_pda());
+        lb.rows.iter().map(|r| (r.player, r.rating)).collect()
+    }
+
+    fn join(&mut self, p: &Keypair, chars: &[Pubkey], bucket: u8) -> TransactionResult {
+        let accounts = accounts::JoinQueue {
+            player: p.pubkey(),
+            season: season_pda(),
+            profile: profile_pda(&p.pubkey()),
+            queue: queue_pda(bucket),
+            leaderboard: board_pda(),
+            system_program: system_program::ID,
+        };
+        self.w.send_remaining(p, &[], accounts, chars, instruction::JoinQueue { bucket_id: bucket, session: Pubkey::default() })
+    }
+
+    fn leave(&mut self, signer: &Keypair, player: &Pubkey, chars: &[Pubkey], bucket: u8) -> TransactionResult {
+        let accounts = accounts::LeaveQueue { signer: signer.pubkey(), queue: queue_pda(bucket), profile: profile_pda(player) };
+        self.w.send_remaining(signer, &[], accounts, chars, instruction::LeaveQueue { player: *player })
+    }
+
+    fn match_key(&self, a: &Pubkey) -> Pubkey {
+        let nonce = RANKED_NONCE | self.profile(a).nonce;
+        pda(&[b"match", a.as_ref(), &nonce.to_le_bytes()])
+    }
+
+    fn pair(&mut self, payer: &Keypair, a: &Pubkey, b: &Pubkey, bucket: u8, neighbour: Option<u8>) -> TransactionResult {
+        let accounts = accounts::PairQueue {
+            payer: payer.pubkey(),
+            season: season_pda(),
+            queue: queue_pda(bucket),
+            profile_a: profile_pda(a),
+            profile_b: profile_pda(b),
+            arena_match: self.match_key(a),
+            system_program: system_program::ID,
+        };
+        let rem: Vec<Pubkey> = neighbour.map(queue_pda).into_iter().collect();
+        self.w.send_remaining(payer, &[], accounts, &rem, instruction::PairQueue {})
+    }
+
+    fn m(&self, key: &Pubkey) -> Match {
+        self.w.fetch(key)
+    }
+
+    fn rate(&mut self, key: &Pubkey) -> TransactionResult {
+        let m = self.m(key);
+        let accounts = accounts::RateMatch {
+            season: season_pda(),
+            arena_match: *key,
+            profile_0: profile_pda(&m.players[0]),
+            profile_1: profile_pda(&m.players[1]),
+            leaderboard: board_pda(),
+        };
+        let payer = self.w.wallet();
+        self.w.send(&payer, accounts, instruction::RateMatch {})
+    }
+
+    fn close(&mut self, key: &Pubkey) -> TransactionResult {
+        let m = self.m(key);
+        let chars: Vec<Pubkey> = (0..2).flat_map(|s| m.bring[s][..m.bring_len[s] as usize].iter().map(|b| b.character)).collect();
+        let accounts = accounts::CloseMatch { arena_match: *key, payer: m.payer };
+        let anyone = self.w.wallet();
+        self.w.send_remaining(&anyone, &[], accounts, &chars, instruction::CloseMatch {})
+    }
+
+    fn touch(&mut self, p: &Pubkey) -> TransactionResult {
+        let accounts = accounts::TouchProfile { profile: profile_pda(p), leaderboard: board_pda() };
+        let anyone = self.w.wallet();
+        self.w.send(&anyone, accounts, instruction::TouchProfile {})
+    }
+
+    fn play(&mut self, signer: &Keypair, key: &Pubkey) -> accounts::Play {
+        accounts::Play { signer: signer.pubkey(), arena_match: *key }
+    }
+
+    fn commit<T: AnchorSerialize>(&mut self, signer: &Keypair, key: &Pubkey, side: usize, v: &T) -> TransactionResult {
+        let m = self.m(key);
+        let hash = commitment(&monomons_v4::ID, key, &m.rules_hash, m.round, side as u8, v, &salt(m.round, side));
+        let accounts = self.play(signer, key);
+        self.w.send(signer, accounts, instruction::Commit { hash })
+    }
+
+    fn claim(&mut self, key: &Pubkey) -> TransactionResult {
+        let anyone = self.w.wallet();
+        let accounts = self.play(&anyone, key);
+        self.w.send(&anyone, accounts, instruction::ClaimMatchTimeout {})
+    }
+
+    /// Two fresh players queued in bucket 10 and paired. Returns them and the match.
+    fn paired(&mut self) -> ([Keypair; 2], Pubkey) {
+        let (p, key, _) = self.paired_with_chars();
+        (p, key)
+    }
+
+    fn paired_with_chars(&mut self) -> ([Keypair; 2], Pubkey, [Vec<Pubkey>; 2]) {
+        let (a, ca) = self.player(BRING);
+        let (b, cb) = self.player(BRING_B);
+        self.join(&a, &ca, 10).unwrap();
+        self.w.warp(1);
+        self.join(&b, &cb, 10).unwrap();
+        let key = self.match_key(&a.pubkey());
+        self.pair(&b, &a.pubkey(), &b.pubkey(), 10, None).unwrap();
+        ([a, b], key, [ca, cb])
+    }
+
+    /// Side `loser` never commits its pick; the other side wins on the clock.
+    fn forfeit(&mut self, p: &[Keypair; 2], key: &Pubkey, loser: usize) {
+        let pick = Pick { ban: 0, picks: [0, 1, 2], reserve: None };
+        self.commit(&p[1 - loser], key, 1 - loser, &pick).unwrap();
+        self.w.warp(FREE_SLOTS + u64::from(BANK_SLOTS) + 1);
+        self.claim(key).unwrap();
+        assert_eq!(self.m(key).winner, Some(1 - loser as u8));
+    }
+}
+
+#[test]
+fn a_new_profile_starts_provisional_at_1000_and_the_season_refuses_strangers() {
+    let mut r = Ranked::new();
+    let (a, _) = r.player(BRING);
+    let p = r.profile(&a.pubkey());
+    assert_eq!((p.rating, p.peak, p.games, p.provisional(), p.active_match), (1_000, 1_000, 0, true, None));
+    let stranger = r.w.wallet();
+    let accounts = accounts::CreateSeason {
+        admin: stranger.pubkey(),
+        config: config_pda(),
+        season: pda(&[b"season", &2u16.to_le_bytes()]),
+        leaderboard: pda(&[b"leaderboard", &2u16.to_le_bytes()]),
+        system_program: system_program::ID,
+    };
+    assert_error(r.w.send(&stranger, accounts, instruction::CreateSeason { id: 2, start_ts: T0, end_ts: T0 + DAY }), E::NotAdmin);
+}
+
+#[test]
+fn the_queue_pairs_the_two_oldest_in_a_bucket_and_refuses_any_other_pair() {
+    let mut r = Ranked::new();
+    let (a, ca) = r.player(BRING);
+    let (b, cb) = r.player(BRING_B);
+    let (c, cc) = r.player(BRING);
+    let (d, cd) = r.player(BRING_B);
+    r.edit::<RankedProfile>(&profile_pda(&d.pubkey()), |p| p.rating = 1_150);
+    assert_error(r.join(&d, &cd, 10), E::WrongBucket);
+    r.join(&d, &cd, 11).unwrap();
+    for (p, cs) in [(&a, &ca), (&b, &cb), (&c, &cc)] {
+        r.join(p, cs, 10).unwrap();
+        r.w.warp(1);
+    }
+    assert!(r.w.character(&ca[0]).in_battle, "queued Characters are locked");
+    assert_error(r.join(&a, &ca, 10), E::Busy);
+    let anyone = r.w.wallet();
+    assert_error(r.pair(&anyone, &a.pubkey(), &c.pubkey(), 10, None), E::WrongPair);
+    assert_error(r.pair(&anyone, &a.pubkey(), &d.pubkey(), 10, Some(11)), E::WrongPair);
+    assert_error(r.pair(&anyone, &a.pubkey(), &b.pubkey(), 10, Some(10)), E::WrongBucket);
+    assert_error(r.pair(&anyone, &b.pubkey(), &a.pubkey(), 10, None), E::WrongPair);
+
+    let key = r.match_key(&a.pubkey());
+    r.pair(&anyone, &a.pubkey(), &b.pubkey(), 10, None).unwrap();
+    let m = r.m(&key);
+    assert!(m.ranked && !m.rated);
+    assert_eq!((m.players, m.phase, m.season, m.payer), ([a.pubkey(), b.pubkey()], Phase::PickCommit, SEASON, anyone.pubkey()));
+    assert_eq!(m.bring[0][..3].iter().map(|x| x.character).collect::<Vec<_>>(), ca);
+    for p in [&a, &b] {
+        let prof = r.profile(&p.pubkey());
+        assert_eq!((prof.queued, prof.active_match), (false, Some(key)));
+    }
+    let q: Queue = r.w.fetch(&queue_pda(10));
+    assert_eq!(q.entries.iter().map(|e| e.player).collect::<Vec<_>>(), [c.pubkey()], "c waits");
+    assert_error(r.pair(&anyone, &c.pubkey(), &d.pubkey(), 10, Some(11)), E::WrongPair);
+}
+
+#[test]
+fn the_neighbour_bucket_opens_after_the_wait() {
+    let mut r = Ranked::new();
+    let (a, ca) = r.player(BRING);
+    let (d, cd) = r.player(BRING_B);
+    r.edit::<RankedProfile>(&profile_pda(&d.pubkey()), |p| p.rating = 1_150);
+    r.join(&a, &ca, 10).unwrap();
+    r.join(&d, &cd, 11).unwrap();
+    let anyone = r.w.wallet();
+    assert_error(r.pair(&anyone, &a.pubkey(), &d.pubkey(), 10, Some(11)), E::WrongPair);
+    r.w.warp(601);
+    r.pair(&anyone, &a.pubkey(), &d.pubkey(), 10, Some(11)).unwrap();
+    let q: Queue = r.w.fetch(&queue_pda(11));
+    assert!(q.entries.is_empty());
+}
+
+#[test]
+fn a_rated_win_is_zero_sum_for_equal_k_and_rates_exactly_once() {
+    let mut r = Ranked::new();
+    let (p, key) = r.paired();
+    r.forfeit(&p, &key, 1);
+    assert_error(r.close(&key), E::NotRated);
+    r.rate(&key).unwrap();
+    let (a, b) = (r.profile(&p[0].pubkey()), r.profile(&p[1].pubkey()));
+    assert_eq!((a.rating, b.rating), (1_020, 980), "K = 40 each: +20 / -20");
+    assert_eq!((a.games, a.wins, a.losses, b.games, b.losses), (1, 1, 0, 1, 1));
+    assert_eq!((a.fresh_games, a.peak, b.peak), (1, 1_020, 1_000));
+    assert_eq!((a.recent[0], b.recent[0]), (p[1].pubkey(), p[0].pubkey()));
+    assert_eq!((a.active_match, b.active_match), (None, None));
+    assert!(r.m(&key).rated);
+
+    assert_error(r.rate(&key), E::AlreadyRated);
+    assert_eq!(r.profile(&p[0].pubkey()).rating, 1_020, "a second rate changes nothing");
+    r.close(&key).unwrap();
+    assert!(!r.w.exists(&key));
+    assert_eq!(r.board(), vec![(p[0].pubkey(), 1_020), (p[1].pubkey(), 980)]);
+}
+
+#[test]
+fn provisional_k_is_40_against_an_established_20() {
+    let mut r = Ranked::new();
+    let (p, key) = r.paired();
+    r.edit::<RankedProfile>(&profile_pda(&p[1].pubkey()), |x| x.games = 25);
+    r.forfeit(&p, &key, 1);
+    r.rate(&key).unwrap();
+    let (a, b) = (r.profile(&p[0].pubkey()), r.profile(&p[1].pubkey()));
+    assert_eq!((a.rating, b.rating), (1_020, 990), "provisional winner +20, established loser -10");
+    assert!(a.provisional() && !b.provisional());
+}
+
+#[test]
+fn a_repeat_opponent_counts_the_game_but_moves_no_rating() {
+    let mut r = Ranked::new();
+    let (p, key) = r.paired();
+    r.edit::<RankedProfile>(&profile_pda(&p[0].pubkey()), |x| x.recent[3] = p[1].pubkey());
+    r.forfeit(&p, &key, 1);
+    r.rate(&key).unwrap();
+    let (a, b) = (r.profile(&p[0].pubkey()), r.profile(&p[1].pubkey()));
+    assert_eq!((a.rating, b.rating), (1_000, 1_000));
+    assert_eq!((a.games, a.wins, a.fresh_games, b.games, b.fresh_games), (1, 1, 0, 1, 0));
+}
+
+#[test]
+fn a_repeat_opponent_is_never_paired_by_the_queue() {
+    let mut r = Ranked::new();
+    let (p, key, [ca, cb]) = r.paired_with_chars();
+    r.forfeit(&p, &key, 0);
+    r.rate(&key).unwrap();
+    r.close(&key).unwrap();
+    r.join(&p[0], &ca, 9).unwrap();
+    r.join(&p[1], &cb, 10).unwrap();
+    r.w.warp(700);
+    let anyone = r.w.wallet();
+    assert_error(r.pair(&anyone, &p[1].pubkey(), &p[0].pubkey(), 10, Some(9)), E::WrongPair);
+}
+
+#[test]
+fn a_turn_timeout_rates_the_late_side_as_the_loser_and_a_double_timeout_as_a_draw() {
+    let mut r = Ranked::new();
+    let (p, key) = r.paired();
+    let picks = [Pick { ban: 0, picks: [0, 1, 2], reserve: None }; 2];
+    for s in 0..2 {
+        r.commit(&p[s], &key, s, &picks[s]).unwrap();
+    }
+    for s in 0..2 {
+        let m = r.m(&key);
+        let accounts = r.play(&p[s], &key);
+        let heroes: Vec<Pubkey> = (0..2).flat_map(|i| m.bring[i][..3].iter().map(|b| hero_pda(b.hero_id))).collect();
+        r.w.send_remaining(&p[s], &[], accounts, &heroes, instruction::RevealPick { pick: picks[s], salt: salt(0, s) }).unwrap();
+    }
+    assert_eq!(r.m(&key).phase, Phase::TurnCommit);
+    r.commit(&p[1], &key, 1, &Action::Use(Move::Basic)).unwrap();
+    r.w.warp(FREE_SLOTS + u64::from(BANK_SLOTS) + 1);
+    r.claim(&key).unwrap();
+    r.rate(&key).unwrap();
+    assert_eq!((r.profile(&p[0].pubkey()).rating, r.profile(&p[1].pubkey()).rating), (980, 1_020));
+
+    let mut r = Ranked::new();
+    let (p, key) = r.paired();
+    r.w.warp(FREE_SLOTS + u64::from(BANK_SLOTS) + 1);
+    r.claim(&key).unwrap();
+    assert_eq!(r.m(&key).winner, None);
+    r.rate(&key).unwrap();
+    let (a, b) = (r.profile(&p[0].pubkey()), r.profile(&p[1].pubkey()));
+    assert_eq!((a.rating, b.rating, a.draws, b.draws), (1_000, 1_000, 1, 1));
+}
+
+/// Burst when affordable, else Skill off cooldown, else Basic; a downed active switches to a backup.
+fn policy(m: &Match, side: usize) -> Action {
+    let f = &m.field;
+    if arena::active(f, side).hp == 0 {
+        return Action::Switch((0..3).find(|&i| arena::can_switch(f, side, i)).unwrap());
+    }
+    let h = arena::active(f, side);
+    let snap = m.snaps[side][f.active[side] as usize];
+    if h.energy >= snap.kit.burst.cost {
+        Action::Use(Move::Burst)
+    } else if h.skill_cd == 0 {
+        Action::Use(Move::Skill)
+    } else {
+        Action::Use(Move::Basic)
+    }
+}
+
+#[test]
+fn a_played_ranked_match_rates_its_winner_and_the_board_orders_by_rating() {
+    let mut r = Ranked::new();
+    let (p, key) = r.paired();
+    let picks = [Pick { ban: 0, picks: [0, 1, 2], reserve: None }; 2];
+    for s in 0..2 {
+        r.commit(&p[s], &key, s, &picks[s]).unwrap();
+    }
+    for s in 0..2 {
+        let m = r.m(&key);
+        let accounts = r.play(&p[s], &key);
+        let heroes: Vec<Pubkey> = (0..2).flat_map(|i| m.bring[i][..3].iter().map(|b| hero_pda(b.hero_id))).collect();
+        r.w.send_remaining(&p[s], &[], accounts, &heroes, instruction::RevealPick { pick: picks[s], salt: salt(0, s) }).unwrap();
+    }
+    while r.m(&key).phase != Phase::Finished {
+        let m = r.m(&key);
+        if m.phase == Phase::Replace {
+            let side = (0..2).find(|&s| arena::active(&m.field, s).hp == 0).unwrap();
+            let slot = (0..3).find(|&i| arena::can_switch(&m.field, side, i)).unwrap();
+            let accounts = r.play(&p[side], &key);
+            r.w.send(&p[side], accounts, instruction::ChooseReplacement { slot_index: slot }).unwrap();
+            continue;
+        }
+        let acts = [policy(&m, 0), policy(&m, 1)];
+        for s in 0..2 {
+            r.commit(&p[s], &key, s, &acts[s]).unwrap();
+        }
+        for s in 0..2 {
+            let round = m.round;
+            let accounts = r.play(&p[s], &key);
+            r.w.send(&p[s], accounts, instruction::RevealTurn { action: acts[s], salt: salt(round, s) }).unwrap();
+        }
+        r.w.warp(1);
+    }
+    let w = r.m(&key).winner.expect("a decisive match");
+    r.rate(&key).unwrap();
+    let (win, lose) = (p[w as usize].pubkey(), p[1 - w as usize].pubkey());
+    assert_eq!((r.profile(&win).rating, r.profile(&lose).rating), (1_020, 980));
+    r.close(&key).unwrap();
+
+    // Two more players and one more rated match: the board stays sorted and matches every profile.
+    let (q, key2) = r.paired();
+    r.forfeit(&q, &key2, 0);
+    r.edit::<RankedProfile>(&profile_pda(&q[1].pubkey()), |x| x.games = 30);
+    r.rate(&key2).unwrap();
+    let board = r.board();
+    assert_eq!(board.len(), 4);
+    assert!(board.windows(2).all(|x| x[0].1 >= x[1].1), "{board:?}");
+    for (player, rating) in &board {
+        assert_eq!(r.profile(player).rating, *rating);
+    }
+    assert_eq!(board[0], (win, 1_020));
+    assert_eq!(board[1], (q[1].pubkey(), 1_010), "an established winner gains K = 20 / 2");
+    assert_eq!(board[2..], [(lose, 980), (q[0].pubkey(), 980)], "a tie keeps the earlier row first");
+}
+
+#[test]
+fn decay_is_lazy_charged_once_per_week_and_floored() {
+    let mut r = Ranked::new();
+    let (p, key) = r.paired();
+    r.forfeit(&p, &key, 1);
+    r.rate(&key).unwrap();
+    r.close(&key).unwrap();
+    let a = p[0].pubkey();
+    r.edit::<RankedProfile>(&profile_pda(&a), |x| x.rating = 1_760);
+    r.touch(&a).unwrap();
+    assert_eq!(r.profile(&a).rating, 1_760, "no idle week yet");
+    let mut clock = r.w.svm.get_sysvar::<anchor_lang::prelude::Clock>();
+    clock.unix_timestamp += 3 * 7 * DAY + 1;
+    r.w.svm.set_sysvar(&clock);
+    r.touch(&a).unwrap();
+    assert_eq!(r.profile(&a).rating, 1_710, "two weeks after the first: -50");
+    r.touch(&a).unwrap();
+    assert_eq!(r.profile(&a).rating, 1_710, "the same weeks are not charged twice");
+    assert_eq!(r.board()[0], (a, 1_710), "decay rewrites the board row");
+    clock.unix_timestamp += 7 * DAY;
+    r.w.svm.set_sysvar(&clock);
+    r.touch(&a).unwrap();
+    assert_eq!(r.profile(&a).rating, 1_700, "floored at 1,700");
+}
+
+#[test]
+fn leaving_the_queue_unlocks_and_strangers_wait_for_expiry() {
+    let mut r = Ranked::new();
+    let (a, ca) = r.player(BRING);
+    r.join(&a, &ca, 10).unwrap();
+    let stranger = r.w.wallet();
+    assert_error(r.leave(&stranger, &a.pubkey(), &ca, 10), E::NotYourEntry);
+    r.leave(&a, &a.pubkey(), &ca, 10).unwrap();
+    assert!(!r.w.character(&ca[0]).in_battle && !r.profile(&a.pubkey()).queued);
+
+    r.join(&a, &ca, 10).unwrap();
+    r.w.warp(EXPIRE_SLOTS + 1);
+    r.leave(&stranger, &a.pubkey(), &ca, 10).unwrap();
+    assert!(!r.w.character(&ca[0]).in_battle);
+    assert_error(r.leave(&a, &a.pubkey(), &ca, 10), E::NotQueued);
+}
+
+#[test]
+fn a_match_rated_after_the_season_grace_is_a_no_contest() {
+    let mut r = Ranked::new();
+    let (p, key) = r.paired();
+    r.forfeit(&p, &key, 1);
+    let mut clock = r.w.svm.get_sysvar::<anchor_lang::prelude::Clock>();
+    clock.unix_timestamp = T0 + 56 * DAY + 3_601;
+    r.w.svm.set_sysvar(&clock);
+    r.rate(&key).unwrap();
+    assert_eq!(r.profile(&p[0].pubkey()).rating, 1_000);
+    let (c, cc) = r.player(BRING);
+    assert_error(r.join(&c, &cc, 10), E::SeasonClosed);
+}

@@ -93,4 +93,22 @@ pub enum MonomonsError {
     RandomnessExpired,
     /// `reroll_pull` needs a target slot the sysvar proves was skipped.
     NotSkipped,
+    /// A ranked match must be rated before it closes.
+    NotRated,
+    AlreadyRated,
+    NotRanked,
+    /// The season has not started, or no longer pairs matches.
+    SeasonClosed,
+    /// The queue account's bucket is not the player's rating bucket.
+    WrongBucket,
+    QueueFull,
+    /// The player is already queued or in an unrated ranked match.
+    Busy,
+    NotQueued,
+    /// The queue entry has not expired, so only its player may remove it.
+    NotYourEntry,
+    /// The accounts passed to `pair_queue` are not the pair the queue rules choose.
+    WrongPair,
+    /// A profile passed does not belong to this match or season.
+    WrongProfile,
 }

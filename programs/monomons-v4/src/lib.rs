@@ -9,6 +9,7 @@ pub mod errors;
 pub mod gacha;
 pub mod instructions;
 pub mod randomness;
+pub mod ranked;
 pub mod rating;
 pub mod state;
 pub mod types;
@@ -182,5 +183,33 @@ pub mod monomons_v4 {
 
     pub fn claim_match_timeout(ctx: Context<Play>) -> Result<()> {
         instructions::arena_match::claim_match_timeout(ctx)
+    }
+
+    pub fn create_season(ctx: Context<CreateSeason>, id: u16, start_ts: i64, end_ts: i64) -> Result<()> {
+        instructions::ranked::create_season(ctx, id, start_ts, end_ts)
+    }
+
+    pub fn create_profile(ctx: Context<CreateProfile>) -> Result<()> {
+        instructions::ranked::create_profile(ctx)
+    }
+
+    pub fn touch_profile(ctx: Context<TouchProfile>) -> Result<()> {
+        instructions::ranked::touch_profile(ctx)
+    }
+
+    pub fn join_queue<'info>(ctx: Context<'info, JoinQueue<'info>>, bucket_id: u8, session: Pubkey) -> Result<()> {
+        instructions::ranked::join_queue(ctx, bucket_id, session)
+    }
+
+    pub fn leave_queue<'info>(ctx: Context<'info, LeaveQueue<'info>>, player: Pubkey) -> Result<()> {
+        instructions::ranked::leave_queue(ctx, player)
+    }
+
+    pub fn pair_queue<'info>(ctx: Context<'info, PairQueue<'info>>) -> Result<()> {
+        instructions::ranked::pair_queue(ctx)
+    }
+
+    pub fn rate_match(ctx: Context<RateMatch>) -> Result<()> {
+        instructions::ranked::rate_match(ctx)
     }
 }

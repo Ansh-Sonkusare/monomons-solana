@@ -3,6 +3,7 @@ pub mod ascend;
 pub mod battle;
 pub mod market;
 pub mod pull;
+pub mod ranked;
 pub mod setup;
 pub mod wallet;
 
@@ -11,6 +12,7 @@ pub use ascend::*;
 pub use battle::*;
 pub use market::*;
 pub use pull::*;
+pub use ranked::*;
 pub use setup::*;
 pub use wallet::*;
 

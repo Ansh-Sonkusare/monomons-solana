@@ -1,0 +1,185 @@
+//! Ranked rules as pure functions: buckets, deterministic pairing, the leaderboard and settlement.
+//! docs/DESIGN-v4-arena.md section 2.
+use anchor_lang::prelude::Pubkey;
+
+use crate::rating::{self, apply, delta, k_factor};
+use crate::state::{QEntry, Row, LEADERBOARD_ROWS};
+
+pub const BUCKETS: u8 = 25;
+/// A neighbour-bucket pair needs one side to have waited this long (~4 min).
+pub const WIDEN_SLOTS: u64 = 600;
+/// A queue entry older than this can't be paired, and anyone may remove it.
+pub const EXPIRE_SLOTS: u64 = 1_500;
+/// After `season.end_ts + SEASON_GRACE`, an unrated match settles as a no-contest (K = 0).
+pub const SEASON_GRACE: i64 = 3_600;
+/// Ranked match nonces live in the top half of the u64 space, so they never collide with a
+/// direct match the same player created with a small nonce.
+pub const RANKED_NONCE: u64 = 1 << 63;
+
+pub fn bucket(r: u16) -> u8 {
+    (r / 100).min(u16::from(BUCKETS - 1)) as u8
+}
+
+pub fn expired(e: &QEntry, now: u64) -> bool {
+    now > e.since_slot.saturating_add(EXPIRE_SLOTS)
+}
+
+fn eligible(a: &QEntry, b: &QEntry) -> bool {
+    a.player != b.player && !a.recent.contains(&b.player) && !b.recent.contains(&a.player)
+}
+
+/// Indices oldest first; ties keep queue order.
+fn by_age(q: &[QEntry], now: u64) -> Vec<usize> {
+    let mut idx: Vec<usize> = (0..q.len()).filter(|&i| !expired(&q[i], now)).collect();
+    idx.sort_by_key(|&i| q[i].since_slot);
+    idx
+}
+
+/// Which pair `pair_queue` must form, as `(index in own, (in_other, index))`. The oldest entry of the
+/// own bucket that has any eligible partner is paired with its oldest eligible partner in the own
+/// bucket, else in the neighbour bucket once either side has waited `WIDEN_SLOTS`. Pure, so any
+/// client can compute the same answer and nobody picks their opponent.
+pub fn choose_pair(own: &[QEntry], other: &[QEntry], now: u64) -> Option<(usize, (bool, usize))> {
+    let (own_age, other_age) = (by_age(own, now), by_age(other, now));
+    for &a in &own_age {
+        if let Some(&b) = own_age.iter().find(|&&b| b != a && eligible(&own[a], &own[b])) {
+            return Some((a, (false, b)));
+        }
+        let waited = |e: &QEntry| now.saturating_sub(e.since_slot) > WIDEN_SLOTS;
+        if let Some(&b) = other_age.iter().find(|&&b| eligible(&own[a], &other[b]) && (waited(&own[a]) || waited(&other[b]))) {
+            return Some((a, (true, b)));
+        }
+    }
+    None
+}
+
+/// Writes `player`'s new rating into the top-N board. A player already on it moves; a new one enters
+/// if the board has room or beats the lowest row, which then drops off. Highest first; a tie keeps
+/// the row that got there first above.
+pub fn upsert(rows: &mut Vec<Row>, player: Pubkey, r: u16) {
+    rows.retain(|row| row.player != player);
+    if rows.len() == LEADERBOARD_ROWS {
+        if r <= rows[LEADERBOARD_ROWS - 1].rating {
+            return;
+        }
+        rows.pop();
+    }
+    let at = rows.iter().position(|row| row.rating < r).unwrap_or(rows.len());
+    rows.insert(at, Row { player, rating: r });
+}
+
+/// One side going into settlement.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Side {
+    pub rating: u16,
+    pub games: u16,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Settled {
+    pub k: [u16; 2],
+    pub delta: [i16; 2],
+    pub after: [u16; 2],
+}
+
+/// Elo for a finished match. `winner` None is a draw; `no_contest` (a repeat opponent, or settled
+/// after the season's grace) sets K = 0 for both. Each side uses its own K, so a provisional player
+/// against an established one is not zero-sum.
+pub fn settle(sides: [Side; 2], winner: Option<u8>, no_contest: bool) -> Settled {
+    let score = |i: u8| match winner {
+        None => rating::DRAW,
+        Some(w) if w == i => rating::WIN,
+        Some(_) => rating::LOSS,
+    };
+    let k = sides.map(|s| if no_contest { 0 } else { k_factor(s.games) });
+    let d = [
+        delta(sides[0].rating, sides[1].rating, score(0), k[0]),
+        delta(sides[1].rating, sides[0].rating, score(1), k[1]),
+    ];
+    Settled { k, delta: d, after: [apply(sides[0].rating, d[0]), apply(sides[1].rating, d[1])] }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn key(b: u8) -> Pubkey {
+        Pubkey::new_from_array([b; 32])
+    }
+    fn entry(p: u8, since: u64, recent: &[u8]) -> QEntry {
+        let mut e = QEntry { player: key(p), since_slot: since, ..QEntry::default() };
+        for (i, r) in recent.iter().enumerate() {
+            e.recent[i] = key(*r);
+        }
+        e
+    }
+
+    #[test]
+    fn buckets_are_hundreds_capped_at_24() {
+        assert_eq!([0, 999, 1_000, 1_099, 2_399, 2_400, 9_000].map(bucket), [0, 9, 10, 10, 23, 24, 24]);
+    }
+
+    #[test]
+    fn pairs_the_two_oldest_eligible_in_the_own_bucket() {
+        let q = [entry(1, 30, &[]), entry(2, 10, &[]), entry(3, 20, &[])];
+        assert_eq!(choose_pair(&q, &[], 100), Some((1, (false, 2))), "2 (slot 10) with 3 (slot 20)");
+    }
+
+    #[test]
+    fn recent_opponents_are_skipped_both_ways() {
+        let q = [entry(1, 10, &[2]), entry(2, 20, &[]), entry(3, 30, &[])];
+        assert_eq!(choose_pair(&q, &[], 100), Some((0, (false, 2))));
+        let q = [entry(1, 10, &[]), entry(2, 20, &[1])];
+        assert_eq!(choose_pair(&q, &[], 100), None, "2 played 1 recently");
+    }
+
+    #[test]
+    fn the_neighbour_bucket_opens_after_the_wait_and_expired_entries_never_pair() {
+        let own = [entry(1, 1_000, &[])];
+        let other = [entry(2, 1_000, &[])];
+        assert_eq!(choose_pair(&own, &other, 1_000 + WIDEN_SLOTS), None, "nobody has waited long enough");
+        assert_eq!(choose_pair(&own, &other, 1_001 + WIDEN_SLOTS), Some((0, (true, 0))));
+        let own = [entry(1, 0, &[]), entry(3, 10, &[])];
+        assert_eq!(choose_pair(&own, &[], EXPIRE_SLOTS + 5), None, "1 expired, 3 is alone");
+        assert_eq!(choose_pair(&own, &[], EXPIRE_SLOTS), Some((0, (false, 1))));
+    }
+
+    #[test]
+    fn the_leaderboard_stays_sorted_moves_players_and_drops_the_lowest() {
+        let mut rows = vec![];
+        upsert(&mut rows, key(1), 1_000);
+        upsert(&mut rows, key(2), 1_020);
+        upsert(&mut rows, key(3), 1_000);
+        assert_eq!(rows[..3].iter().map(|r| r.player).collect::<Vec<_>>(), [key(2), key(1), key(3)], "tie keeps the earlier row above");
+        upsert(&mut rows, key(1), 1_050);
+        upsert(&mut rows, key(2), 990);
+        assert_eq!(rows.len(), 3);
+        assert_eq!(rows[..3].iter().map(|r| (r.player, r.rating)).collect::<Vec<_>>(), [(key(1), 1_050), (key(3), 1_000), (key(2), 990)]);
+
+        for i in 0..LEADERBOARD_ROWS as u8 {
+            upsert(&mut rows, key(100 + i), 2_000 + u16::from(i));
+        }
+        assert_eq!(rows.len(), LEADERBOARD_ROWS);
+        assert!(rows.windows(2).all(|w| w[0].rating >= w[1].rating));
+        upsert(&mut rows, key(9), 1_500);
+        assert!(!rows.iter().any(|r| r.player == key(9)), "below a full board stays off");
+        upsert(&mut rows, key(9), 3_000);
+        assert_eq!((rows[0].player, rows.len()), (key(9), LEADERBOARD_ROWS));
+        assert!(!rows.iter().any(|r| r.player == key(100)), "the lowest row dropped off");
+    }
+
+    #[test]
+    fn settlement_is_zero_sum_for_equal_k_and_not_for_mixed_k() {
+        let s = |rating, games| Side { rating, games };
+        let r = settle([s(1_420, 30), s(1_310, 30)], Some(0), false);
+        assert_eq!((r.k, r.delta, r.after), ([20, 20], [7, -7], [1_427, 1_303]));
+        let r = settle([s(1_000, 0), s(1_000, 0)], Some(1), false);
+        assert_eq!((r.k, r.delta), ([40, 40], [-20, 20]));
+        let r = settle([s(1_000, 0), s(1_000, 25)], Some(0), false);
+        assert_eq!((r.k, r.delta), ([40, 20], [20, -10]), "provisional K is not zero-sum");
+        let r = settle([s(1_000, 0), s(1_100, 0)], None, false);
+        assert_eq!(r.delta[0] + r.delta[1], 0);
+        let r = settle([s(1_000, 0), s(1_100, 0)], Some(0), true);
+        assert_eq!((r.k, r.delta, r.after), ([0, 0], [0, 0], [1_000, 1_100]));
+    }
+}

@@ -23,9 +23,11 @@ pub fn expected_bps(me: u16, opp: u16) -> u16 {
     }
 }
 
+pub const PROVISIONAL_GAMES: u16 = 20;
+
 /// K = 40 while provisional (fewer than 20 games), else 20.
 pub fn k_factor(games: u16) -> u16 {
-    if games < 20 {
+    if games < PROVISIONAL_GAMES {
         40
     } else {
         20
@@ -51,13 +53,25 @@ pub fn soft_reset(r: u16) -> u16 {
 const WEEK: i64 = 7 * 86_400;
 const DECAY_FLOOR: u16 = 1_700;
 
-/// At ≥ 1,700: every full idle week after the first costs 25, floored at 1,700.
-pub fn decay(r: u16, idle_secs: i64) -> u16 {
-    if r < DECAY_FLOOR || idle_secs <= WEEK {
+/// Full idle weeks after the first: the weeks decay charges for.
+pub fn idle_weeks(idle_secs: i64) -> u16 {
+    if idle_secs <= WEEK {
+        return 0;
+    }
+    ((idle_secs - WEEK) / WEEK).min(i64::from(u16::MAX / 25)) as u16
+}
+
+/// At ≥ 1,700: 25 per week, floored at 1,700.
+pub fn decay_weeks(r: u16, weeks: u16) -> u16 {
+    if r < DECAY_FLOOR {
         return r;
     }
-    let weeks = ((idle_secs - WEEK) / WEEK).min(i64::from(u16::MAX / 25)) as u16;
-    r.saturating_sub(weeks * 25).max(DECAY_FLOOR)
+    r.saturating_sub(weeks.min(u16::MAX / 25) * 25).max(DECAY_FLOOR)
+}
+
+/// At ≥ 1,700: every full idle week after the first costs 25, floored at 1,700.
+pub fn decay(r: u16, idle_secs: i64) -> u16 {
+    decay_weeks(r, idle_weeks(idle_secs))
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Debug)]

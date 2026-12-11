@@ -130,7 +130,7 @@ impl Arena {
     }
 
     fn close(&mut self, signer: &Keypair) -> TransactionResult {
-        let accounts = accounts::CloseMatch { arena_match: self.key, creator: self.p[0].pubkey() };
+        let accounts = accounts::CloseMatch { arena_match: self.key, payer: self.p[0].pubkey() };
         let chars: Vec<Pubkey> = self.chars.iter().flatten().copied().collect();
         self.w.send_remaining(signer, &[], accounts, &chars, instruction::CloseMatch {})
     }

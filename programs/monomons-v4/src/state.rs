@@ -292,4 +292,103 @@ pub struct Match {
     pub winner: Option<u8>,
     pub nonce: u64,
     pub bump: u8,
+    /// Ranked matches are created by `pair_queue` and rated once by `rate_match` before they close.
+    pub ranked: bool,
+    pub season: u16,
+    pub rated: bool,
+    /// Paid the rent; `close_match` and `cancel_match` return it here.
+    pub payer: Pubkey,
+}
+
+// ---------- Ranked (docs/DESIGN-v4-arena.md section 2) ----------
+
+/// ["season", id u16 LE]. Matches pair before `end_ts`; ratings settle normally until `end_ts + SEASON_GRACE`.
+#[account]
+#[derive(InitSpace)]
+pub struct Season {
+    pub id: u16,
+    pub start_ts: i64,
+    pub end_ts: i64,
+    pub bump: u8,
+}
+
+pub const RECENT: usize = 5;
+
+/// ["rank", season u16 LE, player]. Tier and provisional status are derived from `rating` and `games`.
+#[account]
+#[derive(InitSpace)]
+pub struct RankedProfile {
+    pub player: Pubkey,
+    pub season: u16,
+    pub rating: u16,
+    pub peak: u16,
+    pub games: u16,
+    pub wins: u16,
+    pub losses: u16,
+    pub draws: u16,
+    /// Games rated with K > 0.
+    pub fresh_games: u16,
+    /// The last `RECENT` opponents, a ring written at `recent_i`.
+    pub recent: [Pubkey; RECENT],
+    pub recent_i: u8,
+    pub last_played_ts: i64,
+    /// Decay weeks already charged since `last_played_ts`, so lazy decay never charges a week twice.
+    pub decayed_weeks: u16,
+    /// Seeds this player's next ranked match (`RANKED_NONCE | nonce`).
+    pub nonce: u64,
+    pub queued: bool,
+    /// The ranked match this player is in, until it is rated.
+    pub active_match: Option<Pubkey>,
+    pub bump: u8,
+}
+
+impl RankedProfile {
+    pub fn provisional(&self) -> bool {
+        self.games < crate::rating::PROVISIONAL_GAMES
+    }
+}
+
+/// One waiting player: their locked bring and the snapshot pairing needs.
+#[derive(AnchorSerialize, AnchorDeserialize, Clone, Copy, PartialEq, Eq, Debug, Default, InitSpace)]
+pub struct QEntry {
+    pub player: Pubkey,
+    pub session: Pubkey,
+    pub rating: u16,
+    pub since_slot: u64,
+    pub recent: [Pubkey; RECENT],
+    pub bring: [Brought; BRING_MAX],
+    pub bring_len: u8,
+}
+
+pub const QUEUE_SLOTS: usize = 8;
+
+/// ["queue", season u16 LE, bucket u8], bucket = min(rating / 100, 24). Vecs keep the entries on the
+/// heap: a 3.5 KB array would overflow the 4 KB SBF stack frame on deserialize.
+#[account]
+#[derive(InitSpace)]
+pub struct Queue {
+    pub season: u16,
+    pub bucket: u8,
+    #[max_len(QUEUE_SLOTS)]
+    pub entries: Vec<QEntry>,
+    pub bump: u8,
+}
+
+#[derive(AnchorSerialize, AnchorDeserialize, Clone, Copy, PartialEq, Eq, Debug, Default, InitSpace)]
+pub struct Row {
+    pub player: Pubkey,
+    pub rating: u16,
+}
+
+pub const LEADERBOARD_ROWS: usize = 100;
+
+/// ["leaderboard", season u16 LE]. Top `LEADERBOARD_ROWS` by rating, highest first, rewritten on every
+/// rating change (`rate_match`, decay).
+#[account]
+#[derive(InitSpace)]
+pub struct Leaderboard {
+    pub season: u16,
+    #[max_len(LEADERBOARD_ROWS)]
+    pub rows: Vec<Row>,
+    pub bump: u8,
 }
