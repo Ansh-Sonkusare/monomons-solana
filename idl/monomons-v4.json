@@ -1055,6 +1055,311 @@
         }
       ],
       "args": []
+    },
+    {
+      "name": "create_match",
+      "discriminator": [
+        107,
+        2,
+        184,
+        145,
+        70,
+        142,
+        17,
+        165
+      ],
+      "accounts": [
+        {
+          "name": "creator",
+          "writable": true,
+          "signer": true
+        },
+        {
+          "name": "arena_match",
+          "writable": true
+        },
+        {
+          "name": "system_program"
+        }
+      ],
+      "args": [
+        {
+          "name": "nonce",
+          "type": "u64"
+        },
+        {
+          "name": "opponent",
+          "type": "pubkey"
+        },
+        {
+          "name": "session",
+          "type": "pubkey"
+        }
+      ]
+    },
+    {
+      "name": "join_match",
+      "discriminator": [
+        244,
+        8,
+        47,
+        130,
+        192,
+        59,
+        179,
+        44
+      ],
+      "accounts": [
+        {
+          "name": "joiner",
+          "signer": true
+        },
+        {
+          "name": "arena_match",
+          "writable": true
+        }
+      ],
+      "args": [
+        {
+          "name": "session",
+          "type": "pubkey"
+        }
+      ]
+    },
+    {
+      "name": "cancel_match",
+      "discriminator": [
+        142,
+        136,
+        247,
+        45,
+        92,
+        112,
+        180,
+        83
+      ],
+      "accounts": [
+        {
+          "name": "creator",
+          "writable": true,
+          "signer": true
+        },
+        {
+          "name": "arena_match",
+          "writable": true
+        }
+      ],
+      "args": []
+    },
+    {
+      "name": "close_match",
+      "discriminator": [
+        79,
+        174,
+        36,
+        80,
+        233,
+        185,
+        176,
+        239
+      ],
+      "accounts": [
+        {
+          "name": "arena_match",
+          "writable": true
+        },
+        {
+          "name": "creator",
+          "writable": true
+        }
+      ],
+      "args": []
+    },
+    {
+      "name": "commit",
+      "discriminator": [
+        223,
+        140,
+        142,
+        165,
+        229,
+        208,
+        156,
+        74
+      ],
+      "accounts": [
+        {
+          "name": "signer",
+          "docs": [
+            "A player, its session key, or (for `claim_match_timeout`) anyone."
+          ],
+          "signer": true
+        },
+        {
+          "name": "arena_match",
+          "writable": true
+        }
+      ],
+      "args": [
+        {
+          "name": "hash",
+          "type": {
+            "array": [
+              "u8",
+              32
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "reveal_pick",
+      "discriminator": [
+        31,
+        183,
+        41,
+        226,
+        204,
+        19,
+        57,
+        132
+      ],
+      "accounts": [
+        {
+          "name": "signer",
+          "docs": [
+            "A player, its session key, or (for `claim_match_timeout`) anyone."
+          ],
+          "signer": true
+        },
+        {
+          "name": "arena_match",
+          "writable": true
+        }
+      ],
+      "args": [
+        {
+          "name": "pick",
+          "type": {
+            "defined": {
+              "name": "Pick"
+            }
+          }
+        },
+        {
+          "name": "salt",
+          "type": {
+            "array": [
+              "u8",
+              32
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "reveal_turn",
+      "discriminator": [
+        51,
+        190,
+        29,
+        5,
+        57,
+        93,
+        210,
+        137
+      ],
+      "accounts": [
+        {
+          "name": "signer",
+          "docs": [
+            "A player, its session key, or (for `claim_match_timeout`) anyone."
+          ],
+          "signer": true
+        },
+        {
+          "name": "arena_match",
+          "writable": true
+        }
+      ],
+      "args": [
+        {
+          "name": "action",
+          "type": {
+            "defined": {
+              "name": "Action"
+            }
+          }
+        },
+        {
+          "name": "salt",
+          "type": {
+            "array": [
+              "u8",
+              32
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "choose_replacement",
+      "discriminator": [
+        220,
+        55,
+        253,
+        53,
+        108,
+        97,
+        78,
+        205
+      ],
+      "accounts": [
+        {
+          "name": "signer",
+          "docs": [
+            "A player, its session key, or (for `claim_match_timeout`) anyone."
+          ],
+          "signer": true
+        },
+        {
+          "name": "arena_match",
+          "writable": true
+        }
+      ],
+      "args": [
+        {
+          "name": "slot_index",
+          "type": "u8"
+        }
+      ]
+    },
+    {
+      "name": "claim_match_timeout",
+      "discriminator": [
+        69,
+        96,
+        91,
+        32,
+        214,
+        133,
+        169,
+        229
+      ],
+      "accounts": [
+        {
+          "name": "signer",
+          "docs": [
+            "A player, its session key, or (for `claim_match_timeout`) anyone."
+          ],
+          "signer": true
+        },
+        {
+          "name": "arena_match",
+          "writable": true
+        }
+      ],
+      "args": []
     }
   ],
   "accounts": [
@@ -1147,6 +1452,19 @@
         134,
         26,
         58
+      ]
+    },
+    {
+      "name": "Match",
+      "discriminator": [
+        236,
+        63,
+        169,
+        38,
+        15,
+        56,
+        196,
+        162
       ]
     },
     {
@@ -1398,6 +1716,25 @@
       }
     },
     {
+      "name": "Brought",
+      "docs": [
+        "One locked Character and its hero."
+      ],
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "character",
+            "type": "pubkey"
+          },
+          {
+            "name": "hero_id",
+            "type": "u16"
+          }
+        ]
+      }
+    },
+    {
       "name": "Character",
       "docs": [
         "[\"character\", pull, index u8]. Stats and kit come from HeroDef[hero_id]."
@@ -1584,6 +1921,17 @@
           {
             "name": "bump",
             "type": "u8"
+          },
+          {
+            "name": "element",
+            "docs": [
+              "Arena type (docs/DESIGN-v4-arena.md section 1)."
+            ],
+            "type": {
+              "defined": {
+                "name": "Element"
+              }
+            }
           }
         ]
       }
@@ -1619,6 +1967,14 @@
                 "name": "Kit"
               }
             }
+          },
+          {
+            "name": "element",
+            "type": {
+              "defined": {
+                "name": "Element"
+              }
+            }
           }
         ]
       }
@@ -1647,6 +2003,230 @@
       }
     },
     {
+      "name": "Match",
+      "docs": [
+        "[\"match\", creator, nonce u64 LE]. A direct, unrated challenge. No global counter, so no write-lock hotspot."
+      ],
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "phase",
+            "type": {
+              "defined": {
+                "name": "Phase"
+              }
+            }
+          },
+          {
+            "name": "players",
+            "docs": [
+              "[creator, opponent]. Side 0 is the creator."
+            ],
+            "type": {
+              "array": [
+                "pubkey",
+                2
+              ]
+            }
+          },
+          {
+            "name": "sessions",
+            "docs": [
+              "May sign commits, reveals and replacements for its side."
+            ],
+            "type": {
+              "array": [
+                "pubkey",
+                2
+              ]
+            }
+          },
+          {
+            "name": "bring",
+            "type": {
+              "array": [
+                {
+                  "array": [
+                    {
+                      "defined": {
+                        "name": "Brought"
+                      }
+                    },
+                    6
+                  ]
+                },
+                2
+              ]
+            }
+          },
+          {
+            "name": "bring_len",
+            "type": {
+              "array": [
+                "u8",
+                2
+              ]
+            }
+          },
+          {
+            "name": "picks",
+            "type": {
+              "array": [
+                {
+                  "option": {
+                    "defined": {
+                      "name": "Pick"
+                    }
+                  }
+                },
+                2
+              ]
+            }
+          },
+          {
+            "name": "snaps",
+            "docs": [
+              "The two teams after bans, filled when both picks are revealed."
+            ],
+            "type": {
+              "array": [
+                {
+                  "array": [
+                    {
+                      "defined": {
+                        "name": "Snap"
+                      }
+                    },
+                    3
+                  ]
+                },
+                2
+              ]
+            }
+          },
+          {
+            "name": "field",
+            "type": {
+              "defined": {
+                "name": "Field"
+              }
+            }
+          },
+          {
+            "name": "round",
+            "docs": [
+              "Commit-reveal rounds completed: the picks are round 0."
+            ],
+            "type": "u16"
+          },
+          {
+            "name": "commits",
+            "type": {
+              "array": [
+                {
+                  "array": [
+                    "u8",
+                    32
+                  ]
+                },
+                2
+              ]
+            }
+          },
+          {
+            "name": "committed",
+            "type": {
+              "array": [
+                "bool",
+                2
+              ]
+            }
+          },
+          {
+            "name": "revealed",
+            "type": {
+              "array": [
+                {
+                  "option": {
+                    "defined": {
+                      "name": "Action"
+                    }
+                  }
+                },
+                2
+              ]
+            }
+          },
+          {
+            "name": "salts",
+            "type": {
+              "array": [
+                {
+                  "array": [
+                    "u8",
+                    32
+                  ]
+                },
+                2
+              ]
+            }
+          },
+          {
+            "name": "phase_start",
+            "type": "u64"
+          },
+          {
+            "name": "bank",
+            "docs": [
+              "Chess-clock slots left per side."
+            ],
+            "type": {
+              "array": [
+                "u32",
+                2
+              ]
+            }
+          },
+          {
+            "name": "rules_hash",
+            "type": {
+              "array": [
+                "u8",
+                32
+              ]
+            }
+          },
+          {
+            "name": "transcript",
+            "type": {
+              "array": [
+                "u8",
+                32
+              ]
+            }
+          },
+          {
+            "name": "winner",
+            "docs": [
+              "Set when Finished; `None` is a draw."
+            ],
+            "type": {
+              "option": "u8"
+            }
+          },
+          {
+            "name": "nonce",
+            "type": "u64"
+          },
+          {
+            "name": "bump",
+            "type": "u8"
+          }
+        ]
+      }
+    },
+    {
       "name": "Mode",
       "type": {
         "kind": "enum",
@@ -1656,6 +2236,35 @@
           },
           {
             "name": "Pve"
+          }
+        ]
+      }
+    },
+    {
+      "name": "Phase",
+      "type": {
+        "kind": "enum",
+        "variants": [
+          {
+            "name": "Open"
+          },
+          {
+            "name": "PickCommit"
+          },
+          {
+            "name": "PickReveal"
+          },
+          {
+            "name": "TurnCommit"
+          },
+          {
+            "name": "TurnReveal"
+          },
+          {
+            "name": "Replace"
+          },
+          {
+            "name": "Finished"
           }
         ]
       }
@@ -1834,6 +2443,30 @@
       }
     },
     {
+      "name": "Action",
+      "type": {
+        "kind": "enum",
+        "variants": [
+          {
+            "name": "Use",
+            "fields": [
+              {
+                "defined": {
+                  "name": "Move"
+                }
+              }
+            ]
+          },
+          {
+            "name": "Switch",
+            "fields": [
+              "u8"
+            ]
+          }
+        ]
+      }
+    },
+    {
       "name": "BuffStat",
       "type": {
         "kind": "enum",
@@ -1858,7 +2491,7 @@
               "array": [
                 {
                   "defined": {
-                    "name": "SideState"
+                    "name": "HeroState"
                   }
                 },
                 2
@@ -2010,6 +2643,86 @@
       }
     },
     {
+      "name": "Element",
+      "type": {
+        "kind": "enum",
+        "variants": [
+          {
+            "name": "Fire"
+          },
+          {
+            "name": "Water"
+          },
+          {
+            "name": "Wind"
+          },
+          {
+            "name": "Earth"
+          },
+          {
+            "name": "Light"
+          },
+          {
+            "name": "Shadow"
+          }
+        ]
+      }
+    },
+    {
+      "name": "Field",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "team",
+            "docs": [
+              "hp 0 = fainted."
+            ],
+            "type": {
+              "array": [
+                {
+                  "array": [
+                    {
+                      "defined": {
+                        "name": "HeroState"
+                      }
+                    },
+                    3
+                  ]
+                },
+                2
+              ]
+            }
+          },
+          {
+            "name": "active",
+            "type": {
+              "array": [
+                "u8",
+                2
+              ]
+            }
+          },
+          {
+            "name": "quick",
+            "docs": [
+              "Set by `ExtraTurn` (\"Quick\"); consumed by the side's next action."
+            ],
+            "type": {
+              "array": [
+                "bool",
+                2
+              ]
+            }
+          },
+          {
+            "name": "turn",
+            "type": "u16"
+          }
+        ]
+      }
+    },
+    {
       "name": "HeroSlot",
       "type": {
         "kind": "struct",
@@ -2029,6 +2742,66 @@
           {
             "name": "minted",
             "type": "u32"
+          }
+        ]
+      }
+    },
+    {
+      "name": "HeroState",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "hp",
+            "type": "u16"
+          },
+          {
+            "name": "shield",
+            "type": "u16"
+          },
+          {
+            "name": "energy",
+            "type": "u8"
+          },
+          {
+            "name": "skill_cd",
+            "type": "u8"
+          },
+          {
+            "name": "stun",
+            "type": "u8"
+          },
+          {
+            "name": "stun_immune",
+            "type": "bool"
+          },
+          {
+            "name": "guarding",
+            "type": "bool"
+          },
+          {
+            "name": "dot_dmg",
+            "type": "u16"
+          },
+          {
+            "name": "dot_turns",
+            "type": "u8"
+          },
+          {
+            "name": "atk",
+            "type": {
+              "defined": {
+                "name": "Mod"
+              }
+            }
+          },
+          {
+            "name": "def",
+            "type": {
+              "defined": {
+                "name": "Mod"
+              }
+            }
           }
         ]
       }
@@ -2102,6 +2875,45 @@
       }
     },
     {
+      "name": "Pick",
+      "docs": [
+        "A team choice from the player's own bring, committed blind. `picks[0]` leads."
+      ],
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "ban",
+            "docs": [
+              "The opponent's hero id to ban: if it is one of their picks, their reserve takes its slot."
+            ],
+            "type": "u16"
+          },
+          {
+            "name": "picks",
+            "docs": [
+              "Indices into the player's own bring."
+            ],
+            "type": {
+              "array": [
+                "u8",
+                3
+              ]
+            }
+          },
+          {
+            "name": "reserve",
+            "docs": [
+              "Required when the bring has a fourth hero, absent otherwise."
+            ],
+            "type": {
+              "option": "u8"
+            }
+          }
+        ]
+      }
+    },
+    {
       "name": "PityTrack",
       "docs": [
         "Per (player, banner) pity track."
@@ -2151,59 +2963,38 @@
       }
     },
     {
-      "name": "SideState",
+      "name": "Snap",
+      "docs": [
+        "Frozen hero data copied into a match at team lock. HeroDef is frozen, so the copy can't drift."
+      ],
       "type": {
         "kind": "struct",
         "fields": [
           {
-            "name": "hp",
+            "name": "hero_id",
             "type": "u16"
           },
           {
-            "name": "shield",
-            "type": "u16"
-          },
-          {
-            "name": "energy",
-            "type": "u8"
-          },
-          {
-            "name": "skill_cd",
-            "type": "u8"
-          },
-          {
-            "name": "stun",
-            "type": "u8"
-          },
-          {
-            "name": "stun_immune",
-            "type": "bool"
-          },
-          {
-            "name": "guarding",
-            "type": "bool"
-          },
-          {
-            "name": "dot_dmg",
-            "type": "u16"
-          },
-          {
-            "name": "dot_turns",
-            "type": "u8"
-          },
-          {
-            "name": "atk",
+            "name": "element",
             "type": {
               "defined": {
-                "name": "Mod"
+                "name": "Element"
               }
             }
           },
           {
-            "name": "def",
+            "name": "stats",
             "type": {
               "defined": {
-                "name": "Mod"
+                "name": "Stats"
+              }
+            }
+          },
+          {
+            "name": "kit",
+            "type": {
+              "defined": {
+                "name": "Kit"
               }
             }
           }
@@ -2290,6 +3081,58 @@
             ],
             "name": "payout",
             "type": "u64"
+          }
+        ],
+        "kind": "struct"
+      }
+    },
+    {
+      "name": "MatchSettled",
+      "type": {
+        "fields": [
+          {
+            "name": "arena_match",
+            "type": "pubkey"
+          },
+          {
+            "docs": [
+              "`None` is a draw."
+            ],
+            "name": "winner",
+            "type": {
+              "option": "u8"
+            }
+          },
+          {
+            "name": "turns",
+            "type": "u16"
+          },
+          {
+            "name": "transcript",
+            "type": {
+              "array": [
+                "u8",
+                32
+              ]
+            }
+          },
+          {
+            "name": "snaps",
+            "type": {
+              "array": [
+                {
+                  "array": [
+                    {
+                      "defined": {
+                        "name": "Snap"
+                      }
+                    },
+                    3
+                  ]
+                },
+                2
+              ]
+            }
           }
         ],
         "kind": "struct"
@@ -2488,6 +3331,38 @@
     {
       "code": 6047,
       "name": "WrongBattleAccount"
+    },
+    {
+      "code": 6048,
+      "name": "NotInMatch"
+    },
+    {
+      "code": 6049,
+      "name": "WrongPhase"
+    },
+    {
+      "code": 6050,
+      "name": "AlreadyCommitted"
+    },
+    {
+      "code": 6051,
+      "name": "PhaseExpired"
+    },
+    {
+      "code": 6052,
+      "name": "BadReveal"
+    },
+    {
+      "code": 6053,
+      "name": "BadBring"
+    },
+    {
+      "code": 6054,
+      "name": "BadSession"
+    },
+    {
+      "code": 6055,
+      "name": "BadSwitch"
     }
   ],
   "events": [
@@ -2516,6 +3391,19 @@
         109
       ],
       "name": "BattleFinished"
+    },
+    {
+      "discriminator": [
+        243,
+        201,
+        134,
+        151,
+        193,
+        131,
+        223,
+        150
+      ],
+      "name": "MatchSettled"
     }
   ]
 }

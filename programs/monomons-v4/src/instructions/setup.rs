@@ -127,6 +127,11 @@ pub struct CreateBanner<'info> {
 /// Loads the writable HeroDef behind `info` and checks it is the PDA for `hero_id`.
 fn load_hero<'info>(info: &'info AccountInfo<'info>, hero_id: u16) -> Result<Account<'info, HeroDef>> {
     require!(info.is_writable, MonomonsError::WrongHeroDef);
+    hero_at(info, hero_id)
+}
+
+/// Loads the HeroDef behind `info` and checks it is the PDA for `hero_id`.
+pub(crate) fn hero_at<'info>(info: &'info AccountInfo<'info>, hero_id: u16) -> Result<Account<'info, HeroDef>> {
     let hero: Account<HeroDef> = Account::try_from(info).map_err(|_| MonomonsError::WrongHeroDef)?;
     let pda = Pubkey::create_program_address(&[b"hero", &hero_id.to_le_bytes(), &[hero.bump]], &crate::ID)
         .map_err(|_| MonomonsError::WrongHeroDef)?;

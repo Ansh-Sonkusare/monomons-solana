@@ -121,4 +121,45 @@ pub mod monomons_v4 {
     pub fn claim_timeout(ctx: Context<ClaimTimeout>) -> Result<()> {
         instructions::battle::claim_timeout(ctx)
     }
+
+    pub fn create_match<'info>(
+        ctx: Context<'info, CreateMatch<'info>>,
+        nonce: u64,
+        opponent: Pubkey,
+        session: Pubkey,
+    ) -> Result<()> {
+        instructions::arena_match::create_match(ctx, nonce, opponent, session)
+    }
+
+    pub fn join_match<'info>(ctx: Context<'info, JoinMatch<'info>>, session: Pubkey) -> Result<()> {
+        instructions::arena_match::join_match(ctx, session)
+    }
+
+    pub fn cancel_match<'info>(ctx: Context<'info, CancelMatch<'info>>) -> Result<()> {
+        instructions::arena_match::cancel_match(ctx)
+    }
+
+    pub fn close_match<'info>(ctx: Context<'info, CloseMatch<'info>>) -> Result<()> {
+        instructions::arena_match::close_match(ctx)
+    }
+
+    pub fn commit(ctx: Context<Play>, hash: [u8; 32]) -> Result<()> {
+        instructions::arena_match::commit(ctx, hash)
+    }
+
+    pub fn reveal_pick<'info>(ctx: Context<'info, Play<'info>>, pick: Pick, salt: [u8; 32]) -> Result<()> {
+        instructions::arena_match::reveal_pick(ctx, pick, salt)
+    }
+
+    pub fn reveal_turn(ctx: Context<Play>, action: Action, salt: [u8; 32]) -> Result<()> {
+        instructions::arena_match::reveal_turn(ctx, action, salt)
+    }
+
+    pub fn choose_replacement(ctx: Context<Play>, slot_index: u8) -> Result<()> {
+        instructions::arena_match::choose_replacement(ctx, slot_index)
+    }
+
+    pub fn claim_match_timeout(ctx: Context<Play>) -> Result<()> {
+        instructions::arena_match::claim_match_timeout(ctx)
+    }
 }
