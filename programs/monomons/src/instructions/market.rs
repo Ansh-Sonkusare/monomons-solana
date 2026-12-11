@@ -75,7 +75,8 @@ pub struct Buy<'info> {
     pub seller: UncheckedAccount<'info>,
     #[account(mut, token::mint = config.usdc_mint, token::authority = buyer)]
     pub buyer_usdc: Box<Account<'info, TokenAccount>>,
-    #[account(mut, token::mint = config.usdc_mint, token::authority = seller)]
+    /// `dup`: when buyer and seller are the same wallet this is `buyer_usdc`, and the handler refuses with `BuyingOwnListing`.
+    #[account(mut, dup, token::mint = config.usdc_mint, token::authority = seller)]
     pub seller_usdc: Box<Account<'info, TokenAccount>>,
     #[account(mut, address = config.treasury @ MonomonsError::WrongTreasury)]
     pub treasury: Box<Account<'info, TokenAccount>>,
