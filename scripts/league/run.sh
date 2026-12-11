@@ -20,7 +20,7 @@ solana-test-validator --ledger "$LEDGER" --rpc-port "$PORT" --gossip-port $((POR
   --dynamic-port-range $((PORT + 9070))-$((PORT + 9110)) --bind-address 127.0.0.1 \
   --bpf-program "$PID" target/deploy/monomons_v4.so --quiet --reset &
 VALIDATOR=$!
-trap 'kill $VALIDATOR 2>/dev/null; wait $VALIDATOR 2>/dev/null; rm -rf "$LEDGER"' EXIT
+trap 'rc=$?; kill $VALIDATOR 2>/dev/null; wait $VALIDATOR 2>/dev/null || true; rm -rf "$LEDGER"; exit $rc' EXIT
 until curl -sf -X POST -H 'content-type: application/json' -d '{"jsonrpc":"2.0","id":1,"method":"getHealth"}' "$RPC" | grep -q '"ok"'; do
   kill -0 $VALIDATOR 2>/dev/null || { echo "validator exited" >&2; exit 1; }
   sleep 1

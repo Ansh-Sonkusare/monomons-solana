@@ -38,7 +38,8 @@ const rand = () => { rs = (rs + 0x9e3779b97f4a7c15n) & 0xffffffffffffffffn; let 
 
 // ---------- metrics ----------
 const failures = new Map(); // error name -> count
-const sigsByIx = new Map(); // ix label -> signatures (sampled later for CU)
+const cuByIx = new Map(); // ix label -> sampled CU values
+const ratedBySig = new Map(); // rate_match signature -> its MatchRated events (one landing per signature)
 const fail = (name) => failures.set(name, (failures.get(name) ?? 0) + 1);
 function errorName(e) {
   const logs = e?.logs ?? e?.transactionLogs ?? [];
@@ -47,6 +48,8 @@ function errorName(e) {
   const msg = String(e?.message ?? e);
   const c = /custom program error: 0x([0-9a-f]+)/.exec(msg);
   if (c) return idl.errors.find((x) => x.code === parseInt(c[1], 16))?.name ?? `custom ${parseInt(c[1], 16)}`;
+  const j = /"Custom":(\d+)/.exec(msg); // a landed transaction that failed: {"InstructionError":[i,{"Custom":n}]}
+  if (j) return idl.errors.find((x) => x.code === Number(j[1]))?.name ?? `custom ${j[1]}`;
   if (/blockhash not found|Blockhash not found/.test(msg)) return "BlockhashNotFound";
   if (/already been processed/.test(msg)) return "AlreadyProcessed";
   if (/block height exceeded|expired/.test(msg)) return "TxExpired";
@@ -75,9 +78,9 @@ async function send(label, ixs, payer, signers = []) {
     const sig = await conn.sendRawTransaction(tx.serialize(), { preflightCommitment: "confirmed" });
     const res = await conn.confirmTransaction({ signature: sig, ...blockhash }, "confirmed");
     if (res.value.err) throw Object.assign(new Error(JSON.stringify(res.value.err)), { logs: [] });
-    if (!sigsByIx.has(label)) sigsByIx.set(label, []);
-    const list = sigsByIx.get(label);
-    if (list.length < 40) list.push(sig);
+    // Read CU and events now: the test validator prunes old transactions, so a pass after the league misses them.
+    const cus = cuByIx.get(label) ?? []; cuByIx.set(label, cus);
+    if (cus.length < 25 || label === "rate_match") await inspect(sig, label, cus);
     return sig;
   } catch (e) {
     const name = errorName(e);
@@ -88,6 +91,20 @@ async function send(label, ixs, payer, signers = []) {
   }
 }
 const quiet = (p) => p.catch(() => null);
+async function inspect(sig, label, cus) {
+  let tx = null;
+  for (let i = 0; i < 10 && !tx; i++) tx = await conn.getTransaction(sig, { commitment: "confirmed", maxSupportedTransactionVersion: 0 }).catch(() => null) ?? (await sleep(300), null);
+  if (!tx) return fail(`${label}: tx not readable`);
+  if (cus.length < 25 && tx.meta?.computeUnitsConsumed != null) cus.push(tx.meta.computeUnitsConsumed - 150); // minus the compute-budget ix
+  if (label !== "rate_match" || ratedBySig.has(sig)) return;
+  const evs = [];
+  for (const l of tx.meta?.logMessages ?? []) {
+    if (!l.startsWith("Program data: ")) continue;
+    const ev = events.decode(l.slice("Program data: ".length));
+    if (ev?.name === "MatchRated" || ev?.name === "matchRated") evs.push(camel(ev.data));
+  }
+  ratedBySig.set(sig, evs);
+}
 
 // ---------- the policy brains (scripts/league/policy, the program's own arena code on the host) ----------
 const bin = path.join(ROOT, "target/release/league-policy");
@@ -314,7 +331,6 @@ async function claimIfLate(key, mt, ph, kp) {
 
 // ---------- results ----------
 const results = new Map(); // match -> record
-const rated = []; // MatchRated events
 const timeouts = new Set();
 const stats = { idles: 0, thinkMs: { random: [], greedy: [], smart: [] } };
 const botBy = new Map();
@@ -334,14 +350,12 @@ function record(key, mt) {
 async function settle(key, mt) {
   if (!mt.rated) {
     try {
-      const sig = await send("rate_match", [await m.rateMatch().accountsStrict({ season: PDA.season(SEASON), arenaMatch: key, profile0: PDA.rank(SEASON, mt.players[0]), profile1: PDA.rank(SEASON, mt.players[1]), leaderboard: PDA.leaderboard(SEASON) }).instruction()], admin);
-      ratedSigs.push(sig);
+      await send("rate_match", [await m.rateMatch().accountsStrict({ season: PDA.season(SEASON), arenaMatch: key, profile0: PDA.rank(SEASON, mt.players[0]), profile1: PDA.rank(SEASON, mt.players[1]), leaderboard: PDA.leaderboard(SEASON) }).instruction()], admin);
     } catch { return; }
   }
   const chars = [0, 1].flatMap((s) => mt.bring[s].slice(0, mt.bringLen[s]).map((b) => w(b.character)));
   await quiet(send("close_match", [await m.closeMatch().accountsStrict({ arenaMatch: key, payer: mt.payer }).remainingAccounts(chars).instruction()], admin));
 }
-const ratedSigs = [];
 
 // ---------- the permissionless cranker: pairs whatever ranked::choose_pair says ----------
 async function crank() {
@@ -386,26 +400,9 @@ clearInterval(progress);
 const leagueMinutes = (Date.now() - tLeague) / 60_000;
 log("league over; checking");
 
-// MatchRated events, from each rate transaction's logs.
-// Both players' bots may send the same rate_match: identical bytes, one signature, one landing.
-for (const sig of new Set(ratedSigs)) {
-  const tx = await conn.getTransaction(sig, { commitment: "confirmed", maxSupportedTransactionVersion: 0 });
-  for (const l of tx?.meta?.logMessages ?? []) {
-    if (!l.startsWith("Program data: ")) continue;
-    const ev = events.decode(l.slice("Program data: ".length));
-    if (ev?.name === "MatchRated" || ev?.name === "matchRated") rated.push(camel(ev.data));
-  }
-}
-// CU per instruction label, sampled.
+const rated = [...ratedBySig.values()].flat();
 const cu = {};
-for (const [label, sigs] of sigsByIx) {
-  const vals = [];
-  for (const sig of sigs.slice(0, 25)) {
-    const tx = await conn.getTransaction(sig, { commitment: "confirmed", maxSupportedTransactionVersion: 0 });
-    if (tx?.meta?.computeUnitsConsumed != null) vals.push(tx.meta.computeUnitsConsumed - 150); // minus the compute-budget ix
-  }
-  if (vals.length) cu[label] = { n: vals.length, mean: Math.round(vals.reduce((a, b) => a + b, 0) / vals.length), max: Math.max(...vals) };
-}
+for (const [label, vals] of cuByIx) if (vals.length) cu[label] = { n: vals.length, mean: Math.round(vals.reduce((x, y) => x + y, 0) / vals.length), max: Math.max(...vals) };
 
 const profiles = await Promise.all(bots.map(async (b) => ({ bot: b, p: await b.profile() })));
 const board = await program.account.leaderboard.fetch(PDA.leaderboard(SEASON));
