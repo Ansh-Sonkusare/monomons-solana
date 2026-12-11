@@ -61,6 +61,32 @@ pub struct Kit {
     pub burst: Ability,
 }
 
+/// Which base stat a constellation `Bonus::Stat` raises.
+#[derive(AnchorSerialize, AnchorDeserialize, Clone, Copy, PartialEq, Eq, Debug, InitSpace)]
+pub enum StatKind {
+    Atk,
+    Def,
+    Hp,
+    Spd,
+}
+
+/// One constellation level's bonus (docs/DESIGN-v4-arena.md, "Duplicates"). A Character at level N
+/// gets the first N of its hero's six.
+#[derive(AnchorSerialize, AnchorDeserialize, Clone, Copy, PartialEq, Eq, Debug, InitSpace)]
+pub enum Bonus {
+    /// `+bps` of the base stat, rounded up so a small stat still moves.
+    Stat { stat: StatKind, bps: u16 },
+    /// Skill cooldown -1 (never below 1).
+    Cooldown,
+    /// Burst energy cost -n (never below `MIN_BURST_COST`).
+    EnergyCost { amount: u8 },
+    /// `+bps` on every Damage, Dot, Heal and Shield percentage in the kit.
+    EffectPct { bps: u16 },
+}
+
+pub const MAX_CONSTELLATION: u8 = 6;
+pub const MIN_BURST_COST: u8 = 20;
+
 pub const MAX_SLOTS: usize = 16;
 
 #[derive(AnchorSerialize, AnchorDeserialize, Clone, Copy, PartialEq, Eq, Debug, Default, InitSpace)]
@@ -69,6 +95,8 @@ pub struct HeroSlot {
     pub rarity: RarityByte,
     pub supply: u32,
     pub minted: u32,
+    /// Copies destroyed by `ascend`. `minted` keeps counting them, so circulating = minted - burned.
+    pub burned: u32,
 }
 /// Rarity stored as a byte in slots (0 = 3★, 1 = 4★, 2 = 5★) so a zeroed slot array is valid.
 pub type RarityByte = u8;
@@ -76,6 +104,9 @@ pub type RarityByte = u8;
 impl HeroSlot {
     pub fn left(&self) -> u32 {
         self.supply - self.minted
+    }
+    pub fn circulating(&self) -> u32 {
+        self.minted - self.burned
     }
 }
 

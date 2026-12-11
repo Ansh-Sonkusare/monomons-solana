@@ -26,6 +26,7 @@ pub struct List<'info> {
 /// `price` is in USDC base units.
 pub fn list(mut ctx: Context<List>, price: u64) -> Result<()> {
     let a = &mut ctx.accounts;
+    require!(!a.character.loaner, MonomonsError::LoanerLocked);
     require!(!a.character.listed, MonomonsError::AlreadyListed);
     require!(!a.character.in_battle, MonomonsError::AlreadyInBattle);
     require!(price > 0, MonomonsError::ZeroPrice);

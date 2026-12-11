@@ -4,7 +4,7 @@ use anchor_spl::token::{self, Mint, MintTo, Token, TokenAccount, Transfer};
 
 use crate::constants::MONO_UNIT;
 use crate::errors::MonomonsError;
-use crate::state::{Config, Player};
+use crate::state::{Character, Config, Player};
 
 /// `init_if_needed` so a second call reaches the handler and fails with `AlreadyRegistered`.
 #[derive(Accounts)]
@@ -35,7 +35,9 @@ pub struct Register<'info> {
     pub system_program: Program<'info, System>,
 }
 
-pub fn register(mut ctx: Context<Register>) -> Result<()> {
+/// The three loaner PDAs `["loaner", player, i]` are passed as remaining accounts when
+/// `config.loaners` is set. They are created here and cost the player only rent.
+pub fn register<'info>(mut ctx: Context<'info, Register<'info>>) -> Result<()> {
     let a = &mut ctx.accounts;
     require!(
         a.player_record.wallet == Pubkey::default(),
@@ -45,7 +47,37 @@ pub fn register(mut ctx: Context<Register>) -> Result<()> {
         wallet: a.player.key(),
         bump: ctx.bumps.player_record,
     });
-    mint_mono(&a.token_program, &a.config, &a.mono_mint, &a.player_mono, a.config.starter_grant)
+    mint_mono(&a.token_program, &a.config, &a.mono_mint, &a.player_mono, a.config.starter_grant)?;
+
+    if let Some(ids) = a.config.loaners {
+        require!(ctx.remaining_accounts.len() == 3, MonomonsError::WrongCharacterAccount);
+        let player = a.player.key();
+        for (i, hero_id) in ids.into_iter().enumerate() {
+            let index = [i as u8];
+            let (pda, bump) = Pubkey::find_program_address(&[b"loaner", player.as_ref(), &index], &crate::ID);
+            let info = &ctx.remaining_accounts[i];
+            require!(info.key == &pda, MonomonsError::WrongCharacterAccount);
+            let character = Character {
+                owner: player,
+                banner: Pubkey::default(),
+                hero_id,
+                serial: 0,
+                listed: false,
+                in_battle: false,
+                constellation: 0,
+                loaner: true,
+                bump,
+            };
+            super::pull::init_character(
+                info,
+                &a.player.to_account_info(),
+                &a.system_program.to_account_info(),
+                &[b"loaner", player.as_ref(), &index, &[bump]],
+                &character,
+            )?;
+        }
+    }
+    Ok(())
 }
 
 #[derive(Accounts)]

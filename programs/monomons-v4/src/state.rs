@@ -16,6 +16,8 @@ pub struct Config {
     pub resale_fee_bps: u16,
     pub battle_fee_bps: u16,
     pub turn_timeout_slots: u64,
+    /// The three 3★ heroes `register` grants as loaners. `None` until the admin calls `set_loaners`.
+    pub loaners: Option<[u16; 3]>,
     pub bump: u8,
 }
 
@@ -72,6 +74,7 @@ pub struct HeroDef {
     pub rarity: Rarity,
     pub stats: Stats,
     pub kit: Kit,
+    pub constellations: [Bonus; 6],
     pub locked: bool,
     pub bump: u8,
 }
@@ -82,6 +85,7 @@ pub struct HeroInput {
     pub rarity: Rarity,
     pub stats: Stats,
     pub kit: Kit,
+    pub constellations: [Bonus; 6],
 }
 
 #[derive(AnchorSerialize, AnchorDeserialize, Clone, Copy, PartialEq, Eq, Debug)]
@@ -155,7 +159,8 @@ pub struct Pull {
     pub bump: u8,
 }
 
-/// ["character", pull, index u8]. Stats and kit come from HeroDef[hero_id].
+/// ["character", pull, index u8], or ["loaner", player, index u8]. Stats and kit come from
+/// HeroDef[hero_id], modified by `constellation` (see `constellation::effective_*`).
 #[account]
 #[derive(InitSpace)]
 pub struct Character {
@@ -166,6 +171,10 @@ pub struct Character {
     pub serial: u32,
     pub listed: bool,
     pub in_battle: bool,
+    /// 0..=6, raised by `ascend`; selects how many of the HeroDef's constellation bonuses apply.
+    pub constellation: u8,
+    /// Free starter copy from `register`: no banner, never listed, wagered in PvP or ascended.
+    pub loaner: bool,
     pub bump: u8,
 }
 

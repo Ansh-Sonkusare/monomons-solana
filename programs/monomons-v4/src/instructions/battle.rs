@@ -7,7 +7,8 @@ use crate::errors::MonomonsError;
 use crate::gacha::sub_seed;
 use crate::randomness;
 use crate::state::{Battle, Character, Config, Enemy, HeroDef, Mode, Status, CHALLENGER, OPPONENT};
-use crate::types::{Duel, Move};
+use crate::constellation::{effective_kit, effective_stats};
+use crate::types::{Duel, Kit, Move, Stats};
 
 #[event]
 pub struct BattleFinished {
@@ -19,8 +20,27 @@ pub struct BattleFinished {
     pub payout: u64,
 }
 
-fn fighter(hero: &HeroDef) -> Fighter<'_> {
-    Fighter { stats: hero.stats, kit: &hero.kit }
+/// A hero's stats and kit at a Character's constellation. Level 0 is the HeroDef as stored.
+struct Effective {
+    stats: Stats,
+    kit: Kit,
+}
+
+impl Effective {
+    fn new(hero: &HeroDef, level: u8) -> Self {
+        Effective {
+            stats: effective_stats(&hero.stats, &hero.constellations, level),
+            kit: effective_kit(&hero.kit, &hero.constellations, level),
+        }
+    }
+    fn fighter(&self) -> Fighter<'_> {
+        Fighter { stats: self.stats, kit: &self.kit }
+    }
+}
+
+fn not_loaner(character: &Character) -> Result<()> {
+    require!(!character.loaner, MonomonsError::LoanerLocked);
+    Ok(())
 }
 
 fn max_hp(f: [&Fighter; 2]) -> [u16; 2] {
@@ -174,6 +194,7 @@ pub struct CreateChallenge<'info> {
 
 pub fn create_challenge(mut ctx: Context<CreateChallenge>, wager: u64, target: Option<Pubkey>) -> Result<()> {
     let a = &mut ctx.accounts;
+    not_loaner(&a.character)?;
     lockable(&a.character)?;
     require!(wager > 0, MonomonsError::ZeroWager);
     escrow_wager(&a.token_program, &a.challenger, &a.challenger_mono, &a.escrow, wager)?;
@@ -269,13 +290,18 @@ pub fn accept_challenge(mut ctx: Context<AcceptChallenge>) -> Result<()> {
         require_keys_eq!(target, a.accepter.key(), MonomonsError::NotTarget);
     }
     require_keys_neq!(battle.challenger, a.accepter.key(), MonomonsError::OwnChallenge);
+    not_loaner(&a.character)?;
     lockable(&a.character)?;
     escrow_wager(&a.token_program, &a.accepter, &a.accepter_mono, &a.escrow, battle.wager)?;
 
     a.character.in_battle = true;
     battle.opponent = a.accepter.key();
     battle.opponent_char = a.character.key();
-    battle.duel = combat::new_duel(&fighter(&a.challenger_hero), &fighter(&a.hero));
+    let f = [
+        Effective::new(&a.challenger_hero, a.challenger_char.constellation),
+        Effective::new(&a.hero, a.character.constellation),
+    ];
+    battle.duel = combat::new_duel(&f[0].fighter(), &f[1].fighter());
     battle.deadline_slot = deadline(&a.config)?;
     battle.status = Status::Active;
     Ok(())
@@ -328,7 +354,11 @@ pub fn take_turn(mut ctx: Context<TakeTurn>, mv: Move) -> Result<()> {
         return err!(MonomonsError::WrongBattleAccount);
     };
 
-    let f = [fighter(&a.challenger_hero), fighter(opponent_hero)];
+    let e = [
+        Effective::new(&a.challenger_hero, a.challenger_char.constellation),
+        Effective::new(opponent_hero, opponent_char.constellation),
+    ];
+    let f = [e[0].fighter(), e[1].fighter()];
     combat::act(&mut battle.duel, [&f[0], &f[1]], side, mv)?;
 
     let Some(winner) = combat::winner(&battle.duel, max_hp([&f[0], &f[1]])) else {
@@ -398,7 +428,10 @@ pub fn start_pve(mut ctx: Context<StartPve>, wager: u64) -> Result<()> {
     );
     escrow_wager(&a.token_program, &a.player, &a.player_mono, &a.escrow, wager)?;
     a.character.in_battle = true;
-    let duel = combat::new_duel(&fighter(&a.hero), &fighter(&a.enemy_hero));
+    let duel = combat::new_duel(
+        &Effective::new(&a.hero, a.character.constellation).fighter(),
+        &Effective::new(&a.enemy_hero, 0).fighter(),
+    );
     a.battle.set_inner(Battle {
         mode: Mode::Pve,
         status: Status::Active,
@@ -446,7 +479,7 @@ pub fn commit_pve_turn(mut ctx: Context<CommitPveTurn>, mv: Move) -> Result<()> 
     let slot = Clock::get()?.slot;
     require!(slot <= battle.deadline_slot, MonomonsError::TurnExpired);
     randomness::commit(&a.randomness_account)?;
-    combat::can(&battle.duel, &fighter(&a.hero), CHALLENGER as usize, mv)?;
+    combat::can(&battle.duel, &Effective::new(&a.hero, a.character.constellation).fighter(), CHALLENGER as usize, mv)?;
 
     battle.pending_move = mv;
     battle.pending_randomness = a.randomness_account.key();
@@ -494,7 +527,8 @@ pub fn resolve_pve_turn(mut ctx: Context<ResolvePveTurn>) -> Result<()> {
     );
     let value = randomness::value(&a.randomness_account)?;
 
-    let f = [fighter(&a.hero), fighter(&a.enemy_hero)];
+    let e = [Effective::new(&a.hero, a.character.constellation), Effective::new(&a.enemy_hero, 0)];
+    let f = [e[0].fighter(), e[1].fighter()];
     let fs = [&f[0], &f[1]];
     let hp = max_hp(fs);
     let wanted = battle.pending_move;

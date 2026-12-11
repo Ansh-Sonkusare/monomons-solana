@@ -118,7 +118,7 @@ pub struct Reveal<'info> {
 }
 
 /// Creates the character PDA at `info` (which may already hold lamports) and writes `data` into it.
-fn init_character<'info>(
+pub(super) fn init_character<'info>(
     info: &AccountInfo<'info>,
     revealer: &AccountInfo<'info>,
     system_program: &AccountInfo<'info>,
@@ -176,6 +176,8 @@ pub fn reveal<'info>(mut ctx: Context<'info, Reveal<'info>>) -> Result<()> {
             serial: award.serial,
             listed: false,
             in_battle: false,
+            constellation: 0,
+            loaner: false,
             bump,
         };
         init_character(
