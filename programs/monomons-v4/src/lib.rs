@@ -1,6 +1,7 @@
 use anchor_lang::prelude::*;
 
 pub mod combat;
+pub mod constellation;
 pub mod constants;
 pub mod errors;
 pub mod gacha;
@@ -43,7 +44,15 @@ pub mod monomons_v4 {
         instructions::setup::create_banner(ctx, banner_id, input)
     }
 
-    pub fn register(ctx: Context<Register>) -> Result<()> {
+    pub fn set_loaners<'info>(ctx: Context<'info, SetLoaners<'info>>, hero_ids: [u16; 3]) -> Result<()> {
+        instructions::setup::set_loaners(ctx, hero_ids)
+    }
+
+    pub fn ascend(ctx: Context<Ascend>) -> Result<()> {
+        instructions::ascend::ascend(ctx)
+    }
+
+    pub fn register<'info>(ctx: Context<'info, Register<'info>>) -> Result<()> {
         instructions::wallet::register(ctx)
     }
 

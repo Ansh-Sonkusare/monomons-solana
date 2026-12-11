@@ -164,7 +164,7 @@ mod tests {
     }
 
     fn slot(hero_id: u16, rarity: u8, supply: u32) -> HeroSlot {
-        HeroSlot { hero_id, rarity, supply, minted: 0 }
+        HeroSlot { hero_id, rarity, supply, minted: 0, burned: 0 }
     }
 
     /// hero 1 = featured 5★, hero 2 = other 5★, 3 = 4★, 4 = 3★.

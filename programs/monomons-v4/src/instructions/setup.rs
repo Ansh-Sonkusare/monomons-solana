@@ -5,7 +5,7 @@ use crate::constants::{MAX_FEE_BPS, MONO_DECIMALS};
 use crate::errors::MonomonsError;
 use crate::state::{Banner, BannerInput, Config, Enemy, HeroDef, HeroInput};
 use crate::types::{HeroSlot, Rarity, MAX_SLOTS};
-use crate::validate::validate_hero;
+use crate::validate::{validate_constellations, validate_hero};
 
 /// `init_if_needed` so a second call reaches the handler and fails with `AlreadyInitialized`.
 #[derive(Accounts)]
@@ -68,6 +68,7 @@ pub fn initialize(
         resale_fee_bps,
         battle_fee_bps,
         turn_timeout_slots,
+        loaners: None,
         bump: ctx.bumps.config,
     });
     Ok(())
@@ -93,11 +94,13 @@ pub struct CreateHero<'info> {
 
 pub fn create_hero(ctx: Context<CreateHero>, hero_id: u16, def: HeroInput) -> Result<()> {
     validate_hero(def.rarity, &def.stats, &def.kit)?;
+    validate_constellations(&def.stats, &def.kit, &def.constellations)?;
     ctx.accounts.hero.set_inner(HeroDef {
         hero_id,
         rarity: def.rarity,
         stats: def.stats,
         kit: def.kit,
+        constellations: def.constellations,
         locked: false,
         bump: ctx.bumps.hero,
     });
@@ -123,10 +126,8 @@ pub struct CreateBanner<'info> {
     pub system_program: Program<'info, System>,
 }
 
-/// Loads the writable HeroDef behind `info` and checks it is the PDA for `hero_id`.
-fn load_hero<'info>(info: &'info AccountInfo<'info>, hero_id: u16) -> Result<Account<'info, HeroDef>> {
-    require!(info.is_writable, MonomonsError::WrongHeroDef);
-    let hero: Account<HeroDef> = Account::try_from(info).map_err(|_| MonomonsError::WrongHeroDef)?;
+/// Loads the HeroDef behind `info` and checks it is the PDA for `hero_id`.
+fn load_hero<'info>(info: &'info AccountInfo<'info>, hero_id: u16) -> Result<Account<'info, HeroDef>> {    let hero: Account<HeroDef> = Account::try_from(info).map_err(|_| MonomonsError::WrongHeroDef)?;
     let pda = Pubkey::create_program_address(&[b"hero", &hero_id.to_le_bytes(), &[hero.bump]], &crate::ID)
         .map_err(|_| MonomonsError::WrongHeroDef)?;
     require!(hero.hero_id == hero_id && pda == *info.key, MonomonsError::WrongHeroDef);
@@ -153,11 +154,12 @@ pub fn create_banner<'info>(
             input_slot.supply > 0 && !input.slots[..i].iter().any(|s| s.hero_id == id),
             MonomonsError::BadRoster
         );
+        require!(ctx.remaining_accounts[i].is_writable, MonomonsError::WrongHeroDef);
         let mut hero = load_hero(&ctx.remaining_accounts[i], id)?;
         hero.locked = true;
         hero.exit(&crate::ID)?;
         has[hero.rarity as usize] = true;
-        slots[i] = HeroSlot { hero_id: id, rarity: hero.rarity as u8, supply: input_slot.supply, minted: 0 };
+        slots[i] = HeroSlot { hero_id: id, rarity: hero.rarity as u8, supply: input_slot.supply, minted: 0, burned: 0 };
     }
     require!(has.iter().all(|h| *h), MonomonsError::BadRoster);
     if let Some(f) = input.featured {
@@ -223,5 +225,29 @@ pub fn create_enemy(
         max_rarity,
         bump: ctx.bumps.enemy,
     });
+    Ok(())
+}
+
+/// The three HeroDefs are passed as remaining accounts, in order.
+#[derive(Accounts)]
+pub struct SetLoaners<'info> {
+    pub admin: Signer<'info>,
+    #[account(mut, seeds = [b"config"], bump = config.bump, has_one = admin @ MonomonsError::NotAdmin)]
+    pub config: Account<'info, Config>,
+}
+
+/// Picks the loaner trio `register` grants. Three distinct 3★ heroes that exist.
+pub fn set_loaners<'info>(ctx: Context<'info, SetLoaners<'info>>, hero_ids: [u16; 3]) -> Result<()> {
+    require!(
+        ctx.remaining_accounts.len() == 3
+            && hero_ids[0] != hero_ids[1]
+            && hero_ids[0] != hero_ids[2]
+            && hero_ids[1] != hero_ids[2],
+        MonomonsError::BadLoaners
+    );
+    for (info, id) in ctx.remaining_accounts.iter().zip(hero_ids) {
+        require!(load_hero(info, id)?.rarity == Rarity::Three, MonomonsError::BadLoaners);
+    }
+    ctx.accounts.config.loaners = Some(hero_ids);
     Ok(())
 }

@@ -58,6 +58,9 @@ pub fn pull_pda(randomness: &Pubkey) -> Pubkey {
 pub fn character_pda(pull: &Pubkey, i: u8) -> Pubkey {
     pda(&[b"character", pull.as_ref(), &[i]])
 }
+pub fn loaner_pda(player: &Pubkey, i: u8) -> Pubkey {
+    pda(&[b"loaner", player.as_ref(), &[i]])
+}
 pub fn hero_pda(id: u16) -> Pubkey {
     pda(&[b"hero", &id.to_le_bytes()])
 }
@@ -315,6 +318,14 @@ impl World {
     }
 
     pub fn register(&mut self, player: &Keypair) -> TransactionResult {
+        let loaners: Vec<Pubkey> = match self.config().loaners {
+            Some(_) => (0..3u8).map(|i| loaner_pda(&player.pubkey(), i)).collect(),
+            None => vec![],
+        };
+        self.register_with(player, &loaners)
+    }
+
+    pub fn register_with(&mut self, player: &Keypair, remaining: &[Pubkey]) -> TransactionResult {
         let accounts = accounts::Register {
             player: player.pubkey(),
             config: config_pda(),
@@ -325,7 +336,7 @@ impl World {
             associated_token_program: associated_token::ID,
             system_program: system_program::ID,
         };
-        self.send(player, accounts, instruction::Register {})
+        self.send_remaining(player, &[], accounts, remaining, instruction::Register {})
     }
 
     pub fn buy_mono(&mut self, player: &Keypair, amount: u64) -> TransactionResult {
@@ -508,7 +519,7 @@ impl World {
     /// Writes a Character of `hero_id` straight into the SVM, so battle tests pick their heroes.
     pub fn grant_character(&mut self, owner: &Pubkey, hero_id: u16) -> Pubkey {
         let key = Pubkey::new_unique();
-        let c = Character { owner: *owner, banner: banner_pda(1), hero_id, serial: 1, listed: false, in_battle: false, bump: 255 };
+        let c = Character { owner: *owner, banner: banner_pda(1), hero_id, serial: 1, listed: false, in_battle: false, constellation: 0, loaner: false, bump: 255 };
         let mut data = vec![];
         c.try_serialize(&mut data).unwrap();
         let lamports = self.svm.minimum_balance_for_rent_exemption(data.len());
@@ -516,6 +527,54 @@ impl World {
             .set_account(key, Account { lamports, data, owner: monomons_v4::ID, executable: false, rent_epoch: 0 })
             .unwrap();
         key
+    }
+
+    // ---------- v4: constellations and loaners ----------
+
+    /// Rewrites a Character in place, so tests pick constellation, banner or flags directly.
+    pub fn edit_character(&mut self, key: &Pubkey, f: impl FnOnce(&mut Character)) {
+        let mut c = self.character(key);
+        f(&mut c);
+        let mut acc = self.svm.get_account(key).unwrap();
+        let mut data = vec![];
+        c.try_serialize(&mut data).unwrap();
+        acc.data[..data.len()].copy_from_slice(&data);
+        self.svm.set_account(*key, acc).unwrap();
+    }
+
+    /// Pretends `n` copies of `hero_id` were minted from banner `banner_id` (grant_character skips the deck).
+    pub fn set_minted(&mut self, banner_id: u64, hero_id: u16, n: u32) {
+        let key = banner_pda(banner_id);
+        let mut b = self.banner(banner_id);
+        b.slots_mut().iter_mut().find(|s| s.hero_id == hero_id).unwrap().minted = n;
+        let mut acc = self.svm.get_account(&key).unwrap();
+        let mut data = vec![];
+        b.try_serialize(&mut data).unwrap();
+        acc.data[..data.len()].copy_from_slice(&data);
+        self.svm.set_account(key, acc).unwrap();
+    }
+
+    pub fn set_loaners(&mut self, ids: [u16; 3]) -> TransactionResult {
+        let admin = self.admin.insecure_clone();
+        self.set_loaners_as(&admin, ids)
+    }
+
+    pub fn set_loaners_as(&mut self, signer: &Keypair, ids: [u16; 3]) -> TransactionResult {
+        let heroes: Vec<Pubkey> = ids.iter().map(|id| hero_pda(*id)).collect();
+        let accounts = accounts::SetLoaners { admin: signer.pubkey(), config: config_pda() };
+        self.send_remaining(signer, &[], accounts, &heroes, instruction::SetLoaners { hero_ids: ids })
+    }
+
+    /// `banner` is the duplicate's banner account.
+    pub fn ascend_with(&mut self, owner: &Keypair, main: &Pubkey, dup: &Pubkey, banner: &Pubkey) -> TransactionResult {
+        let accounts = accounts::Ascend { owner: owner.pubkey(), main: *main, dup: *dup, banner: *banner };
+        self.send(owner, accounts, instruction::Ascend {})
+    }
+
+    pub fn ascend(&mut self, owner: &Keypair, main: &Pubkey, dup: &Pubkey) -> TransactionResult {
+        let banner = self.character(dup).banner;
+        let banner = if banner == Pubkey::default() { banner_pda(1) } else { banner };
+        self.ascend_with(owner, main, dup, &banner)
     }
 
     // ---------- v4: battles ----------
@@ -719,7 +778,7 @@ pub fn test_roster() -> Vec<(u16, HeroInput)> {
     let sh = |p| Effect::Shield { pct_max_hp: p };
     let def_up = Effect::Modify { target: Who::Me, stat: BuffStat::Def, bps: 4000, turns: 2 };
     let pierce = Effect::Damage { pct_atk: 220, pierce_bps: 5000, lifesteal_bps: 0 };
-    let h = |r, s, k| HeroInput { rarity: r, stats: s, kit: k };
+    let h = |r, s, k| HeroInput { rarity: r, stats: s, kit: k, constellations: test_constellations() };
     vec![
         (101, h(Five, st(130, 24, 14, 16), kit((2, [dmg(80), dot(40, 3), N]), (80, [dmg(150), dot(80, 3), N])))),
         (102, h(Five, st(175, 17, 26, 9), kit((3, [sh(25), def_up, N]), (100, [dmg(120), Effect::Stun { turns: 1 }, sh(20)])))),
@@ -728,6 +787,19 @@ pub fn test_roster() -> Vec<(u16, HeroInput)> {
         (301, h(Three, st(92, 14, 9, 13), kit((2, [dot(50, 2), dmg(50), N]), (100, [dmg(150), N, N])))),
         (302, h(Three, st(120, 9, 16, 5), kit((3, [sh(20), N, N]), (100, [dmg(100), sh(20), N])))),
         (901, h(Three, st(100, 12, 10, 8), kit((3, [heal(15), N, N]), (100, [dmg(120), N, N])))),
+    ]
+}
+
+/// Six small bonuses every `test_roster` hero can afford: C1 +3% HP, C2 +3% ATK, C3 skill cooldown -1,
+/// C4 +3% DEF, C5 burst cost -10, C6 +5% effect power.
+pub fn test_constellations() -> [Bonus; 6] {
+    [
+        Bonus::Stat { stat: StatKind::Hp, bps: 300 },
+        Bonus::Stat { stat: StatKind::Atk, bps: 300 },
+        Bonus::Cooldown,
+        Bonus::Stat { stat: StatKind::Def, bps: 300 },
+        Bonus::EnergyCost { amount: 10 },
+        Bonus::EffectPct { bps: 500 },
     ]
 }
 

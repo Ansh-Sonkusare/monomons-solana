@@ -60,4 +60,18 @@ pub enum MonomonsError {
     NotExpired,
     /// The account passed for a battle side does not match the battle.
     WrongBattleAccount,
+    /// A hero's six constellation bonuses break the rules in `validate`.
+    BadConstellation,
+    /// `ascend` needs two Characters of the same hero.
+    NotSameHero,
+    /// `ascend` was given one Character as both main and duplicate.
+    SameCharacter,
+    /// The Character is already at C6.
+    MaxConstellation,
+    /// Loaner Characters cannot be listed, wagered in PvP or ascended.
+    LoanerLocked,
+    /// `set_loaners` needs three distinct, existing 3★ heroes.
+    BadLoaners,
+    /// The banner passed to `ascend` is not the duplicate's banner.
+    WrongBanner,
 }
