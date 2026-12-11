@@ -243,10 +243,22 @@ pub fn winner(duel: &Duel, max_hp: [u16; 2]) -> Option<u8> {
     None
 }
 
+/// A uniform value below 100 by rejection sampling: the first seed byte below 200 (a multiple of
+/// 100), rehashing the seed in the 2^-70 case that every byte is 200 or more.
+fn percentile(seed: &[u8; 32]) -> u8 {
+    let mut s = *seed;
+    loop {
+        if let Some(b) = s.iter().find(|&&b| b < 200) {
+            return b % 100;
+        }
+        s = solana_sha256_hasher::hashv(&[&s]).to_bytes();
+    }
+}
+
 /// Burst 70% if affordable, skill 50% if off cooldown, else Guard 1 in 4, else Basic. Always legal
 /// resource-wise for `side`.
 pub fn enemy_move(duel: &Duel, enemy: &Fighter, side: u8, seed: &[u8; 32]) -> Move {
-    let r = seed[0] % 100;
+    let r = percentile(seed);
     let s = side as usize & 1;
     if can(duel, enemy, s, Move::Burst).is_ok() && r < 70 {
         Move::Burst
@@ -658,5 +670,29 @@ mod tests {
         d.sides[0].energy = 40;
         assert_eq!(enemy_move(&d, &f[0], 0, &seed(69)), Move::Burst);
         assert_eq!(enemy_move(&d, &f[0], 0, &seed(75)), Move::Basic);
+    }
+
+    /// codex L8: `seed[0] % 100` made Burst 196/256 likely instead of 70%. Only bytes below 200 count,
+    /// so every percentile has the same odds, and a rejected byte defers to the next one.
+    #[test]
+    fn enemy_move_odds_are_uniform() {
+        let k = Kit { basic: NONE, skill: ab(2, 0, &[]), burst: ab(0, 40, &[]) };
+        let (f, mut d) = pair(&k, &k);
+        d.sides[0].energy = 40;
+        let seed = |a: u8, b: u8| {
+            let mut s = [0u8; 32];
+            (s[0], s[1]) = (a, b);
+            s
+        };
+        let mut burst = 0;
+        for b in 0..=255u8 {
+            let mv = enemy_move(&d, &f[0], 0, &seed(b, 85));
+            if b < 200 {
+                burst += u32::from(mv == Move::Burst);
+            } else {
+                assert_eq!(mv, Move::Basic, "byte {b} is rejected, so 85 decides");
+            }
+        }
+        assert_eq!(burst, 140, "70% of the accepted bytes");
     }
 }
