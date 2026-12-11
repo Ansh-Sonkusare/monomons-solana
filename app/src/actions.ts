@@ -50,6 +50,11 @@ export async function reveal(w: Wallet, pullPk: PublicKey, stage: Stage = () => 
       return resultOf(await send(w, [ix]));
     } catch (e) {
       const msg = describeError(e);
+      if (/RandomnessNotReady/.test(msg)) {
+        // The block after a skipped target slot has not landed yet.
+        await waitPast((await connection.getSlot("confirmed")) + 1, stage);
+        continue;
+      }
       if (/TargetSkipped/.test(msg)) {
         stage("Rolling again");
         await send(w, [await m.rerollPull().accountsStrict({ pull: pullPk, slotHashes: SLOT_HASHES }).instruction()]);

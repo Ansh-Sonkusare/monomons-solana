@@ -332,3 +332,21 @@ fn an_already_revealed_switchboard_account_cannot_decide_a_pull() {
     assert!(w.reveal(&p, &p.pubkey(), 1, &known).is_err(), "a pull was revealed in its own slot from a value known before it was sent");
     assert!(!w.exists(&character_pda(&pull_pda(&known), 0)));
 }
+
+/// opus H1: in the first block after a skipped target, the sysvar's newest entry is still older than
+/// the target, so the lookup said "missing" and `forfeit_pull` burned an honest pull. That state is
+/// "not yet": forfeit refuses it, reveal says not ready, reroll says not skipped.
+#[test]
+fn opus_forfeit_must_not_fire_in_the_block_right_after_a_skipped_target() {
+    let mut w = slot_hashes_world();
+    let p = w.player(0);
+    let griefer = w.wallet();
+    let ticket = pull(&mut w, &p, 10);
+    let target = target_slot(&w, &ticket);
+    w.warp(target + 1 - w.slot()); // target was skipped, so the parent (newest entry) is target - 1
+    w.set_slot_hashes(&[(target - 1, [2; 32]), (target - 2, [3; 32])]);
+    let res = w.forfeit_pull(&griefer, &p.pubkey(), 1, &ticket);
+    assert!(res.is_err(), "griefer forfeited a 10-pull {} slot(s) after its target: MONO burned, nothing minted", w.slot() - target);
+    assert_error(w.reveal(&p, &p.pubkey(), 1, &ticket), E::RandomnessNotReady);
+    assert_error(w.reroll_pull(&p, &ticket), E::NotSkipped);
+}

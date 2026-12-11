@@ -235,7 +235,7 @@ pub fn forfeit_pull(ctx: Context<ForfeitPull>) -> Result<()> {
     require!(!a.pull.revealed, MonomonsError::AlreadyRevealed);
     let target = a.pull.target_slot;
     require!(
-        Clock::get()?.slot > target && matches!(randomness::slot_hash(&a.slot_hashes, target)?, SlotHash::Missing),
+        Clock::get()?.slot > target && matches!(randomness::slot_hash(&a.slot_hashes, target)?, SlotHash::AgedOut),
         MonomonsError::NotExpired
     );
     a.banner.pending = a

@@ -13,8 +13,11 @@ pub enum SlotHash {
     /// The sysvar holds a newer and an older slot but not this one: no block was produced for it, so
     /// its hash will never exist.
     Skipped,
-    /// Not provably skipped: the slot has aged out of the sysvar (it keeps 512 slots) or is not covered.
-    Missing,
+    /// Every entry is older than the slot. In the first block after a skipped slot the newest entry is
+    /// the skipped slot's parent, so this is not proof of anything yet.
+    NotYet,
+    /// Every entry is newer than the slot: it has left the sysvar (which keeps 512 slots).
+    AgedOut,
 }
 
 /// Looks `slot` up in the SlotHashes sysvar. Entries are `(slot, hash)` sorted newest first.
@@ -36,8 +39,14 @@ pub fn slot_hash(sysvar: &AccountInfo, slot: u64) -> Result<SlotHash> {
             hi = mid
         }
     }
-    // `lo` is the first entry older than `slot`: skipped only if a newer entry sits before it and an older one at it.
-    Ok(if lo > 0 && lo < len { SlotHash::Skipped } else { SlotHash::Missing })
+    // `lo` is the first entry older than `slot`.
+    Ok(if lo == 0 {
+        SlotHash::NotYet
+    } else if lo < len {
+        SlotHash::Skipped
+    } else {
+        SlotHash::AgedOut
+    })
 }
 
 /// `sha256(hash of target_slot || key)`, usable once `target_slot` has passed and until its hash
@@ -48,7 +57,8 @@ pub fn slot_hashes_value(sysvar: &AccountInfo, target_slot: u64, clock_slot: u64
     match slot_hash(sysvar, target_slot)? {
         SlotHash::Found(hash) => Ok(solana_sha256_hasher::hashv(&[&hash, key.as_ref()]).to_bytes()),
         SlotHash::Skipped => err!(MonomonsError::TargetSkipped),
-        SlotHash::Missing => err!(MonomonsError::RandomnessExpired),
+        SlotHash::NotYet => err!(MonomonsError::RandomnessNotReady),
+        SlotHash::AgedOut => err!(MonomonsError::RandomnessExpired),
     }
 }
 
