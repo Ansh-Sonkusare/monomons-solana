@@ -35,7 +35,7 @@ if (!(await exists(PDA.config))) {
   usdcMint = await spl.createMint(conn, admin, admin.publicKey, null, 6);
   treasury = (await spl.getOrCreateAssociatedTokenAccount(conn, admin, usdcMint, admin.publicKey)).address;
   await program.methods.initialize(new BN(100_000), new BN(100_000_000), 500, 500, new BN(150))
-    .accountsStrict({ admin: admin.publicKey, config: PDA.config, monoMint: PDA.monoMint, arenaVault: PDA.arenaVault, usdcMint, treasury, tokenProgram: spl.TOKEN_PROGRAM_ID, systemProgram: web3.SystemProgram.programId }).rpc();
+    .accountsStrict({ admin: admin.publicKey, config: PDA.config, monoMint: PDA.monoMint, arenaVault: PDA.arenaVault, adminMono: spl.getAssociatedTokenAddressSync(PDA.monoMint, admin.publicKey), usdcMint, treasury, tokenProgram: spl.TOKEN_PROGRAM_ID, associatedTokenProgram: spl.ASSOCIATED_TOKEN_PROGRAM_ID, systemProgram: web3.SystemProgram.programId }).rpc();
 }
 const config = await program.account.config.fetch(PDA.config);
 usdcMint = config.usdcMint;

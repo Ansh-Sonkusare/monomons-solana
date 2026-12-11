@@ -6,7 +6,7 @@ use crate::types::*;
 #[derive(InitSpace)]
 pub struct Config {
     pub admin: Pubkey,
-    /// The admin's USDC token account. Every fee lands here.
+    /// The admin's USDC token account. `buy_mono` is the only instruction that pays it.
     pub treasury: Pubkey,
     pub usdc_mint: Pubkey,
     /// USDC base units per 1 MONO (10^6 MONO base units).
@@ -40,7 +40,7 @@ pub struct Stats {
 #[derive(InitSpace)]
 pub struct Listing {
     pub seller: Pubkey,
-    /// USDC base units.
+    /// MONO base units.
     pub price: u64,
     pub bump: u8,
 }

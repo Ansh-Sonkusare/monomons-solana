@@ -37,6 +37,13 @@
           "writable": true
         },
         {
+          "name": "admin_mono",
+          "docs": [
+            "Receives the marketplace fee in MONO."
+          ],
+          "writable": true
+        },
+        {
           "name": "usdc_mint"
         },
         {
@@ -44,6 +51,9 @@
         },
         {
           "name": "token_program"
+        },
+        {
+          "name": "associated_token_program"
         },
         {
           "name": "system_program"
@@ -562,18 +572,24 @@
           "writable": true
         },
         {
-          "name": "buyer_usdc",
+          "name": "mono_mint"
+        },
+        {
+          "name": "buyer_mono",
           "writable": true
         },
         {
-          "name": "seller_usdc",
+          "name": "seller_mono",
           "docs": [
-            "`dup`: when buyer and seller are the same wallet this is `buyer_usdc`, and the handler refuses with `BuyingOwnListing`."
+            "`dup`: when buyer and seller are the same wallet this is `buyer_mono`, and the handler refuses with `BuyingOwnListing`."
           ],
           "writable": true
         },
         {
-          "name": "treasury",
+          "name": "treasury_mono",
+          "docs": [
+            "The admin's MONO ATA. `dup`: the admin may be the buyer or the seller."
+          ],
           "writable": true
         },
         {
@@ -1875,7 +1891,7 @@
           {
             "name": "treasury",
             "docs": [
-              "The admin's USDC token account. Every fee lands here."
+              "The admin's USDC token account. `buy_mono` is the only instruction that pays it."
             ],
             "type": "pubkey"
           },
@@ -2118,7 +2134,7 @@
           {
             "name": "price",
             "docs": [
-              "USDC base units."
+              "MONO base units."
             ],
             "type": "u64"
           },
@@ -3223,41 +3239,6 @@
       }
     },
     {
-      "name": "BattleFinished",
-      "type": {
-        "fields": [
-          {
-            "name": "battle",
-            "type": "pubkey"
-          },
-          {
-            "name": "mode",
-            "type": {
-              "defined": {
-                "name": "Mode"
-              }
-            }
-          },
-          {
-            "name": "winner",
-            "type": "u8"
-          },
-          {
-            "name": "turns",
-            "type": "u16"
-          },
-          {
-            "docs": [
-              "MONO paid to the winning player (0 when a PvE enemy wins)."
-            ],
-            "name": "payout",
-            "type": "u64"
-          }
-        ],
-        "kind": "struct"
-      }
-    },
-    {
       "name": "PullRevealed",
       "type": {
         "fields": [
@@ -3288,6 +3269,41 @@
           {
             "name": "guaranteed",
             "type": "bool"
+          }
+        ],
+        "kind": "struct"
+      }
+    },
+    {
+      "name": "BattleFinished",
+      "type": {
+        "fields": [
+          {
+            "name": "battle",
+            "type": "pubkey"
+          },
+          {
+            "name": "mode",
+            "type": {
+              "defined": {
+                "name": "Mode"
+              }
+            }
+          },
+          {
+            "name": "winner",
+            "type": "u8"
+          },
+          {
+            "name": "turns",
+            "type": "u16"
+          },
+          {
+            "docs": [
+              "MONO paid to the winning player (0 when a PvE enemy wins)."
+            ],
+            "name": "payout",
+            "type": "u64"
           }
         ],
         "kind": "struct"
@@ -3603,19 +3619,6 @@
   "events": [
     {
       "discriminator": [
-        216,
-        198,
-        118,
-        186,
-        252,
-        198,
-        15,
-        109
-      ],
-      "name": "BattleFinished"
-    },
-    {
-      "discriminator": [
         113,
         32,
         147,
@@ -3626,6 +3629,19 @@
         93
       ],
       "name": "PullRevealed"
+    },
+    {
+      "discriminator": [
+        216,
+        198,
+        118,
+        186,
+        252,
+        198,
+        15,
+        109
+      ],
+      "name": "BattleFinished"
     },
     {
       "discriminator": [

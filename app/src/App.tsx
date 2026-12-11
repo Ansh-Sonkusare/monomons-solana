@@ -86,7 +86,6 @@ export default function App() {
           )}
           {w && snap && <>
             <span><span className="dim">MONO </span><b className="num">{snap.mono.toFixed(2)}</b></span>
-            <span><span className="dim">USDC </span><b className="num">{snap.usdc.toFixed(2)}</b></span>
             <span><span className="dim">SOL </span><b className="num">{snap.sol.toFixed(3)}</b></span>
           </>}
           {w ? (

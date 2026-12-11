@@ -1,4 +1,5 @@
 use anchor_lang::prelude::*;
+use anchor_spl::associated_token::AssociatedToken;
 use anchor_spl::token::{Mint, Token, TokenAccount};
 
 use crate::constants::{MAX_FEE_BPS, MONO_DECIMALS};
@@ -38,10 +39,19 @@ pub struct Initialize<'info> {
         token::authority = config
     )]
     pub arena_vault: Box<Account<'info, TokenAccount>>,
+    /// Receives the marketplace fee in MONO.
+    #[account(
+        init_if_needed,
+        payer = admin,
+        associated_token::mint = mono_mint,
+        associated_token::authority = admin
+    )]
+    pub admin_mono: Box<Account<'info, TokenAccount>>,
     pub usdc_mint: Box<Account<'info, Mint>>,
     #[account(token::mint = usdc_mint)]
     pub treasury: Box<Account<'info, TokenAccount>>,
     pub token_program: Program<'info, Token>,
+    pub associated_token_program: Program<'info, AssociatedToken>,
     pub system_program: Program<'info, System>,
 }
 

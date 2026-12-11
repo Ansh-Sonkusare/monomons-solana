@@ -221,6 +221,10 @@ impl World {
     pub fn treasury_usdc(&self) -> u64 {
         self.token_balance(&self.treasury)
     }
+    /// The admin's MONO ATA, where the marketplace fee lands.
+    pub fn treasury_mono(&self) -> Pubkey {
+        ata(&self.admin.pubkey(), &mono_mint())
+    }
     pub fn mono_supply(&self) -> u64 {
         get_spl_account::<Mint>(&self.svm, &mono_mint()).unwrap().supply
     }
@@ -309,9 +313,11 @@ impl World {
             config: config_pda(),
             mono_mint: mono_mint(),
             arena_vault: arena_vault(),
+            admin_mono: ata(&admin.pubkey(), &mono_mint()),
             usdc_mint: self.usdc,
             treasury: self.treasury,
             token_program: token::ID,
+            associated_token_program: associated_token::ID,
             system_program: system_program::ID,
         };
         self.send(&admin, accounts, instruction::Initialize { mono_price, starter_grant, resale_fee_bps, battle_fee_bps, turn_timeout_slots })
@@ -380,25 +386,25 @@ impl World {
 
     /// `seller` is whoever the buyer names as the seller (normally the listing's seller).
     pub fn buy(&mut self, buyer: &Keypair, character: &Pubkey, seller: &Pubkey, expected_price: u64) -> TransactionResult {
-        let treasury = self.treasury;
-        self.buy_with_treasury(buyer, character, seller, expected_price, treasury)
+        let treasury_mono = self.treasury_mono();
+        self.buy_with_treasury(buyer, character, seller, expected_price, treasury_mono)
     }
 
-    pub fn buy_with_treasury(&mut self, buyer: &Keypair, character: &Pubkey, seller: &Pubkey, expected_price: u64, treasury: Pubkey) -> TransactionResult {
+    pub fn buy_with_treasury(&mut self, buyer: &Keypair, character: &Pubkey, seller: &Pubkey, expected_price: u64, treasury_mono: Pubkey) -> TransactionResult {
         let accounts = accounts::Buy {
             buyer: buyer.pubkey(),
             config: config_pda(),
             character: *character,
             listing: listing_pda(character),
             seller: *seller,
-            buyer_usdc: ata(&buyer.pubkey(), &self.usdc),
-            seller_usdc: ata(seller, &self.usdc),
-            treasury,
+            mono_mint: mono_mint(),
+            buyer_mono: ata(&buyer.pubkey(), &mono_mint()),
+            seller_mono: ata(seller, &mono_mint()),
+            treasury_mono,
             token_program: token::ID,
         };
         self.send(buyer, accounts, instruction::Buy { expected_price })
     }
-
 
     // ---------- v4: heroes and banners ----------
 

@@ -48,10 +48,10 @@ await a.getByText("150.00").first().waitFor({ timeout: 15_000 });
 await shot(a, "03-wallet");
 
 await tab(a, "Collection");
-await hero(a, 103).getByLabel("Price in USDC").fill("5");
+await hero(a, 103).getByLabel("Price in MONO").fill("5");
 await act(a, hero(a, 103).getByRole("button", { name: "List" }), "List");
 await act(a, hero(a, 103).getByRole("button", { name: "Cancel listing" }), "Cancel listing");
-await hero(a, 103).getByLabel("Price in USDC").fill("5");
+await hero(a, 103).getByLabel("Price in MONO").fill("5");
 await act(a, hero(a, 103).getByRole("button", { name: "List" }), "List");
 await shot(a, "04-listed");
 
