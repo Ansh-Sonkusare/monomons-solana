@@ -67,8 +67,9 @@ pub mod monomons {
         reward_bps: u16,
         min_wager: u64,
         max_wager: u64,
+        max_tier: u8,
     ) -> Result<()> {
-        instructions::setup::create_enemy(ctx, enemy_id, stats, reward_bps, min_wager, max_wager)
+        instructions::setup::create_enemy(ctx, enemy_id, stats, reward_bps, min_wager, max_wager, max_tier)
     }
 
     pub fn create_challenge(ctx: Context<CreateChallenge>, wager: u64, target: Option<Pubkey>) -> Result<()> {

@@ -428,19 +428,24 @@ impl World {
 
     // ---------- battles ----------
 
+    /// An enemy any tier may fight.
     pub fn create_enemy(&mut self, enemy_id: u64, stats: Stats, reward_bps: u16, min_wager: u64, max_wager: u64) -> TransactionResult {
         let admin = self.admin.insecure_clone();
-        self.create_enemy_as(&admin, enemy_id, stats, reward_bps, min_wager, max_wager)
+        self.create_enemy_full(&admin, enemy_id, stats, reward_bps, min_wager, max_wager, 3)
     }
 
     pub fn create_enemy_as(&mut self, signer: &Keypair, enemy_id: u64, stats: Stats, reward_bps: u16, min_wager: u64, max_wager: u64) -> TransactionResult {
+        self.create_enemy_full(signer, enemy_id, stats, reward_bps, min_wager, max_wager, 3)
+    }
+
+    pub fn create_enemy_full(&mut self, signer: &Keypair, enemy_id: u64, stats: Stats, reward_bps: u16, min_wager: u64, max_wager: u64, max_tier: u8) -> TransactionResult {
         let accounts = accounts::CreateEnemy {
             admin: signer.pubkey(),
             config: config_pda(),
             enemy: enemy_pda(enemy_id),
             system_program: system_program::ID,
         };
-        self.send(signer, accounts, instruction::CreateEnemy { enemy_id, stats, reward_bps, min_wager, max_wager })
+        self.send(signer, accounts, instruction::CreateEnemy { enemy_id, stats, reward_bps, min_wager, max_wager, max_tier })
     }
 
     pub fn create_challenge(&mut self, challenger: &Keypair, character: &Pubkey, wager: u64, target: Option<Pubkey>) -> TransactionResult {

@@ -42,4 +42,8 @@ pub enum MonomonsError {
     NotExpired,
     /// The account passed for a battle side does not match the battle.
     WrongBattleAccount,
+    /// The character's tier is above the enemy's `max_tier`.
+    TierTooHigh,
+    /// `max_tier` must be a tier index, 0 to 3.
+    BadTier,
 }

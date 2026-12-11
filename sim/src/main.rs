@@ -56,33 +56,37 @@ fn fight(rng: &mut Rng, player: Stats, enemy: Stats, strat: u8) -> bool {
     }
 }
 
+fn win_rate(rng: &mut Rng, tier: usize, e: Stats, n: u32) -> f64 {
+    (0..3u8)
+        .map(|strat| {
+            let wins = (0..n).filter(|_| { let p = roll_stats(tier, &rng.value()); fight(rng, p, e, strat) }).count();
+            wins as f64 / n as f64
+        })
+        .fold(0.0, f64::max)
+}
+
+/// For each tier cap, finds enemy stats the capped tier beats about half the time with its best
+/// strategy, then the reward that leaves the vault a 10% edge against that tier.
 fn main() {
-    let enemies = [
-        ("Slime", Stats { hp: 90, atk: 12, def: 10, spd: 10 }),
-        ("Golem", Stats { hp: 130, atk: 17, def: 15, spd: 11 }),
-        ("Wyrm", Stats { hp: 150, atk: 22, def: 18, spd: 17 }),
-    ];
     let mut rng = Rng(42);
-    println!("win rate of the best of 3 strategies, 10,000 battles per cell");
-    println!("{:<8} {:>8} {:>8} {:>8} {:>8}", "enemy", "Common", "Rare", "Epic", "Legend");
-    for (name, e) in enemies {
-        let mut row = vec![];
-        for tier in 0..4 {
-            let mut best = 0f64;
-            for strat in 0..3 {
-                let mut wins = 0;
-                for _ in 0..10_000 {
-                    let p = roll_stats(tier, &rng.value());
-                    if fight(&mut rng, p, e, strat) { wins += 1; }
-                }
-                best = best.max(wins as f64 / 10_000.0);
+    let ranges = &monomons::constants::STAT_RANGES;
+    println!("cap  enemy hp/atk/def/spd   win%  by tier (C R E L)          reward_bps (10% edge)");
+    for cap in 0..4 {
+        let r = &ranges[cap];
+        let mut best: Option<(f64, Stats)> = None;
+        for hp in (r.hp.0..=r.hp.1 + 20).step_by(5) {
+            for atk in r.atk.0..=r.atk.1 + 2 {
+                let e = Stats { hp, atk, def: (r.def.0 + r.def.1) / 2, spd: (r.spd.0 + r.spd.1) / 2 };
+                let p = win_rate(&mut rng, cap, e, 600);
+                let d = (p - 0.5).abs();
+                if best.map_or(true, |(bd, _)| d < bd) { best = Some((d, e)); }
             }
-            row.push(best);
         }
-        println!("{:<8} {:>8.3} {:>8.3} {:>8.3} {:>8.3}", name, row[0], row[1], row[2], row[3]);
-        // break-even reward: p*r = (1-p)  => r = (1-p)/p ; house edge 10% => p*r - (1-p) = -0.10
-        let pmax = row.iter().cloned().fold(0., f64::max);
-        let r = ((1.0 - pmax) - 0.10) / pmax;
-        println!("         best-case p={pmax:.3}: reward_bps for a 10% house edge vs the best tier = {:.0}", (r * 10_000.0).max(0.0));
+        let e = best.unwrap().1;
+        let rates: Vec<f64> = (0..4).map(|t| win_rate(&mut rng, t, e, 10_000)).collect();
+        let p = rates[cap];
+        let reward = (((1.0 - p) - 0.10) / p * 10_000.0).floor().max(0.0);
+        println!("{cap:<4} {:>3}/{:>2}/{:>2}/{:>2}            {:>5.1}  {:.2} {:.2} {:.2} {:.2}   {reward:.0}",
+            e.hp, e.atk, e.def, e.spd, p * 100.0, rates[0], rates[1], rates[2], rates[3]);
     }
 }

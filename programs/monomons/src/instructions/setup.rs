@@ -138,14 +138,17 @@ pub fn create_enemy(
     reward_bps: u16,
     min_wager: u64,
     max_wager: u64,
+    max_tier: u8,
 ) -> Result<()> {
     require!(0 < min_wager && min_wager <= max_wager, MonomonsError::WagerOutOfRange);
+    require!((max_tier as usize) < crate::constants::STAT_RANGES.len(), MonomonsError::BadTier);
     ctx.accounts.enemy.set_inner(Enemy {
         enemy_id,
         stats,
         reward_bps,
         min_wager,
         max_wager,
+        max_tier,
         bump: ctx.bumps.enemy,
     });
     Ok(())

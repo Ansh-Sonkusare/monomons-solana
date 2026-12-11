@@ -375,6 +375,7 @@ pub struct StartPve<'info> {
 pub fn start_pve(mut ctx: Context<StartPve>, wager: u64) -> Result<()> {
     let a = &mut ctx.accounts;
     lockable(&a.character)?;
+    require!(a.character.tier <= a.enemy.max_tier, MonomonsError::TierTooHigh);
     require!(
         a.enemy.min_wager <= wager && wager <= a.enemy.max_wager,
         MonomonsError::WagerOutOfRange

@@ -178,7 +178,7 @@ fn battle_create_enemy_stores_enemy() {
     let s = Stats { hp: 70, atk: 11, def: 9, spd: 13 };
     w.create_enemy(7, s, 2_500, UNIT, 20 * UNIT).unwrap();
     let e: Enemy = w.fetch(&enemy_pda(7));
-    assert_eq!((e.enemy_id, e.stats, e.reward_bps, e.min_wager, e.max_wager), (7, s, 2_500, UNIT, 20 * UNIT));
+    assert_eq!((e.enemy_id, e.stats, e.reward_bps, e.min_wager, e.max_wager, e.max_tier), (7, s, 2_500, UNIT, 20 * UNIT, 3));
 }
 
 #[test]
@@ -662,6 +662,31 @@ fn fund_vault(w: &mut World, amount: u64) {
     w.start_pve(&p, &c, 99, amount).unwrap();
     w.pve_round(&p, &c, ATTACK, vb(0)).unwrap();
     assert_eq!(w.vault_mono(), before + amount);
+}
+
+#[test]
+fn battle_create_enemy_refuses_tier_cap_past_legendary() {
+    let mut w = World::with_banner();
+    let admin = w.admin.insecure_clone();
+    let res = w.create_enemy_full(&admin, 7, Stats { hp: 1, atk: 1, def: 1, spd: 1 }, 100, UNIT, 2 * UNIT, 4);
+    assert_error(res, E::BadTier);
+    assert!(!w.exists(&enemy_pda(7)));
+}
+
+#[test]
+fn battle_start_pve_refuses_character_above_enemy_tier_cap() {
+    let mut w = World::with_banner();
+    let admin = w.admin.insecure_clone();
+    w.create_enemy_full(&admin, 7, stats(MID), 5_000, UNIT, 20 * UNIT, 0).unwrap();
+    let p = w.player(0);
+    let legendary = mint_spec(&mut w, &p, STRONG);
+    let common = mint_spec(&mut w, &p, MID);
+    let before = bal(&w, &p);
+    assert_error(w.start_pve(&p, &legendary, 7, W), E::TierTooHigh);
+    assert!(!w.character(&legendary).in_battle, "refused character stays unlocked");
+    assert_eq!(bal(&w, &p), before, "no wager escrowed");
+    w.start_pve(&p, &common, 7, W).unwrap();
+    assert!(w.character(&common).in_battle, "a character at the cap may fight");
 }
 
 #[test]

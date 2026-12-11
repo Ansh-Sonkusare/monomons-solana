@@ -101,6 +101,9 @@ pub struct Enemy {
     pub reward_bps: u16,
     pub min_wager: u64,
     pub max_wager: u64,
+    /// Highest character tier (0 Common .. 3 Legendary) allowed to fight this enemy, so strong
+    /// tiers cannot farm a weak enemy's reward.
+    pub max_tier: u8,
     pub bump: u8,
 }
 
