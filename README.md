@@ -45,14 +45,38 @@ cargo test --release
 | unit (`gacha`, `combat`) | 8 | Tier bands, fallback, stat ranges, damage, turn order |
 | `core.rs` | 43 | REQ-01 to REQ-40, one Given/When/Then test each, plus 3 extras |
 | `fuzz.rs` | 5 | REQ-41 to REQ-45 invariants, 500 seeded actions each, checked after every action |
-| `battle.rs` | 79 | Every battle instruction and error, payouts, rent, and invariants B1 to B7 by fuzzing |
+| `battle.rs` | 81 | Every battle instruction and error, payouts, rent, and invariants B1 to B7 by fuzzing |
 | `smoke.rs` | 1 | Pull, reveal, list, cancel and a full PvP battle end to end |
+
+## Devnet
+
+```sh
+solana program deploy target/deploy/monomons.so --program-id target/deploy/monomons-keypair.json -u devnet
+cd scripts/devnet && npm install
+npx tsx setup.ts   # test USDC mint, initialize, Genesis banner, four enemies (safe to rerun)
+npx tsx play.ts    # two players register, buy MONO, pull and reveal with Switchboard, then a PvP duel and a PvE fight
+```
+
+`python3 scripts/build-idl.py` regenerates `idl/monomons.json` without the anchor CLI.
+
+## PvE enemies
+
+A higher tier beats a weaker enemy almost every time, so each enemy has a `max_tier` and `start_pve` refuses stronger characters with `TierTooHigh`. `sim/` tunes each enemy so its capped tier wins about half the time with the best of three strategies, and prices the reward for a 10% vault edge.
+
+| ID | Enemy | Max tier | HP/ATK/DEF/SPD | Capped tier wins | Reward |
+|---|---|---|---|---|---|
+| 0 | Slime | Common | 115/11/10/10 | 45% | 10,129 bps |
+| 1 | Fox Spirit | Rare | 95/17/12/12 | 49% | 8,259 bps |
+| 2 | Stone Golem | Epic | 130/18/14/14 | 51% | 7,584 bps |
+| 3 | Wyrm | Legendary | 140/23/16/16 | 51% | 7,783 bps |
 
 ## Design decisions
 
 - **MONO** has 6 decimals. `buy_mono(amount)` takes MONO base units, `cost = amount * mono_price / 10^6` with checked math, and a cost that rounds to 0 is refused with `ZeroCost`.
 - **Exact errors.** `initialize`, `register`, `reveal`, `list` and the battle starts use `init_if_needed` so a repeat call reaches the handler and fails with the spec's error (`AlreadyInitialized`, `AlreadyRegistered`, `AlreadyRevealed`, `AlreadyListed`, `AlreadyInBattle`) instead of a generic "account in use". `buy` reads the listing after checking `listed`, so an unlisted character fails with `NotListed`.
 - **Balance** stays in `constants.rs` as constants, not in `Config`.
+- **`create_banner` tiers** are `[TierConfig; 4]` instead of the spec's `[(u16, u32); 4]`. The bytes are the same; the IDL cannot describe a tuple.
+- **Enemies** have a `max_tier` (not in the spec), for the vault reason above.
 - **Battle rent** is paid by the challenger and returned to the challenger when the battle settles or is cancelled.
 - **Finished battles** are closed in the settling instruction and emit a `BattleFinished` event with the winner, turns and payout.
 - **PvE turn order** follows speed like PvP: each resolve applies both moves, faster side first, the player on a tie.

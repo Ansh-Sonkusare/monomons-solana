@@ -1,0 +1,20 @@
+{
+  "name": "monomons-devnet",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "setup": "tsx setup.ts",
+    "play": "tsx play.ts"
+  },
+  "dependencies": {
+    "@coral-xyz/anchor": "^0.32.1",
+    "@solana/spl-token": "^0.4.15",
+    "@solana/web3.js": "^1.99.0",
+    "@switchboard-xyz/on-demand": "^3.10.6",
+    "tsx": "^4.23.15",
+    "typescript": "^5.9.3"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12"
+  }
+}
