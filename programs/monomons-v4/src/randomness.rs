@@ -11,8 +11,8 @@ pub const TARGET_DELAY: u64 = 2;
 pub enum SlotHash {
     Found([u8; 32]),
     /// The sysvar holds a newer and an older slot but not this one: no block was produced for it, so
-    /// its hash will never exist.
-    Skipped,
+    /// its hash will never exist. Holds the hash of the first slot produced after it.
+    Skipped([u8; 32]),
     /// Every entry is older than the slot. In the first block after a skipped slot the newest entry is
     /// the skipped slot's parent, so this is not proof of anything yet.
     NotYet,
@@ -43,20 +43,23 @@ pub fn slot_hash(sysvar: &AccountInfo, slot: u64) -> Result<SlotHash> {
     Ok(if lo == 0 {
         SlotHash::NotYet
     } else if lo < len {
-        SlotHash::Skipped
+        SlotHash::Skipped(entry(lo - 1)[8..].try_into().unwrap())
     } else {
         SlotHash::AgedOut
     })
 }
 
 /// `sha256(hash of target_slot || key)`, usable once `target_slot` has passed and until its hash
-/// leaves the sysvar.
-pub fn slot_hashes_value(sysvar: &AccountInfo, target_slot: u64, clock_slot: u64, key: &Pubkey) -> Result<[u8; 32]> {
+/// leaves the sysvar. A skipped target is an error when `reroll_skipped` (pulls have `reroll_pull`),
+/// and otherwise reads the first slot produced after it, which nobody knew at commit time either.
+pub fn slot_hashes_value(sysvar: &AccountInfo, target_slot: u64, clock_slot: u64, key: &Pubkey, reroll_skipped: bool) -> Result<[u8; 32]> {
     require_keys_eq!(*sysvar.key, SLOT_HASHES, MonomonsError::WrongRandomness);
     require!(clock_slot > target_slot, MonomonsError::RandomnessNotReady);
+    let mix = |hash: [u8; 32]| Ok(solana_sha256_hasher::hashv(&[&hash, key.as_ref()]).to_bytes());
     match slot_hash(sysvar, target_slot)? {
-        SlotHash::Found(hash) => Ok(solana_sha256_hasher::hashv(&[&hash, key.as_ref()]).to_bytes()),
-        SlotHash::Skipped => err!(MonomonsError::TargetSkipped),
+        SlotHash::Found(hash) => mix(hash),
+        SlotHash::Skipped(_) if reroll_skipped => err!(MonomonsError::TargetSkipped),
+        SlotHash::Skipped(next) => mix(next),
         SlotHash::NotYet => err!(MonomonsError::RandomnessNotReady),
         SlotHash::AgedOut => err!(MonomonsError::RandomnessExpired),
     }
@@ -67,7 +70,13 @@ pub fn target() -> Result<u64> {
     Ok(Clock::get()?.slot.checked_add(TARGET_DELAY).ok_or(ProgramError::ArithmeticOverflow)?)
 }
 
-/// The value of the request `key` that committed to `target`.
-pub fn value(sysvar: &AccountInfo, target: u64, key: &Pubkey) -> Result<[u8; 32]> {
-    slot_hashes_value(sysvar, target, Clock::get()?.slot, key)
+/// The value of the pull `key` that committed to `target`. A skipped target is `TargetSkipped`.
+pub fn pull_value(sysvar: &AccountInfo, target: u64, key: &Pubkey) -> Result<[u8; 32]> {
+    slot_hashes_value(sysvar, target, Clock::get()?.slot, key, true)
+}
+
+/// The value of the PvE round `key` that committed to `target`. PvE has no reroll, so a skipped
+/// target reads the next produced slot.
+pub fn round_value(sysvar: &AccountInfo, target: u64, key: &Pubkey) -> Result<[u8; 32]> {
+    slot_hashes_value(sysvar, target, Clock::get()?.slot, key, false)
 }

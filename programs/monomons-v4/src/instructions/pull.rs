@@ -156,7 +156,7 @@ pub fn reveal<'info>(mut ctx: Context<'info, Reveal<'info>>) -> Result<()> {
     let a = &mut ctx.accounts;
     require!(!a.pull.revealed, MonomonsError::AlreadyRevealed);
     let pull_key = a.pull.key();
-    let value = randomness::value(&a.slot_hashes, a.pull.target_slot, &pull_key)?;
+    let value = randomness::pull_value(&a.slot_hashes, a.pull.target_slot, &pull_key)?;
     let count = a.pull.count;
     require!(ctx.remaining_accounts.len() == count as usize, MonomonsError::WrongCharacterAccount);
 
@@ -265,7 +265,7 @@ pub fn reroll_pull(ctx: Context<RerollPull>) -> Result<()> {
     let target = a.pull.target_slot;
     let slot = Clock::get()?.slot;
     require!(
-        slot > target && matches!(randomness::slot_hash(&a.slot_hashes, target)?, SlotHash::Skipped),
+        slot > target && matches!(randomness::slot_hash(&a.slot_hashes, target)?, SlotHash::Skipped(_)),
         MonomonsError::NotSkipped
     );
     a.pull.target_slot = randomness::target()?;

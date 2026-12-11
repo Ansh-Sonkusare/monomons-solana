@@ -528,7 +528,7 @@ pub fn resolve_pve_turn(mut ctx: Context<ResolvePveTurn>) -> Result<()> {
         MonomonsError::NotAwaitingRandomness
     );
     let key = battle.key();
-    let value = randomness::value(&a.slot_hashes, battle.pending_target_slot, &key)?;
+    let value = randomness::round_value(&a.slot_hashes, battle.pending_target_slot, &key)?;
 
     let e = [Effective::new(&a.hero, a.character.constellation), Effective::new(&a.enemy_hero, 0)];
     let f = [e[0].fighter(), e[1].fighter()];

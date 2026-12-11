@@ -350,3 +350,29 @@ fn opus_forfeit_must_not_fire_in_the_block_right_after_a_skipped_target() {
     assert_error(w.reveal(&p, &p.pubkey(), 1, &ticket), E::RandomnessNotReady);
     assert_error(w.reroll_pull(&p, &ticket), E::NotSkipped);
 }
+
+/// opus H2: a PvE round whose target slot was skipped could never resolve, so the deadline passed and
+/// `claim_timeout` took the wager. A skipped target now resolves from the next produced slot's hash,
+/// exactly as if the target had been produced with that hash.
+#[test]
+fn opus_a_skipped_pve_target_must_not_cost_the_player_the_wager() {
+    let (mut w, p, c) = pve_world();
+    let battle_key = battle_pda(&c);
+    w.commit_pve_turn(&p, &c, Move::Basic).unwrap();
+    let target = w.battle(&battle_key).pending_target_slot;
+    let anyone = w.wallet();
+    w.warp(target + 2 - w.slot());
+    let before = w.svm.clone();
+
+    w.set_slot_hashes(&[(target + 1, [9; 32]), (target, HASH), (target - 1, [2; 32])]);
+    w.resolve_pve_turn(&anyone, &c, &SLOT_HASHES).unwrap();
+    let produced = w.battle(&battle_key);
+
+    w.svm = before;
+    w.set_slot_hashes(&[(target + 1, HASH), (target - 1, [2; 32])]);
+    let res = w.resolve_pve_turn(&anyone, &c, &SLOT_HASHES);
+    assert!(res.is_ok(), "a skipped target left the round unresolvable, so the timeout takes the wager: {:?}", res.err().map(|e| e.err));
+    let skipped = w.battle(&battle_key);
+    assert_eq!(skipped.status, Status::Active);
+    assert_eq!((skipped.duel.sides[0].hp, skipped.duel.sides[1].hp, skipped.duel.turns), (produced.duel.sides[0].hp, produced.duel.sides[1].hp, produced.duel.turns));
+}
