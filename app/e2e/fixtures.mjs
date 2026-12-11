@@ -3,7 +3,7 @@ import { writeFileSync, mkdirSync } from "node:fs";
 const require = createRequire(new URL("../package.json", import.meta.url));
 const anchor = require("@coral-xyz/anchor");
 const { Keypair, PublicKey } = require("@solana/web3.js");
-const idl = require("../../idl/monomons.json");
+const idl = require("../idl/monomons.json");
 const coder = new anchor.BorshAccountsCoder(idl);
 const owner = new PublicKey(idl.address);
 mkdirSync("accounts", { recursive: true });

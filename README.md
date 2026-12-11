@@ -48,6 +48,68 @@ cargo test --release
 | `battle.rs` | 81 | Every battle instruction and error, payouts, rent, and invariants B1 to B7 by fuzzing |
 | `smoke.rs` | 1 | Pull, reveal, list, cancel and a full PvP battle end to end |
 
+## Deployment
+
+The program is live on devnet at [`CSYXJneXt8EAQbhrj5bv14WjHKb3bHF7BLQTgY6NhtSG`](https://explorer.solana.com/address/CSYXJneXt8EAQbhrj5bv14WjHKb3bHF7BLQTgY6NhtSG?cluster=devnet). `setup.ts` has initialized it with Circle's devnet USDC, the Genesis banner and the four enemies.
+
+Switchboard's devnet randomness oracles are offline as of 2026-12-11: none of the oracles on any devnet queue has sent a heartbeat in about 63 days. Pulls and PvE rounds therefore cannot complete on devnet until Switchboard restores them. The randomness path is covered by the LiteSVM tests, which write Switchboard-owned randomness accounts directly.
+
+## Screenshots
+
+Shots 01 to 11 come from `app/e2e/e2e.mjs`: two burner players on a local validator. Shots 12 and 13 show the app reading the program deployed on devnet.
+
+**Banner: odds, supply and the pull button.**
+
+![Banner: odds, supply and the pull button](docs/screenshots/01-banner.png)
+
+**Wallet: register, balances and the MONO shop.**
+
+![Wallet: register, balances and the MONO shop](docs/screenshots/02-wallet.png)
+
+**Collection: a character listed for sale.**
+
+![Collection: a character listed for sale](docs/screenshots/03-collection-listed.png)
+
+**Marketplace from the second player's view.**
+
+![Marketplace from the second player's view](docs/screenshots/04-marketplace.png)
+
+**After buying the listed Epic.**
+
+![After buying the listed Epic](docs/screenshots/05-bought.png)
+
+**Arena: an open PvP challenge to accept.**
+
+![Arena: an open PvP challenge to accept](docs/screenshots/06-open-challenge.png)
+
+**PvP duel in progress (Special already used).**
+
+![PvP duel in progress (Special already used)](docs/screenshots/07-pvp-duel.png)
+
+**PvP result.**
+
+![PvP result](docs/screenshots/08-pvp-result.png)
+
+**PvE fight against the Slime.**
+
+![PvE fight against the Slime](docs/screenshots/09-pve-battle.png)
+
+**PvE turn timed out.**
+
+![PvE turn timed out](docs/screenshots/10-pve-timeout.png)
+
+**PvE timeout claimed and settled.**
+
+![PvE timeout claimed and settled](docs/screenshots/11-pve-settled.png)
+
+**The app on devnet, reading the deployed program.**
+
+![The app on devnet, reading the deployed program](docs/screenshots/12-devnet-banner.png)
+
+**Devnet arena with the four enemies.**
+
+![Devnet arena with the four enemies](docs/screenshots/13-devnet-arena.png)
+
 ## Devnet
 
 ```sh
