@@ -312,7 +312,9 @@ fn reveal_names_the_real_puller() {
     let rnd = w.new_randomness();
     w.pull(&p, 1, &rnd, 1).unwrap();
     w.reveal_randomness(&rnd, [9; 32]);
-    let other = w.wallet();
+    let other = w.player(0);
+    let theirs = w.new_randomness();
+    w.pull(&other, 1, &theirs, 1).unwrap();
     let chars = [character_pda(&pull_pda(&rnd), 0)];
     assert_error(w.reveal_with(&other, &other.pubkey(), 1, &rnd, &chars), E::WrongPuller);
 }
@@ -362,7 +364,7 @@ fn a_prefunded_character_account_does_not_block_reveal() {
     w.reveal_randomness(&rnd, [5; 32]);
     let griefer = w.wallet();
     let target = character_pda(&pull_pda(&rnd), 0);
-    w.svm.airdrop(&target, 1).unwrap();
+    w.svm.airdrop(&target, 890_880).unwrap();
     w.reveal(&griefer, &p.pubkey(), 1, &rnd).unwrap();
     assert_eq!(w.character(&target).owner, p.pubkey());
 }
@@ -377,6 +379,7 @@ fn hard_pity_awards_a_five_star_on_the_ninetieth_pull() {
     pity.bump = bump;
     let mut data = vec![];
     anchor_lang::AccountSerialize::try_serialize(&pity, &mut data).unwrap();
+    data.resize(8 + <Pity as anchor_lang::Space>::INIT_SPACE, 0);
     let lamports = w.svm.minimum_balance_for_rent_exemption(data.len());
     w.svm
         .set_account(
@@ -404,9 +407,10 @@ fn reveal_frees_the_pity_for_the_next_pull() {
 #[test]
 fn abandon_waits_then_releases_supply_and_pity_without_a_refund() {
     let mut w = World::with_banner();
-    let p = w.player(0);
+    let p = w.player(10 * UNIT);
     let rnd = w.new_randomness();
     w.pull(&p, 1, &rnd, 10).unwrap();
+    w.buy_mono(&p, 100 * UNIT).unwrap();
     let anyone = w.wallet();
     assert_error(w.abandon_pull(&anyone, 1, &rnd), E::NotAbandonable);
     w.warp(monomons_v4::constants::ABANDON_SLOTS);
@@ -414,7 +418,7 @@ fn abandon_waits_then_releases_supply_and_pity_without_a_refund() {
     assert_eq!(w.banner(1).pending, 0);
     assert_eq!(w.pity(1, &p.pubkey()).in_flight, None);
     assert!(w.pull_account(&rnd).revealed);
-    assert_eq!(w.mono(&p.pubkey()), GRANT - 10 * PULL_PRICE, "the burned MONO is not refunded");
+    assert_eq!(w.mono(&p.pubkey()), 100 * UNIT, "the burned MONO is not refunded: only the bought MONO is there");
     assert_eq!(w.pity(1, &p.pubkey()).track, PityTrack::default(), "pity did not advance");
     let again = w.new_randomness();
     w.pull(&p, 1, &again, 1).unwrap();
@@ -638,25 +642,41 @@ fn resolve_needs_a_commit_the_right_randomness_and_a_reveal() {
     w.reveal_randomness(&rnd, [1; 32]);
     let anyone = w.wallet();
     w.resolve_pve_turn(&anyone, &c, &rnd).unwrap();
-    assert_error(w.resolve_pve_turn(&anyone, &c, &rnd), E::NotAwaitingRandomness);
+    assert_error(w.resolve_pve_turn(&anyone, &c, &rnd), E::WrongRandomness);
+}
+
+fn play_pve_to_the_end(w: &mut World, p: &solana_keypair::Keypair, c: &anchor_lang::prelude::Pubkey) {
+    for round in 0..60u8 {
+        if !w.exists(&battle_pda(c)) {
+            return;
+        }
+        w.pve_round(p, c, Move::Basic, [round; 32]).unwrap();
+    }
+    panic!("the battle never ended");
 }
 
 #[test]
-fn a_pve_win_returns_the_wager_and_closes_everything() {
+fn a_pve_win_pays_the_wager_back_plus_a_reward_capped_by_the_vault() {
     let (mut w, p, c) = pve_world();
+    let loser = w.player(0);
     let supply = w.mono_supply();
-    w.start_pve(&p, &c, 1, 5 * UNIT).unwrap();
-    for round in 0..60u8 {
-        if !w.exists(&battle_pda(&c)) {
-            break;
-        }
-        w.pve_round(&p, &c, Move::Basic, [round; 32]).unwrap();
-    }
-    assert!(!w.exists(&battle_pda(&c)));
-    assert!(!w.character(&c).in_battle);
+    w.start_pve(&p, &c, 1, 2 * UNIT).unwrap();
+    play_pve_to_the_end(&mut w, &p, &c);
+    assert_eq!(w.mono(&p.pubkey()), GRANT, "the vault was empty: a win only returns the wager");
+    assert!(!w.character(&c).in_battle && !w.exists(&escrow_pda(&battle_pda(&c))));
+
+    let weak = w.grant_character(&loser.pubkey(), 302);
+    w.start_pve(&loser, &weak, 1, 4 * UNIT).unwrap();
+    w.warp(TIMEOUT + 1);
+    w.claim_timeout(&p, &weak).unwrap();
+    assert_eq!(w.vault_mono(), 4 * UNIT);
+
+    let again = w.grant_character(&p.pubkey(), 103);
+    w.start_pve(&p, &again, 1, 2 * UNIT).unwrap();
+    play_pve_to_the_end(&mut w, &p, &again);
+    assert_eq!(w.mono(&p.pubkey()), GRANT + UNIT, "reward is 50% of the 2 MONO wager, from the vault");
+    assert_eq!(w.vault_mono(), 3 * UNIT);
     assert_eq!(w.mono_supply(), supply, "battles never mint or burn");
-    let mono = w.mono(&p.pubkey());
-    assert!(mono == GRANT || mono == GRANT - 5 * UNIT, "the vault was empty: a win only returns the wager");
 }
 
 #[test]
