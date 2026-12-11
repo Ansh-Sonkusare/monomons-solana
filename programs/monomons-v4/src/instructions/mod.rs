@@ -1,3 +1,4 @@
+pub mod arena_match;
 pub mod ascend;
 pub mod battle;
 pub mod market;
@@ -5,6 +6,7 @@ pub mod pull;
 pub mod setup;
 pub mod wallet;
 
+pub use arena_match::*;
 pub use ascend::*;
 pub use battle::*;
 pub use market::*;

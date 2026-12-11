@@ -77,6 +77,8 @@ pub struct HeroDef {
     pub constellations: [Bonus; 6],
     pub locked: bool,
     pub bump: u8,
+    /// Arena type (docs/DESIGN-v4-arena.md section 1).
+    pub element: Element,
 }
 
 /// What `create_hero` accepts. `hero_id` is the instruction arg.
@@ -86,6 +88,7 @@ pub struct HeroInput {
     pub stats: Stats,
     pub kit: Kit,
     pub constellations: [Bonus; 6],
+    pub element: Element,
 }
 
 #[derive(AnchorSerialize, AnchorDeserialize, Clone, Copy, PartialEq, Eq, Debug)]
@@ -215,5 +218,62 @@ pub struct Battle {
     pub pending_move: Move,
     pub pending_randomness: Pubkey,
     pub winner: u8,
+    pub bump: u8,
+}
+
+// ---------- Arena (docs/DESIGN-v4-arena.md) ----------
+
+#[derive(AnchorSerialize, AnchorDeserialize, Clone, Copy, PartialEq, Eq, Debug, InitSpace)]
+pub enum Phase {
+    /// Created, waiting for the named opponent to join.
+    Open,
+    PickCommit,
+    PickReveal,
+    /// Also the round in which both sides replace fainted actives at once (`Action::Switch`).
+    TurnCommit,
+    TurnReveal,
+    /// One side replaces its fainted active in the clear with `choose_replacement`.
+    Replace,
+    Finished,
+}
+
+/// One locked Character, its hero and its constellation level. `ascend` refuses a Character
+/// in battle, so the level read at lock time holds until the match closes.
+#[derive(AnchorSerialize, AnchorDeserialize, Clone, Copy, PartialEq, Eq, Debug, Default, InitSpace)]
+pub struct Brought {
+    pub character: Pubkey,
+    pub hero_id: u16,
+    pub constellation: u8,
+}
+
+/// ["match", creator, nonce u64 LE]. A direct, unrated challenge. No global counter, so no write-lock hotspot.
+#[account]
+#[derive(InitSpace)]
+pub struct Match {
+    pub phase: Phase,
+    /// [creator, opponent]. Side 0 is the creator.
+    pub players: [Pubkey; 2],
+    /// May sign commits, reveals and replacements for its side.
+    pub sessions: [Pubkey; 2],
+    pub bring: [[Brought; BRING_MAX]; 2],
+    pub bring_len: [u8; 2],
+    pub picks: [Option<Pick>; 2],
+    /// The two teams after bans, filled when both picks are revealed.
+    pub snaps: [[Snap; TEAM]; 2],
+    pub field: Field,
+    /// Commit-reveal rounds completed: the picks are round 0.
+    pub round: u16,
+    pub commits: [[u8; 32]; 2],
+    pub committed: [bool; 2],
+    pub revealed: [Option<Action>; 2],
+    pub salts: [[u8; 32]; 2],
+    pub phase_start: u64,
+    /// Chess-clock slots left per side.
+    pub bank: [u32; 2],
+    pub rules_hash: [u8; 32],
+    pub transcript: [u8; 32],
+    /// Set when Finished; `None` is a draw.
+    pub winner: Option<u8>,
+    pub nonce: u64,
     pub bump: u8,
 }

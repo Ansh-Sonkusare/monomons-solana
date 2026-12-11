@@ -74,4 +74,17 @@ pub enum MonomonsError {
     BadLoaners,
     /// The banner passed to `ascend` is not the duplicate's banner.
     WrongBanner,
+    /// The signer is neither a player of the match nor its session key.
+    NotInMatch,
+    WrongPhase,
+    AlreadyCommitted,
+    /// The signer's commit or reveal window has closed.
+    PhaseExpired,
+    /// The revealed value and salt don't hash to this side's commitment.
+    BadReveal,
+    /// A bring is 3 to 6 Character and HeroDef pairs.
+    BadBring,
+    /// The two players' wallets and session keys must not overlap.
+    BadSession,
+    BadSwitch,
 }

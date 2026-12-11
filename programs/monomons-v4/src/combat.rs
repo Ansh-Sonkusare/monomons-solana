@@ -2,6 +2,7 @@
 //! Pure logic: no accounts, no randomness except the caller-supplied seed for `enemy_move`.
 use anchor_lang::prelude::*;
 
+use crate::constants::BPS;
 use crate::errors::MonomonsError;
 use crate::types::*;
 
@@ -41,7 +42,7 @@ pub fn check_legal(duel: &Duel, f: &Fighter, side: u8, mv: Move) -> Result<()> {
     can(duel, f, side as usize, mv)
 }
 
-fn gain(s: &mut SideState, n: u8) {
+pub(crate) fn gain(s: &mut HeroState, n: u8) {
     s.energy = s.energy.saturating_add(n).min(ENERGY_MAX);
 }
 
@@ -55,56 +56,69 @@ fn clamp16(v: u64) -> u16 {
     v.min(u64::from(u16::MAX)) as u16
 }
 
-fn apply_effect(duel: &mut Duel, f: [&Fighter; 2], actor: usize, e: &Effect, extra: &mut bool) {
-    let foe = 1 - actor;
-    let max_hp = u64::from(f[actor].stats.hp);
+/// (`s[me]`, `s[1 - me]`).
+pub(crate) fn pair_mut<T>(s: &mut [T; 2], me: usize) -> (&mut T, &mut T) {
+    let [a, b] = s;
+    if me == 0 {
+        (a, b)
+    } else {
+        (b, a)
+    }
+}
+
+/// One effect of `me`'s ability on itself or `foe`. `mult_bps` scales Damage only (the type chart;
+/// `BPS` in a Duel). `ExtraTurn` sets `quick`.
+pub(crate) fn apply_effect(
+    me: &mut HeroState,
+    foe: &mut HeroState,
+    fm: &Stats,
+    ff: &Stats,
+    mult_bps: u64,
+    e: &Effect,
+    quick: &mut bool,
+) {
+    let max_hp = u64::from(fm.hp);
     match *e {
         Effect::None => {}
         Effect::Damage { pct_atk, pierce_bps, lifesteal_bps } => {
-            let raw = eff(f[actor].stats.atk, duel.sides[actor].atk) * u64::from(pct_atk) / 100;
+            let raw = eff(fm.atk, me.atk) * u64::from(pct_atk) / 100;
             let keep = 10_000 - u64::from(pierce_bps.min(10_000));
-            let mit = eff(f[foe].stats.def, duel.sides[foe].def) * keep / 10_000 / 2;
-            let mut dmg = raw.saturating_sub(mit).max(1);
-            let t = &mut duel.sides[foe];
-            if t.guarding {
+            let mit = eff(ff.def, foe.def) * keep / 10_000 / 2;
+            let mut dmg = (raw.saturating_sub(mit).max(1) * mult_bps / BPS).max(1);
+            if foe.guarding {
                 dmg = (dmg / 2).max(1);
-                t.guarding = false;
+                foe.guarding = false;
             }
             let dmg = clamp16(dmg);
-            let absorbed = t.shield.min(dmg);
-            t.shield -= absorbed;
-            let lost = t.hp.min(dmg - absorbed);
-            t.hp -= lost;
-            gain(t, GAIN_HIT);
+            let absorbed = foe.shield.min(dmg);
+            foe.shield -= absorbed;
+            let lost = foe.hp.min(dmg - absorbed);
+            foe.hp -= lost;
+            gain(foe, GAIN_HIT);
             let heal = u64::from(lost) * u64::from(lifesteal_bps) / 10_000;
-            let me = &mut duel.sides[actor];
             me.hp = clamp16((u64::from(me.hp) + heal).min(max_hp));
         }
         Effect::Dot { pct_atk, turns } => {
-            let d = clamp16(eff(f[actor].stats.atk, duel.sides[actor].atk) * u64::from(pct_atk) / 100);
-            let t = &mut duel.sides[foe];
-            if d >= t.dot_dmg || t.dot_turns == 0 {
-                t.dot_dmg = d;
+            let d = clamp16(eff(fm.atk, me.atk) * u64::from(pct_atk) / 100);
+            if d >= foe.dot_dmg || foe.dot_turns == 0 {
+                foe.dot_dmg = d;
             }
-            t.dot_turns = t.dot_turns.max(turns);
+            foe.dot_turns = foe.dot_turns.max(turns);
         }
         Effect::Heal { pct_max_hp } => {
-            let me = &mut duel.sides[actor];
             me.hp = clamp16((u64::from(me.hp) + max_hp * u64::from(pct_max_hp) / 100).min(max_hp));
         }
         Effect::Shield { pct_max_hp } => {
-            let me = &mut duel.sides[actor];
             let cap = max_hp / 2;
             me.shield = clamp16((u64::from(me.shield) + max_hp * u64::from(pct_max_hp) / 100).min(cap));
         }
         Effect::Stun { turns } => {
-            let t = &mut duel.sides[foe];
-            if !t.stun_immune {
-                t.stun = turns;
+            if !foe.stun_immune {
+                foe.stun = turns;
             }
         }
         Effect::Modify { target, stat, bps, turns } => {
-            let s = &mut duel.sides[if target == Who::Me { actor } else { foe }];
+            let s = if target == Who::Me { me } else { foe };
             let m = Mod { bps, turns };
             match stat {
                 BuffStat::Atk => s.atk = m,
@@ -112,12 +126,11 @@ fn apply_effect(duel: &mut Duel, f: [&Fighter; 2], actor: usize, e: &Effect, ext
             }
         }
         Effect::Energy { target, amount } => {
-            let s = &mut duel.sides[if target == Who::Me { actor } else { foe }];
+            let s = if target == Who::Me { me } else { foe };
             let v = i16::from(s.energy) + i16::from(amount);
             s.energy = v.clamp(0, i16::from(ENERGY_MAX)) as u8;
         }
         Effect::Cleanse => {
-            let me = &mut duel.sides[actor];
             me.dot_dmg = 0;
             me.dot_turns = 0;
             me.stun = 0;
@@ -128,12 +141,12 @@ fn apply_effect(duel: &mut Duel, f: [&Fighter; 2], actor: usize, e: &Effect, ext
                 me.def = Mod::default();
             }
         }
-        Effect::ExtraTurn => *extra = true,
-        Effect::DispelShield => duel.sides[foe].shield = 0,
+        Effect::ExtraTurn => *quick = true,
+        Effect::DispelShield => foe.shield = 0,
     }
 }
 
-fn tick(m: &mut Mod) {
+pub(crate) fn tick(m: &mut Mod) {
     if m.turns > 0 {
         m.turns -= 1;
     }
@@ -203,7 +216,8 @@ pub fn act(duel: &mut Duel, f: [&Fighter; 2], side: u8, mv: Move) -> Result<()> 
     }
     let mut extra = false;
     for e in ability.effects.iter().take_while(|e| **e != Effect::None) {
-        apply_effect(duel, f, me, e, &mut extra);
+        let (m, o) = pair_mut(&mut duel.sides, me);
+        apply_effect(m, o, &f[me].stats, &f[1 - me].stats, BPS, e, &mut extra);
         if ko(duel) {
             return Ok(());
         }

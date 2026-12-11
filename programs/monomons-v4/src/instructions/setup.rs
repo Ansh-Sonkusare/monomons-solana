@@ -103,6 +103,7 @@ pub fn create_hero(ctx: Context<CreateHero>, hero_id: u16, def: HeroInput) -> Re
         constellations: def.constellations,
         locked: false,
         bump: ctx.bumps.hero,
+        element: def.element,
     });
     Ok(())
 }
@@ -127,7 +128,8 @@ pub struct CreateBanner<'info> {
 }
 
 /// Loads the HeroDef behind `info` and checks it is the PDA for `hero_id`.
-fn load_hero<'info>(info: &'info AccountInfo<'info>, hero_id: u16) -> Result<Account<'info, HeroDef>> {    let hero: Account<HeroDef> = Account::try_from(info).map_err(|_| MonomonsError::WrongHeroDef)?;
+pub(crate) fn hero_at<'info>(info: &'info AccountInfo<'info>, hero_id: u16) -> Result<Account<'info, HeroDef>> {
+    let hero: Account<HeroDef> = Account::try_from(info).map_err(|_| MonomonsError::WrongHeroDef)?;
     let pda = Pubkey::create_program_address(&[b"hero", &hero_id.to_le_bytes(), &[hero.bump]], &crate::ID)
         .map_err(|_| MonomonsError::WrongHeroDef)?;
     require!(hero.hero_id == hero_id && pda == *info.key, MonomonsError::WrongHeroDef);
@@ -155,7 +157,7 @@ pub fn create_banner<'info>(
             MonomonsError::BadRoster
         );
         require!(ctx.remaining_accounts[i].is_writable, MonomonsError::WrongHeroDef);
-        let mut hero = load_hero(&ctx.remaining_accounts[i], id)?;
+        let mut hero = hero_at(&ctx.remaining_accounts[i], id)?;
         hero.locked = true;
         hero.exit(&crate::ID)?;
         has[hero.rarity as usize] = true;
@@ -246,7 +248,7 @@ pub fn set_loaners<'info>(ctx: Context<'info, SetLoaners<'info>>, hero_ids: [u16
         MonomonsError::BadLoaners
     );
     for (info, id) in ctx.remaining_accounts.iter().zip(hero_ids) {
-        require!(load_hero(info, id)?.rarity == Rarity::Three, MonomonsError::BadLoaners);
+        require!(hero_at(info, id)?.rarity == Rarity::Three, MonomonsError::BadLoaners);
     }
     ctx.accounts.config.loaners = Some(hero_ids);
     Ok(())
