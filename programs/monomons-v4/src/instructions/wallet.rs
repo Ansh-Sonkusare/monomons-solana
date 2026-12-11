@@ -1,0 +1,102 @@
+use anchor_lang::prelude::*;
+use anchor_spl::associated_token::AssociatedToken;
+use anchor_spl::token::{self, Mint, MintTo, Token, TokenAccount, Transfer};
+
+use crate::constants::MONO_UNIT;
+use crate::errors::MonomonsError;
+use crate::state::{Config, Player};
+
+/// `init_if_needed` so a second call reaches the handler and fails with `AlreadyRegistered`.
+#[derive(Accounts)]
+pub struct Register<'info> {
+    #[account(mut)]
+    pub player: Signer<'info>,
+    #[account(seeds = [b"config"], bump = config.bump)]
+    pub config: Box<Account<'info, Config>>,
+    #[account(
+        init_if_needed,
+        payer = player,
+        space = 8 + Player::INIT_SPACE,
+        seeds = [b"player", player.key().as_ref()],
+        bump
+    )]
+    pub player_record: Box<Account<'info, Player>>,
+    #[account(mut, seeds = [b"mono_mint"], bump)]
+    pub mono_mint: Box<Account<'info, Mint>>,
+    #[account(
+        init_if_needed,
+        payer = player,
+        associated_token::mint = mono_mint,
+        associated_token::authority = player
+    )]
+    pub player_mono: Box<Account<'info, TokenAccount>>,
+    pub token_program: Program<'info, Token>,
+    pub associated_token_program: Program<'info, AssociatedToken>,
+    pub system_program: Program<'info, System>,
+}
+
+pub fn register(mut ctx: Context<Register>) -> Result<()> {
+    let a = &mut ctx.accounts;
+    require!(
+        a.player_record.wallet == Pubkey::default(),
+        MonomonsError::AlreadyRegistered
+    );
+    a.player_record.set_inner(Player {
+        wallet: a.player.key(),
+        bump: ctx.bumps.player_record,
+    });
+    mint_mono(&a.token_program, &a.config, &a.mono_mint, &a.player_mono, a.config.starter_grant)
+}
+
+#[derive(Accounts)]
+pub struct BuyMono<'info> {
+    pub player: Signer<'info>,
+    #[account(seeds = [b"config"], bump = config.bump)]
+    pub config: Box<Account<'info, Config>>,
+    #[account(mut, token::mint = config.usdc_mint, token::authority = player)]
+    pub player_usdc: Box<Account<'info, TokenAccount>>,
+    #[account(mut, address = config.treasury @ MonomonsError::WrongTreasury)]
+    pub treasury: Box<Account<'info, TokenAccount>>,
+    #[account(mut, seeds = [b"mono_mint"], bump)]
+    pub mono_mint: Box<Account<'info, Mint>>,
+    #[account(mut, token::mint = mono_mint, token::authority = player)]
+    pub player_mono: Box<Account<'info, TokenAccount>>,
+    pub token_program: Program<'info, Token>,
+}
+
+/// `amount` is in MONO base units; the USDC cost rounds down.
+pub fn buy_mono(ctx: Context<BuyMono>, amount: u64) -> Result<()> {
+    let a = &ctx.accounts;
+    let cost = (amount as u128)
+        .checked_mul(a.config.mono_price as u128)
+        .ok_or(ProgramError::ArithmeticOverflow)?
+        / MONO_UNIT as u128;
+    let cost = u64::try_from(cost).map_err(|_| ProgramError::ArithmeticOverflow)?;
+    require!(cost > 0, MonomonsError::ZeroCost);
+    require!(a.player_usdc.amount >= cost, MonomonsError::NotEnoughUsdc);
+    let accounts = Transfer {
+        from: a.player_usdc.to_account_info(),
+        to: a.treasury.to_account_info(),
+        authority: a.player.to_account_info(),
+    };
+    token::transfer(CpiContext::new(a.token_program.key(), accounts), cost)?;
+    mint_mono(&a.token_program, &a.config, &a.mono_mint, &a.player_mono, amount)
+}
+
+fn mint_mono<'info>(
+    token_program: &Program<'info, Token>,
+    config: &Account<'info, Config>,
+    mono_mint: &Account<'info, Mint>,
+    to: &Account<'info, TokenAccount>,
+    amount: u64,
+) -> Result<()> {
+    let accounts = MintTo {
+        mint: mono_mint.to_account_info(),
+        to: to.to_account_info(),
+        authority: config.to_account_info(),
+    };
+    token::mint_to(
+        CpiContext::new_with_signer(token_program.key(), accounts, &[&[b"config", &[config.bump]]]),
+        amount,
+    )
+}

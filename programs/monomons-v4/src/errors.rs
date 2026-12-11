@@ -1,0 +1,63 @@
+use anchor_lang::prelude::*;
+
+#[error_code]
+pub enum MonomonsError {
+    AlreadyInitialized,
+    FeeTooHigh,
+    NotAdmin,
+    AlreadyRegistered,
+    NotEnoughUsdc,
+    WrongTreasury,
+    /// `buy_mono` rounds the USDC cost down; an amount that rounds to 0 USDC is refused.
+    ZeroCost,
+    SoldOut,
+    NotEnoughMono,
+    RandomnessAlreadyRevealed,
+    WrongPuller,
+    RandomnessNotReady,
+    AlreadyRevealed,
+    NotOwner,
+    AlreadyListed,
+    ZeroPrice,
+    NotSeller,
+    PriceChanged,
+    BuyingOwnListing,
+    NotListed,
+    CharacterListed,
+    AlreadyInBattle,
+    ZeroWager,
+    NotChallenger,
+    NotOpen,
+    NotTarget,
+    OwnChallenge,
+    NotYourTurn,
+    TurnExpired,
+    NotActive,
+    WagerOutOfRange,
+    WrongRandomness,
+    NotAwaitingRandomness,
+    SkillOnCooldown,
+    NotEnoughEnergy,
+    /// The duel is already decided (KO or turn cap).
+    BattleOver,
+    /// A hero kit or stat block breaks the rules in `validate`.
+    BadAbility,
+    /// Banner roster is empty, too big, duplicated, zero-supply or has a bad featured hero.
+    BadRoster,
+    /// A HeroDef account does not match the expected hero id.
+    WrongHeroDef,
+    /// `end_ts` must be after `start_ts`.
+    BadWindow,
+    BadPullCount,
+    BannerNotOpen,
+    /// The player already has an unrevealed pull on this banner.
+    PullInFlight,
+    /// A character account passed to reveal is not the PDA for its index.
+    WrongCharacterAccount,
+    NotAbandonable,
+    /// The hero's rarity is above the enemy's `max_rarity`.
+    RarityTooHigh,
+    NotExpired,
+    /// The account passed for a battle side does not match the battle.
+    WrongBattleAccount,
+}
