@@ -161,6 +161,73 @@
       ]
     },
     {
+      "name": "set_loaners",
+      "discriminator": [
+        221,
+        124,
+        209,
+        164,
+        187,
+        50,
+        195,
+        132
+      ],
+      "accounts": [
+        {
+          "name": "admin",
+          "signer": true
+        },
+        {
+          "name": "config",
+          "writable": true
+        }
+      ],
+      "args": [
+        {
+          "name": "hero_ids",
+          "type": {
+            "array": [
+              "u16",
+              3
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "ascend",
+      "discriminator": [
+        91,
+        2,
+        141,
+        67,
+        196,
+        72,
+        62,
+        107
+      ],
+      "accounts": [
+        {
+          "name": "owner",
+          "writable": true,
+          "signer": true
+        },
+        {
+          "name": "main",
+          "writable": true
+        },
+        {
+          "name": "dup",
+          "writable": true
+        },
+        {
+          "name": "banner",
+          "writable": true
+        }
+      ],
+      "args": []
+    },
+    {
       "name": "register",
       "discriminator": [
         211,
@@ -271,6 +338,9 @@
           "signer": true
         },
         {
+          "name": "config"
+        },
+        {
           "name": "banner",
           "writable": true
         },
@@ -281,7 +351,8 @@
         {
           "name": "pull",
           "docs": [
-            "One randomness request gives exactly one pull: the pull PDA is seeded by it."
+            "One randomness request gives exactly one pull: the pull PDA is seeded by it. With SlotHashes",
+            "the client passes any unused key instead."
           ],
           "writable": true
         },
@@ -351,6 +422,10 @@
         },
         {
           "name": "system_program"
+        },
+        {
+          "name": "slot_hashes",
+          "optional": true
         }
       ],
       "args": []
@@ -389,6 +464,104 @@
         }
       ],
       "args": []
+    },
+    {
+      "name": "forfeit_pull",
+      "discriminator": [
+        214,
+        54,
+        12,
+        21,
+        105,
+        149,
+        119,
+        254
+      ],
+      "accounts": [
+        {
+          "name": "pull",
+          "writable": true
+        },
+        {
+          "name": "player",
+          "writable": true
+        },
+        {
+          "name": "banner",
+          "writable": true
+        },
+        {
+          "name": "pity",
+          "writable": true
+        },
+        {
+          "name": "slot_hashes"
+        }
+      ],
+      "args": []
+    },
+    {
+      "name": "reroll_pull",
+      "discriminator": [
+        103,
+        38,
+        92,
+        88,
+        74,
+        161,
+        117,
+        31
+      ],
+      "accounts": [
+        {
+          "name": "pull",
+          "writable": true
+        },
+        {
+          "name": "slot_hashes"
+        }
+      ],
+      "args": []
+    },
+    {
+      "name": "set_randomness_source",
+      "discriminator": [
+        211,
+        136,
+        252,
+        240,
+        143,
+        148,
+        245,
+        106
+      ],
+      "accounts": [
+        {
+          "name": "admin",
+          "writable": true,
+          "signer": true
+        },
+        {
+          "name": "config",
+          "docs": [
+            "parsed until it is grown, so the handler grows it, then parses it and checks the admin."
+          ],
+          "writable": true
+        },
+        {
+          "name": "system_program"
+        }
+      ],
+      "args": [
+        {
+          "name": "source",
+          "type": {
+            "defined": {
+              "name": "RandomnessSource"
+            }
+          }
+        }
+      ]
     },
     {
       "name": "list",
@@ -1055,6 +1228,573 @@
         }
       ],
       "args": []
+    },
+    {
+      "name": "create_match",
+      "discriminator": [
+        107,
+        2,
+        184,
+        145,
+        70,
+        142,
+        17,
+        165
+      ],
+      "accounts": [
+        {
+          "name": "creator",
+          "writable": true,
+          "signer": true
+        },
+        {
+          "name": "arena_match",
+          "writable": true
+        },
+        {
+          "name": "system_program"
+        }
+      ],
+      "args": [
+        {
+          "name": "nonce",
+          "type": "u64"
+        },
+        {
+          "name": "opponent",
+          "type": "pubkey"
+        },
+        {
+          "name": "session",
+          "type": "pubkey"
+        }
+      ]
+    },
+    {
+      "name": "join_match",
+      "discriminator": [
+        244,
+        8,
+        47,
+        130,
+        192,
+        59,
+        179,
+        44
+      ],
+      "accounts": [
+        {
+          "name": "joiner",
+          "signer": true
+        },
+        {
+          "name": "arena_match",
+          "writable": true
+        }
+      ],
+      "args": [
+        {
+          "name": "session",
+          "type": "pubkey"
+        }
+      ]
+    },
+    {
+      "name": "cancel_match",
+      "discriminator": [
+        142,
+        136,
+        247,
+        45,
+        92,
+        112,
+        180,
+        83
+      ],
+      "accounts": [
+        {
+          "name": "creator",
+          "writable": true,
+          "signer": true
+        },
+        {
+          "name": "arena_match",
+          "writable": true
+        }
+      ],
+      "args": []
+    },
+    {
+      "name": "close_match",
+      "discriminator": [
+        79,
+        174,
+        36,
+        80,
+        233,
+        185,
+        176,
+        239
+      ],
+      "accounts": [
+        {
+          "name": "arena_match",
+          "writable": true
+        },
+        {
+          "name": "payer",
+          "writable": true
+        }
+      ],
+      "args": []
+    },
+    {
+      "name": "commit",
+      "discriminator": [
+        223,
+        140,
+        142,
+        165,
+        229,
+        208,
+        156,
+        74
+      ],
+      "accounts": [
+        {
+          "name": "signer",
+          "docs": [
+            "A player, its session key, or (for `claim_match_timeout`) anyone."
+          ],
+          "signer": true
+        },
+        {
+          "name": "arena_match",
+          "writable": true
+        }
+      ],
+      "args": [
+        {
+          "name": "hash",
+          "type": {
+            "array": [
+              "u8",
+              32
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "reveal_pick",
+      "discriminator": [
+        31,
+        183,
+        41,
+        226,
+        204,
+        19,
+        57,
+        132
+      ],
+      "accounts": [
+        {
+          "name": "signer",
+          "docs": [
+            "A player, its session key, or (for `claim_match_timeout`) anyone."
+          ],
+          "signer": true
+        },
+        {
+          "name": "arena_match",
+          "writable": true
+        }
+      ],
+      "args": [
+        {
+          "name": "pick",
+          "type": {
+            "defined": {
+              "name": "Pick"
+            }
+          }
+        },
+        {
+          "name": "salt",
+          "type": {
+            "array": [
+              "u8",
+              32
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "reveal_turn",
+      "discriminator": [
+        51,
+        190,
+        29,
+        5,
+        57,
+        93,
+        210,
+        137
+      ],
+      "accounts": [
+        {
+          "name": "signer",
+          "docs": [
+            "A player, its session key, or (for `claim_match_timeout`) anyone."
+          ],
+          "signer": true
+        },
+        {
+          "name": "arena_match",
+          "writable": true
+        }
+      ],
+      "args": [
+        {
+          "name": "action",
+          "type": {
+            "defined": {
+              "name": "Action"
+            }
+          }
+        },
+        {
+          "name": "salt",
+          "type": {
+            "array": [
+              "u8",
+              32
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "choose_replacement",
+      "discriminator": [
+        220,
+        55,
+        253,
+        53,
+        108,
+        97,
+        78,
+        205
+      ],
+      "accounts": [
+        {
+          "name": "signer",
+          "docs": [
+            "A player, its session key, or (for `claim_match_timeout`) anyone."
+          ],
+          "signer": true
+        },
+        {
+          "name": "arena_match",
+          "writable": true
+        }
+      ],
+      "args": [
+        {
+          "name": "slot_index",
+          "type": "u8"
+        }
+      ]
+    },
+    {
+      "name": "claim_match_timeout",
+      "discriminator": [
+        69,
+        96,
+        91,
+        32,
+        214,
+        133,
+        169,
+        229
+      ],
+      "accounts": [
+        {
+          "name": "signer",
+          "docs": [
+            "A player, its session key, or (for `claim_match_timeout`) anyone."
+          ],
+          "signer": true
+        },
+        {
+          "name": "arena_match",
+          "writable": true
+        }
+      ],
+      "args": []
+    },
+    {
+      "name": "create_season",
+      "discriminator": [
+        38,
+        108,
+        29,
+        127,
+        60,
+        126,
+        101,
+        3
+      ],
+      "accounts": [
+        {
+          "name": "admin",
+          "writable": true,
+          "signer": true
+        },
+        {
+          "name": "config"
+        },
+        {
+          "name": "season",
+          "writable": true
+        },
+        {
+          "name": "leaderboard",
+          "writable": true
+        },
+        {
+          "name": "system_program"
+        }
+      ],
+      "args": [
+        {
+          "name": "id",
+          "type": "u16"
+        },
+        {
+          "name": "start_ts",
+          "type": "i64"
+        },
+        {
+          "name": "end_ts",
+          "type": "i64"
+        }
+      ]
+    },
+    {
+      "name": "create_profile",
+      "discriminator": [
+        225,
+        205,
+        234,
+        143,
+        17,
+        186,
+        50,
+        220
+      ],
+      "accounts": [
+        {
+          "name": "player",
+          "writable": true,
+          "signer": true
+        },
+        {
+          "name": "season"
+        },
+        {
+          "name": "profile",
+          "writable": true
+        },
+        {
+          "name": "system_program"
+        }
+      ],
+      "args": []
+    },
+    {
+      "name": "touch_profile",
+      "discriminator": [
+        161,
+        112,
+        217,
+        43,
+        192,
+        213,
+        81,
+        224
+      ],
+      "accounts": [
+        {
+          "name": "profile",
+          "writable": true
+        },
+        {
+          "name": "leaderboard",
+          "writable": true
+        }
+      ],
+      "args": []
+    },
+    {
+      "name": "join_queue",
+      "discriminator": [
+        157,
+        115,
+        48,
+        109,
+        65,
+        86,
+        203,
+        238
+      ],
+      "accounts": [
+        {
+          "name": "player",
+          "writable": true,
+          "signer": true
+        },
+        {
+          "name": "season"
+        },
+        {
+          "name": "profile",
+          "writable": true
+        },
+        {
+          "name": "queue",
+          "writable": true
+        },
+        {
+          "name": "leaderboard",
+          "writable": true
+        },
+        {
+          "name": "system_program"
+        }
+      ],
+      "args": [
+        {
+          "name": "bucket_id",
+          "type": "u8"
+        },
+        {
+          "name": "session",
+          "type": "pubkey"
+        }
+      ]
+    },
+    {
+      "name": "leave_queue",
+      "discriminator": [
+        95,
+        75,
+        87,
+        92,
+        172,
+        245,
+        65,
+        97
+      ],
+      "accounts": [
+        {
+          "name": "signer",
+          "signer": true
+        },
+        {
+          "name": "queue",
+          "writable": true
+        },
+        {
+          "name": "profile",
+          "writable": true
+        }
+      ],
+      "args": [
+        {
+          "name": "player",
+          "type": "pubkey"
+        }
+      ]
+    },
+    {
+      "name": "pair_queue",
+      "discriminator": [
+        249,
+        86,
+        13,
+        8,
+        14,
+        9,
+        219,
+        254
+      ],
+      "accounts": [
+        {
+          "name": "payer",
+          "writable": true,
+          "signer": true
+        },
+        {
+          "name": "season"
+        },
+        {
+          "name": "queue",
+          "writable": true
+        },
+        {
+          "name": "profile_a",
+          "writable": true
+        },
+        {
+          "name": "profile_b",
+          "writable": true
+        },
+        {
+          "name": "arena_match",
+          "writable": true
+        },
+        {
+          "name": "system_program"
+        }
+      ],
+      "args": []
+    },
+    {
+      "name": "rate_match",
+      "discriminator": [
+        152,
+        142,
+        244,
+        188,
+        27,
+        178,
+        228,
+        187
+      ],
+      "accounts": [
+        {
+          "name": "season"
+        },
+        {
+          "name": "arena_match",
+          "writable": true
+        },
+        {
+          "name": "profile_0",
+          "writable": true
+        },
+        {
+          "name": "profile_1",
+          "writable": true
+        },
+        {
+          "name": "leaderboard",
+          "writable": true
+        }
+      ],
+      "args": []
     }
   ],
   "accounts": [
@@ -1137,6 +1877,19 @@
       ]
     },
     {
+      "name": "Leaderboard",
+      "discriminator": [
+        247,
+        186,
+        238,
+        243,
+        194,
+        30,
+        9,
+        36
+      ]
+    },
+    {
       "name": "Listing",
       "discriminator": [
         218,
@@ -1147,6 +1900,19 @@
         134,
         26,
         58
+      ]
+    },
+    {
+      "name": "Match",
+      "discriminator": [
+        236,
+        63,
+        169,
+        38,
+        15,
+        56,
+        196,
+        162
       ]
     },
     {
@@ -1186,6 +1952,45 @@
         230,
         71,
         243
+      ]
+    },
+    {
+      "name": "Queue",
+      "discriminator": [
+        204,
+        167,
+        6,
+        247,
+        20,
+        33,
+        2,
+        188
+      ]
+    },
+    {
+      "name": "RankedProfile",
+      "discriminator": [
+        146,
+        8,
+        204,
+        61,
+        74,
+        86,
+        158,
+        188
+      ]
+    },
+    {
+      "name": "Season",
+      "discriminator": [
+        76,
+        67,
+        93,
+        156,
+        180,
+        157,
+        248,
+        47
       ]
     }
   ],
@@ -1387,6 +2192,15 @@
             "type": "pubkey"
           },
           {
+            "name": "pending_target_slot",
+            "docs": [
+              "SlotHashes PvE rounds: the slot whose hash resolves the pending move. `None` for Switchboard."
+            ],
+            "type": {
+              "option": "u64"
+            }
+          },
+          {
             "name": "winner",
             "type": "u8"
           },
@@ -1398,9 +2212,34 @@
       }
     },
     {
+      "name": "Brought",
+      "docs": [
+        "One locked Character, its hero and its constellation level. `ascend` refuses a Character",
+        "in battle, so the level read at lock time holds until the match closes."
+      ],
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "character",
+            "type": "pubkey"
+          },
+          {
+            "name": "hero_id",
+            "type": "u16"
+          },
+          {
+            "name": "constellation",
+            "type": "u8"
+          }
+        ]
+      }
+    },
+    {
       "name": "Character",
       "docs": [
-        "[\"character\", pull, index u8]. Stats and kit come from HeroDef[hero_id]."
+        "[\"character\", pull, index u8], or [\"loaner\", player, index u8]. Stats and kit come from",
+        "HeroDef[hero_id], modified by `constellation` (see `effective_*`)."
       ],
       "type": {
         "kind": "struct",
@@ -1430,6 +2269,20 @@
           },
           {
             "name": "in_battle",
+            "type": "bool"
+          },
+          {
+            "name": "constellation",
+            "docs": [
+              "0..=6, raised by `ascend`; selects how many of the HeroDef's constellation bonuses apply."
+            ],
+            "type": "u8"
+          },
+          {
+            "name": "loaner",
+            "docs": [
+              "Free starter copy from `register`: no banner, never listed, wagered in PvP or ascended."
+            ],
             "type": "bool"
           },
           {
@@ -1486,8 +2339,34 @@
             "type": "u64"
           },
           {
+            "name": "loaners",
+            "docs": [
+              "The three 3\u2605 heroes `register` grants as loaners. `None` until the admin calls `set_loaners`."
+            ],
+            "type": {
+              "option": {
+                "array": [
+                  "u16",
+                  3
+                ]
+              }
+            }
+          },
+          {
             "name": "bump",
             "type": "u8"
+          },
+          {
+            "name": "randomness_source",
+            "docs": [
+              "Where `pull` and `commit_pve_turn` get randomness. Last, so a config one byte shorter is",
+              "grown by `set_randomness_source`."
+            ],
+            "type": {
+              "defined": {
+                "name": "RandomnessSource"
+              }
+            }
           }
         ]
       }
@@ -1578,12 +2457,36 @@
             }
           },
           {
+            "name": "constellations",
+            "type": {
+              "array": [
+                {
+                  "defined": {
+                    "name": "Bonus"
+                  }
+                },
+                6
+              ]
+            }
+          },
+          {
             "name": "locked",
             "type": "bool"
           },
           {
             "name": "bump",
             "type": "u8"
+          },
+          {
+            "name": "element",
+            "docs": [
+              "Arena type (docs/DESIGN-v4-arena.md section 1)."
+            ],
+            "type": {
+              "defined": {
+                "name": "Element"
+              }
+            }
           }
         ]
       }
@@ -1619,6 +2522,57 @@
                 "name": "Kit"
               }
             }
+          },
+          {
+            "name": "constellations",
+            "type": {
+              "array": [
+                {
+                  "defined": {
+                    "name": "Bonus"
+                  }
+                },
+                6
+              ]
+            }
+          },
+          {
+            "name": "element",
+            "type": {
+              "defined": {
+                "name": "Element"
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "Leaderboard",
+      "docs": [
+        "[\"leaderboard\", season u16 LE]. Top `LEADERBOARD_ROWS` by rating, highest first, rewritten on every",
+        "rating change (`rate_match`, decay)."
+      ],
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "season",
+            "type": "u16"
+          },
+          {
+            "name": "rows",
+            "type": {
+              "vec": {
+                "defined": {
+                  "name": "Row"
+                }
+              }
+            }
+          },
+          {
+            "name": "bump",
+            "type": "u8"
           }
         ]
       }
@@ -1647,6 +2601,252 @@
       }
     },
     {
+      "name": "Match",
+      "docs": [
+        "[\"match\", creator, nonce u64 LE]. A direct, unrated challenge. No global counter, so no write-lock hotspot."
+      ],
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "phase",
+            "type": {
+              "defined": {
+                "name": "Phase"
+              }
+            }
+          },
+          {
+            "name": "players",
+            "docs": [
+              "[creator, opponent]. Side 0 is the creator."
+            ],
+            "type": {
+              "array": [
+                "pubkey",
+                2
+              ]
+            }
+          },
+          {
+            "name": "sessions",
+            "docs": [
+              "May sign commits, reveals and replacements for its side."
+            ],
+            "type": {
+              "array": [
+                "pubkey",
+                2
+              ]
+            }
+          },
+          {
+            "name": "bring",
+            "type": {
+              "array": [
+                {
+                  "array": [
+                    {
+                      "defined": {
+                        "name": "Brought"
+                      }
+                    },
+                    6
+                  ]
+                },
+                2
+              ]
+            }
+          },
+          {
+            "name": "bring_len",
+            "type": {
+              "array": [
+                "u8",
+                2
+              ]
+            }
+          },
+          {
+            "name": "picks",
+            "type": {
+              "array": [
+                {
+                  "option": {
+                    "defined": {
+                      "name": "Pick"
+                    }
+                  }
+                },
+                2
+              ]
+            }
+          },
+          {
+            "name": "snaps",
+            "docs": [
+              "The two teams after bans, filled when both picks are revealed."
+            ],
+            "type": {
+              "array": [
+                {
+                  "array": [
+                    {
+                      "defined": {
+                        "name": "Snap"
+                      }
+                    },
+                    3
+                  ]
+                },
+                2
+              ]
+            }
+          },
+          {
+            "name": "field",
+            "type": {
+              "defined": {
+                "name": "Field"
+              }
+            }
+          },
+          {
+            "name": "round",
+            "docs": [
+              "Commit-reveal rounds completed: the picks are round 0."
+            ],
+            "type": "u16"
+          },
+          {
+            "name": "commits",
+            "type": {
+              "array": [
+                {
+                  "array": [
+                    "u8",
+                    32
+                  ]
+                },
+                2
+              ]
+            }
+          },
+          {
+            "name": "committed",
+            "type": {
+              "array": [
+                "bool",
+                2
+              ]
+            }
+          },
+          {
+            "name": "revealed",
+            "type": {
+              "array": [
+                {
+                  "option": {
+                    "defined": {
+                      "name": "Action"
+                    }
+                  }
+                },
+                2
+              ]
+            }
+          },
+          {
+            "name": "salts",
+            "type": {
+              "array": [
+                {
+                  "array": [
+                    "u8",
+                    32
+                  ]
+                },
+                2
+              ]
+            }
+          },
+          {
+            "name": "phase_start",
+            "type": "u64"
+          },
+          {
+            "name": "bank",
+            "docs": [
+              "Chess-clock slots left per side."
+            ],
+            "type": {
+              "array": [
+                "u32",
+                2
+              ]
+            }
+          },
+          {
+            "name": "rules_hash",
+            "type": {
+              "array": [
+                "u8",
+                32
+              ]
+            }
+          },
+          {
+            "name": "transcript",
+            "type": {
+              "array": [
+                "u8",
+                32
+              ]
+            }
+          },
+          {
+            "name": "winner",
+            "docs": [
+              "Set when Finished; `None` is a draw."
+            ],
+            "type": {
+              "option": "u8"
+            }
+          },
+          {
+            "name": "nonce",
+            "type": "u64"
+          },
+          {
+            "name": "bump",
+            "type": "u8"
+          },
+          {
+            "name": "ranked",
+            "docs": [
+              "Ranked matches are created by `pair_queue` and rated once by `rate_match` before they close."
+            ],
+            "type": "bool"
+          },
+          {
+            "name": "season",
+            "type": "u16"
+          },
+          {
+            "name": "rated",
+            "type": "bool"
+          },
+          {
+            "name": "payer",
+            "docs": [
+              "Paid the rent; `close_match` and `cancel_match` return it here."
+            ],
+            "type": "pubkey"
+          }
+        ]
+      }
+    },
+    {
       "name": "Mode",
       "type": {
         "kind": "enum",
@@ -1656,6 +2856,35 @@
           },
           {
             "name": "Pve"
+          }
+        ]
+      }
+    },
+    {
+      "name": "Phase",
+      "type": {
+        "kind": "enum",
+        "variants": [
+          {
+            "name": "Open"
+          },
+          {
+            "name": "PickCommit"
+          },
+          {
+            "name": "PickReveal"
+          },
+          {
+            "name": "TurnCommit"
+          },
+          {
+            "name": "TurnReveal"
+          },
+          {
+            "name": "Replace"
+          },
+          {
+            "name": "Finished"
           }
         ]
       }
@@ -1736,6 +2965,260 @@
           {
             "name": "revealed",
             "type": "bool"
+          },
+          {
+            "name": "bump",
+            "type": "u8"
+          },
+          {
+            "name": "target_slot",
+            "docs": [
+              "SlotHashes pulls: the slot whose hash reveals this pull. `None` for Switchboard."
+            ],
+            "type": {
+              "option": "u64"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "QEntry",
+      "docs": [
+        "One waiting player: their locked bring and the snapshot pairing needs."
+      ],
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "player",
+            "type": "pubkey"
+          },
+          {
+            "name": "session",
+            "type": "pubkey"
+          },
+          {
+            "name": "rating",
+            "type": "u16"
+          },
+          {
+            "name": "since_slot",
+            "type": "u64"
+          },
+          {
+            "name": "recent",
+            "type": {
+              "array": [
+                "pubkey",
+                5
+              ]
+            }
+          },
+          {
+            "name": "bring",
+            "type": {
+              "array": [
+                {
+                  "defined": {
+                    "name": "Brought"
+                  }
+                },
+                6
+              ]
+            }
+          },
+          {
+            "name": "bring_len",
+            "type": "u8"
+          }
+        ]
+      }
+    },
+    {
+      "name": "Queue",
+      "docs": [
+        "[\"queue\", season u16 LE, bucket u8], bucket = min(rating / 100, 24). Vecs keep the entries on the",
+        "heap: a 3.5 KB array would overflow the 4 KB SBF stack frame on deserialize."
+      ],
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "season",
+            "type": "u16"
+          },
+          {
+            "name": "bucket",
+            "type": "u8"
+          },
+          {
+            "name": "entries",
+            "type": {
+              "vec": {
+                "defined": {
+                  "name": "QEntry"
+                }
+              }
+            }
+          },
+          {
+            "name": "bump",
+            "type": "u8"
+          }
+        ]
+      }
+    },
+    {
+      "name": "RandomnessSource",
+      "type": {
+        "kind": "enum",
+        "variants": [
+          {
+            "name": "Switchboard"
+          },
+          {
+            "name": "SlotHashes"
+          }
+        ]
+      }
+    },
+    {
+      "name": "RankedProfile",
+      "docs": [
+        "[\"rank\", season u16 LE, player]. Tier and provisional status are derived from `rating` and `games`."
+      ],
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "player",
+            "type": "pubkey"
+          },
+          {
+            "name": "season",
+            "type": "u16"
+          },
+          {
+            "name": "rating",
+            "type": "u16"
+          },
+          {
+            "name": "peak",
+            "type": "u16"
+          },
+          {
+            "name": "games",
+            "type": "u16"
+          },
+          {
+            "name": "wins",
+            "type": "u16"
+          },
+          {
+            "name": "losses",
+            "type": "u16"
+          },
+          {
+            "name": "draws",
+            "type": "u16"
+          },
+          {
+            "name": "fresh_games",
+            "docs": [
+              "Games rated with K > 0."
+            ],
+            "type": "u16"
+          },
+          {
+            "name": "recent",
+            "docs": [
+              "The last `RECENT` opponents, a ring written at `recent_i`."
+            ],
+            "type": {
+              "array": [
+                "pubkey",
+                5
+              ]
+            }
+          },
+          {
+            "name": "recent_i",
+            "type": "u8"
+          },
+          {
+            "name": "last_played_ts",
+            "type": "i64"
+          },
+          {
+            "name": "decayed_weeks",
+            "docs": [
+              "Decay weeks already charged since `last_played_ts`, so lazy decay never charges a week twice."
+            ],
+            "type": "u16"
+          },
+          {
+            "name": "nonce",
+            "docs": [
+              "Seeds this player's next ranked match (`RANKED_NONCE | nonce`)."
+            ],
+            "type": "u64"
+          },
+          {
+            "name": "queued",
+            "type": "bool"
+          },
+          {
+            "name": "active_match",
+            "docs": [
+              "The ranked match this player is in, until it is rated."
+            ],
+            "type": {
+              "option": "pubkey"
+            }
+          },
+          {
+            "name": "bump",
+            "type": "u8"
+          }
+        ]
+      }
+    },
+    {
+      "name": "Row",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "player",
+            "type": "pubkey"
+          },
+          {
+            "name": "rating",
+            "type": "u16"
+          }
+        ]
+      }
+    },
+    {
+      "name": "Season",
+      "docs": [
+        "[\"season\", id u16 LE]. Matches pair before `end_ts`; ratings settle normally until `end_ts + SEASON_GRACE`."
+      ],
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "id",
+            "type": "u16"
+          },
+          {
+            "name": "start_ts",
+            "type": "i64"
+          },
+          {
+            "name": "end_ts",
+            "type": "i64"
           },
           {
             "name": "bump",
@@ -1834,6 +3317,80 @@
       }
     },
     {
+      "name": "Action",
+      "type": {
+        "kind": "enum",
+        "variants": [
+          {
+            "name": "Use",
+            "fields": [
+              {
+                "defined": {
+                  "name": "Move"
+                }
+              }
+            ]
+          },
+          {
+            "name": "Switch",
+            "fields": [
+              "u8"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "Bonus",
+      "docs": [
+        "One constellation level's bonus (docs/DESIGN-v4-arena.md, \"Duplicates\"). A Character at level N",
+        "gets the first N of its hero's six."
+      ],
+      "type": {
+        "kind": "enum",
+        "variants": [
+          {
+            "name": "Stat",
+            "fields": [
+              {
+                "name": "stat",
+                "type": {
+                  "defined": {
+                    "name": "StatKind"
+                  }
+                }
+              },
+              {
+                "name": "bps",
+                "type": "u16"
+              }
+            ]
+          },
+          {
+            "name": "Cooldown"
+          },
+          {
+            "name": "EnergyCost",
+            "fields": [
+              {
+                "name": "amount",
+                "type": "u8"
+              }
+            ]
+          },
+          {
+            "name": "EffectPct",
+            "fields": [
+              {
+                "name": "bps",
+                "type": "u16"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
       "name": "BuffStat",
       "type": {
         "kind": "enum",
@@ -1858,7 +3415,7 @@
               "array": [
                 {
                   "defined": {
-                    "name": "SideState"
+                    "name": "HeroState"
                   }
                 },
                 2
@@ -2010,6 +3567,86 @@
       }
     },
     {
+      "name": "Element",
+      "type": {
+        "kind": "enum",
+        "variants": [
+          {
+            "name": "Fire"
+          },
+          {
+            "name": "Water"
+          },
+          {
+            "name": "Wind"
+          },
+          {
+            "name": "Earth"
+          },
+          {
+            "name": "Light"
+          },
+          {
+            "name": "Shadow"
+          }
+        ]
+      }
+    },
+    {
+      "name": "Field",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "team",
+            "docs": [
+              "hp 0 = fainted."
+            ],
+            "type": {
+              "array": [
+                {
+                  "array": [
+                    {
+                      "defined": {
+                        "name": "HeroState"
+                      }
+                    },
+                    3
+                  ]
+                },
+                2
+              ]
+            }
+          },
+          {
+            "name": "active",
+            "type": {
+              "array": [
+                "u8",
+                2
+              ]
+            }
+          },
+          {
+            "name": "quick",
+            "docs": [
+              "Set by `ExtraTurn` (\"Quick\"); consumed by the side's next action."
+            ],
+            "type": {
+              "array": [
+                "bool",
+                2
+              ]
+            }
+          },
+          {
+            "name": "turn",
+            "type": "u16"
+          }
+        ]
+      }
+    },
+    {
       "name": "HeroSlot",
       "type": {
         "kind": "struct",
@@ -2029,6 +3666,73 @@
           {
             "name": "minted",
             "type": "u32"
+          },
+          {
+            "name": "burned",
+            "docs": [
+              "Copies destroyed by `ascend`. `minted` keeps counting them, so circulating = minted - burned."
+            ],
+            "type": "u32"
+          }
+        ]
+      }
+    },
+    {
+      "name": "HeroState",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "hp",
+            "type": "u16"
+          },
+          {
+            "name": "shield",
+            "type": "u16"
+          },
+          {
+            "name": "energy",
+            "type": "u8"
+          },
+          {
+            "name": "skill_cd",
+            "type": "u8"
+          },
+          {
+            "name": "stun",
+            "type": "u8"
+          },
+          {
+            "name": "stun_immune",
+            "type": "bool"
+          },
+          {
+            "name": "guarding",
+            "type": "bool"
+          },
+          {
+            "name": "dot_dmg",
+            "type": "u16"
+          },
+          {
+            "name": "dot_turns",
+            "type": "u8"
+          },
+          {
+            "name": "atk",
+            "type": {
+              "defined": {
+                "name": "Mod"
+              }
+            }
+          },
+          {
+            "name": "def",
+            "type": {
+              "defined": {
+                "name": "Mod"
+              }
+            }
           }
         ]
       }
@@ -2102,6 +3806,45 @@
       }
     },
     {
+      "name": "Pick",
+      "docs": [
+        "A team choice from the player's own bring, committed blind. `picks[0]` leads."
+      ],
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "ban",
+            "docs": [
+              "The opponent's hero id to ban: if it is one of their picks, their reserve takes its slot."
+            ],
+            "type": "u16"
+          },
+          {
+            "name": "picks",
+            "docs": [
+              "Indices into the player's own bring."
+            ],
+            "type": {
+              "array": [
+                "u8",
+                3
+              ]
+            }
+          },
+          {
+            "name": "reserve",
+            "docs": [
+              "Required when the bring has a fourth hero, absent otherwise."
+            ],
+            "type": {
+              "option": "u8"
+            }
+          }
+        ]
+      }
+    },
+    {
       "name": "PityTrack",
       "docs": [
         "Per (player, banner) pity track."
@@ -2151,61 +3894,63 @@
       }
     },
     {
-      "name": "SideState",
+      "name": "Snap",
+      "docs": [
+        "Frozen hero data copied into a match at team lock. HeroDef is frozen, so the copy can't drift."
+      ],
       "type": {
         "kind": "struct",
         "fields": [
           {
-            "name": "hp",
+            "name": "hero_id",
             "type": "u16"
           },
           {
-            "name": "shield",
-            "type": "u16"
-          },
-          {
-            "name": "energy",
-            "type": "u8"
-          },
-          {
-            "name": "skill_cd",
-            "type": "u8"
-          },
-          {
-            "name": "stun",
-            "type": "u8"
-          },
-          {
-            "name": "stun_immune",
-            "type": "bool"
-          },
-          {
-            "name": "guarding",
-            "type": "bool"
-          },
-          {
-            "name": "dot_dmg",
-            "type": "u16"
-          },
-          {
-            "name": "dot_turns",
-            "type": "u8"
-          },
-          {
-            "name": "atk",
+            "name": "element",
             "type": {
               "defined": {
-                "name": "Mod"
+                "name": "Element"
               }
             }
           },
           {
-            "name": "def",
+            "name": "stats",
             "type": {
               "defined": {
-                "name": "Mod"
+                "name": "Stats"
               }
             }
+          },
+          {
+            "name": "kit",
+            "type": {
+              "defined": {
+                "name": "Kit"
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "StatKind",
+      "docs": [
+        "Which base stat a constellation `Stat` raises."
+      ],
+      "type": {
+        "kind": "enum",
+        "variants": [
+          {
+            "name": "Atk"
+          },
+          {
+            "name": "Def"
+          },
+          {
+            "name": "Hp"
+          },
+          {
+            "name": "Spd"
           }
         ]
       }
@@ -2222,6 +3967,115 @@
             "name": "Foe"
           }
         ]
+      }
+    },
+    {
+      "name": "BattleFinished",
+      "type": {
+        "fields": [
+          {
+            "name": "battle",
+            "type": "pubkey"
+          },
+          {
+            "name": "mode",
+            "type": {
+              "defined": {
+                "name": "Mode"
+              }
+            }
+          },
+          {
+            "name": "winner",
+            "type": "u8"
+          },
+          {
+            "name": "turns",
+            "type": "u16"
+          },
+          {
+            "docs": [
+              "MONO paid to the winning player (0 when a PvE enemy wins)."
+            ],
+            "name": "payout",
+            "type": "u64"
+          }
+        ],
+        "kind": "struct"
+      }
+    },
+    {
+      "name": "MatchRated",
+      "type": {
+        "fields": [
+          {
+            "name": "arena_match",
+            "type": "pubkey"
+          },
+          {
+            "name": "season",
+            "type": "u16"
+          },
+          {
+            "name": "players",
+            "type": {
+              "array": [
+                "pubkey",
+                2
+              ]
+            }
+          },
+          {
+            "name": "winner",
+            "type": {
+              "option": "u8"
+            }
+          },
+          {
+            "name": "before",
+            "type": {
+              "array": [
+                "u16",
+                2
+              ]
+            }
+          },
+          {
+            "name": "after",
+            "type": {
+              "array": [
+                "u16",
+                2
+              ]
+            }
+          },
+          {
+            "name": "delta",
+            "type": {
+              "array": [
+                "i16",
+                2
+              ]
+            }
+          },
+          {
+            "name": "k",
+            "type": {
+              "array": [
+                "u16",
+                2
+              ]
+            }
+          },
+          {
+            "docs": [
+              "A repeat opponent: the game counts but moves no rating."
+            ],
+            "name": "repeat",
+            "type": "bool"
+          }
+        ],
+        "kind": "struct"
       }
     },
     {
@@ -2261,35 +4115,52 @@
       }
     },
     {
-      "name": "BattleFinished",
+      "name": "MatchSettled",
       "type": {
         "fields": [
           {
-            "name": "battle",
+            "name": "arena_match",
             "type": "pubkey"
           },
           {
-            "name": "mode",
-            "type": {
-              "defined": {
-                "name": "Mode"
-              }
-            }
-          },
-          {
+            "docs": [
+              "`None` is a draw."
+            ],
             "name": "winner",
-            "type": "u8"
+            "type": {
+              "option": "u8"
+            }
           },
           {
             "name": "turns",
             "type": "u16"
           },
           {
-            "docs": [
-              "MONO paid to the winning player (0 when a PvE enemy wins)."
-            ],
-            "name": "payout",
-            "type": "u64"
+            "name": "transcript",
+            "type": {
+              "array": [
+                "u8",
+                32
+              ]
+            }
+          },
+          {
+            "name": "snaps",
+            "type": {
+              "array": [
+                {
+                  "array": [
+                    {
+                      "defined": {
+                        "name": "Snap"
+                      }
+                    },
+                    3
+                  ]
+                },
+                2
+              ]
+            }
           }
         ],
         "kind": "struct"
@@ -2488,9 +4359,151 @@
     {
       "code": 6047,
       "name": "WrongBattleAccount"
+    },
+    {
+      "code": 6048,
+      "name": "BadConstellation"
+    },
+    {
+      "code": 6049,
+      "name": "NotSameHero"
+    },
+    {
+      "code": 6050,
+      "name": "SameCharacter"
+    },
+    {
+      "code": 6051,
+      "name": "MaxConstellation"
+    },
+    {
+      "code": 6052,
+      "name": "LoanerLocked"
+    },
+    {
+      "code": 6053,
+      "name": "BadLoaners"
+    },
+    {
+      "code": 6054,
+      "name": "WrongBanner"
+    },
+    {
+      "code": 6055,
+      "name": "NotInMatch"
+    },
+    {
+      "code": 6056,
+      "name": "WrongPhase"
+    },
+    {
+      "code": 6057,
+      "name": "AlreadyCommitted"
+    },
+    {
+      "code": 6058,
+      "name": "PhaseExpired"
+    },
+    {
+      "code": 6059,
+      "name": "BadReveal"
+    },
+    {
+      "code": 6060,
+      "name": "BadBring"
+    },
+    {
+      "code": 6061,
+      "name": "BadSession"
+    },
+    {
+      "code": 6062,
+      "name": "BadSwitch"
+    },
+    {
+      "code": 6063,
+      "name": "TargetSkipped"
+    },
+    {
+      "code": 6064,
+      "name": "RandomnessExpired"
+    },
+    {
+      "code": 6065,
+      "name": "NotSkipped"
+    },
+    {
+      "code": 6066,
+      "name": "NotRated"
+    },
+    {
+      "code": 6067,
+      "name": "AlreadyRated"
+    },
+    {
+      "code": 6068,
+      "name": "NotRanked"
+    },
+    {
+      "code": 6069,
+      "name": "SeasonClosed"
+    },
+    {
+      "code": 6070,
+      "name": "WrongBucket"
+    },
+    {
+      "code": 6071,
+      "name": "QueueFull"
+    },
+    {
+      "code": 6072,
+      "name": "Busy"
+    },
+    {
+      "code": 6073,
+      "name": "NotQueued"
+    },
+    {
+      "code": 6074,
+      "name": "NotYourEntry"
+    },
+    {
+      "code": 6075,
+      "name": "WrongPair"
+    },
+    {
+      "code": 6076,
+      "name": "WrongProfile"
     }
   ],
   "events": [
+    {
+      "discriminator": [
+        216,
+        198,
+        118,
+        186,
+        252,
+        198,
+        15,
+        109
+      ],
+      "name": "BattleFinished"
+    },
+    {
+      "discriminator": [
+        144,
+        145,
+        192,
+        190,
+        79,
+        12,
+        232,
+        61
+      ],
+      "name": "MatchRated"
+    },
     {
       "discriminator": [
         113,
@@ -2506,16 +4519,16 @@
     },
     {
       "discriminator": [
-        216,
-        198,
-        118,
-        186,
-        252,
-        198,
-        15,
-        109
+        243,
+        201,
+        134,
+        151,
+        193,
+        131,
+        223,
+        150
       ],
-      "name": "BattleFinished"
+      "name": "MatchSettled"
     }
   ]
 }

@@ -1,16 +1,14 @@
 import { useEffect, useState } from "react";
 import { useApp, NeedWallet } from "../App";
-import { abandon, pull, reveal, type PullResult } from "../actions";
-import { RPC } from "../chain";
+import { pull, reveal, type PullResult } from "../actions";
 import { HeroCard } from "../HeroCard";
 import { artUrl, heroMeta, rarityClass } from "../heroes";
 import { Sprite } from "../ui";
-import { ABANDON_SLOTS, HARD_FIVE, HARD_FOUR, SOFT_FIVE, SOFT_FOUR, nextRates, type Banner, type Pity, type Snapshot } from "../v4";
+import { HARD_FIVE, HARD_FOUR, SOFT_FIVE, SOFT_FOUR, nextRates, type Banner, type Pity, type Snapshot } from "../v4";
 import "./summon.css";
 
 // ~400 ms per slot; rough on purpose, players only need the order of magnitude.
 const duration = (slots: number) => { const s = Math.round(slots * 0.4); return s < 60 ? `${s} s` : s < 3600 ? `${Math.round(s / 60)} min` : `${Math.round(s / 3600)} h`; };
-const LOCAL = /127\.0\.0\.1|localhost/.test(RPC);
 
 function Meter({ label, n, soft, hard, note }: { label: string; n: number; soft: number; hard: number; note: string }) {
   return (
@@ -117,12 +115,8 @@ export default function SummonScreen() {
           {w && snap.pending && (
             <div className="sm-pending" data-pending>
               <b>Your summon ×{snap.pending.count} is waiting for randomness.</b> Waiting for {duration(waited)}.
-              {LOCAL && <> This local chain has no Switchboard oracle, so it can't be revealed here.</>}
               <div className="row">
-                <button className="gx-btn sm" disabled={busy} onClick={async () => { const r = await run("Reveal", (stage) => reveal(w, snap.pending!.randomness, snap.pending!.count, stage)); if (r) setResult(r); }}>Reveal</button>
-                <button className="gx-btn danger sm" disabled={busy || waited < ABANDON_SLOTS} onClick={() => run("Give up summon", () => abandon(w, snap.pending!.randomness))} title="Gives up this summon with no refund. Available after about a day.">
-                  {waited < ABANDON_SLOTS ? `Give up in ${duration(ABANDON_SLOTS - waited)}` : "Give up"}
-                </button>
+                <button className="gx-btn sm" disabled={busy} onClick={async () => { const r = await run("Reveal", (stage) => reveal(w, snap.pending!.pull, stage)); if (r) setResult(r); }}>Reveal</button>
               </div>
             </div>
           )}

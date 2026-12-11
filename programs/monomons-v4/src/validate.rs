@@ -1,6 +1,7 @@
 //! Trust-boundary checks for `create_hero` (docs/DESIGN-v4.md section 2). Combat trusts a validated kit.
 use anchor_lang::prelude::*;
 
+use crate::constellation::{effective_kit, effective_stats};
 use crate::errors::MonomonsError;
 use crate::types::*;
 
@@ -73,6 +74,48 @@ fn no_gaps(a: &Ability) -> bool {
 
 fn extra_turns(a: &Ability) -> usize {
     a.effects.iter().filter(|e| **e == Effect::ExtraTurn).count()
+}
+
+/// C6 may add at most this share of the hero's base power (`stat_score + kit_score`).
+const MAX_C6_BPS: u64 = 1_500;
+const MAX_STAT_BONUS_BPS: u16 = 1_000;
+const MAX_EFFECT_BONUS_BPS: u16 = 2_000;
+const MAX_ENERGY_BONUS: u8 = 20;
+/// Power points a Cooldown bonus is charged. An EnergyCost bonus is charged its amount.
+const COOLDOWN_POINTS: u32 = 20;
+
+fn bonus_ok(b: &Bonus) -> bool {
+    match *b {
+        Bonus::Stat { bps, .. } => (1..=MAX_STAT_BONUS_BPS).contains(&bps),
+        Bonus::Cooldown => true,
+        Bonus::EnergyCost { amount } => (1..=MAX_ENERGY_BONUS).contains(&amount),
+        Bonus::EffectPct { bps } => (1..=MAX_EFFECT_BONUS_BPS).contains(&bps),
+    }
+}
+
+/// The power a hero gains at C6: the rise in `stat_score + kit_score` plus a fixed charge for the
+/// bonuses those scores cannot see.
+pub fn c6_power_gain(stats: &Stats, kit: &Kit, bonuses: &[Bonus; 6]) -> u32 {
+    let s6 = effective_stats(stats, bonuses, MAX_CONSTELLATION);
+    let k6 = effective_kit(kit, bonuses, MAX_CONSTELLATION);
+    let fixed: u32 = bonuses
+        .iter()
+        .map(|b| match *b {
+            Bonus::Cooldown => COOLDOWN_POINTS,
+            Bonus::EnergyCost { amount } => u32::from(amount),
+            _ => 0,
+        })
+        .sum();
+    (stat_score(&s6) - stat_score(stats)) + (kit_score(&k6) - kit_score(kit)) + fixed
+}
+
+/// Every bonus is in range and `c6_power_gain <= 15%` of the base power. Checked on the validated
+/// base stats and kit, so the budget scales with the rarity band the hero already sits in.
+pub fn validate_constellations(stats: &Stats, kit: &Kit, bonuses: &[Bonus; 6]) -> Result<()> {
+    let base = u64::from(stat_score(stats) + kit_score(kit));
+    let within = u64::from(c6_power_gain(stats, kit, bonuses)) * 10_000 <= base * MAX_C6_BPS;
+    require!(bonuses.iter().all(bonus_ok) && within, MonomonsError::BadConstellation);
+    Ok(())
 }
 
 pub fn validate_hero(rarity: Rarity, stats: &Stats, kit: &Kit) -> Result<()> {
@@ -217,5 +260,58 @@ pub mod tests {
         assert!(!validate(Rarity::Three, &st(92, 14, 9, 13), &k), "5-star kit on a 3-star");
         assert!(!validate(Rarity::Three, &st(175, 28, 26, 24), &roster()[10].3), "5-star stats on a 3-star");
         assert!(!validate(Rarity::Five, &st(92, 14, 9, 13), &roster()[0].3), "3-star stats on a 5-star");
+    }
+
+    fn sample() -> [Bonus; 6] {
+        let st = |stat, bps| Bonus::Stat { stat, bps };
+        [
+            st(StatKind::Hp, 300),
+            st(StatKind::Atk, 300),
+            Bonus::Cooldown,
+            st(StatKind::Def, 300),
+            Bonus::EnergyCost { amount: 10 },
+            Bonus::EffectPct { bps: 500 },
+        ]
+    }
+
+    #[test]
+    fn the_whole_roster_affords_a_modest_c6() {
+        for (id, _, s, k) in roster() {
+            assert!(validate_constellations(&s, &k, &sample()).is_ok(), "hero {id}: gain {}", c6_power_gain(&s, &k, &sample()));
+        }
+    }
+
+    #[test]
+    fn c6_is_capped_at_fifteen_percent_of_base_power() {
+        for (_, _, s, k) in roster() {
+            let base = stat_score(&s) + kit_score(&k);
+            let mut b = sample();
+            let mut ok_gain = 0;
+            // Grow the sixth bonus until the rule trips: the last accepted gain must sit at or below 15%.
+            for bps in (100..=2_000).step_by(100) {
+                b[5] = Bonus::EffectPct { bps };
+                let gain = c6_power_gain(&s, &k, &b);
+                let accepted = validate_constellations(&s, &k, &b).is_ok();
+                assert_eq!(accepted, u64::from(gain) * 10_000 <= u64::from(base) * 1_500, "bps {bps} gain {gain} base {base}");
+                if accepted {
+                    ok_gain = gain;
+                }
+            }
+            assert!(ok_gain * 100 <= base * 15);
+        }
+    }
+
+    #[test]
+    fn an_overpowered_or_malformed_constellation_is_refused() {
+        let (_, _, s, k) = roster()[10];
+        let big = [Bonus::EffectPct { bps: 2_000 }; 6];
+        assert!(validate_constellations(&s, &k, &big).is_err(), "six +20% effect bonuses on a 3-star");
+        let mut b = sample();
+        b[0] = Bonus::Stat { stat: StatKind::Hp, bps: 0 };
+        assert!(validate_constellations(&s, &k, &b).is_err(), "zero bonus");
+        b[0] = Bonus::Stat { stat: StatKind::Hp, bps: 1_001 };
+        assert!(validate_constellations(&s, &k, &b).is_err(), "single stat bonus over 10%");
+        b[0] = Bonus::EnergyCost { amount: 21 };
+        assert!(validate_constellations(&s, &k, &b).is_err(), "energy cut over 20");
     }
 }

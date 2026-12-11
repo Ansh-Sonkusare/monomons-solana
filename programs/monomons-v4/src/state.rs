@@ -16,7 +16,21 @@ pub struct Config {
     pub resale_fee_bps: u16,
     pub battle_fee_bps: u16,
     pub turn_timeout_slots: u64,
+    /// The three 3★ heroes `register` grants as loaners. `None` until the admin calls `set_loaners`.
+    pub loaners: Option<[u16; 3]>,
     pub bump: u8,
+    /// Where `pull` and `commit_pve_turn` get randomness. Last, so a config one byte shorter is
+    /// grown by `set_randomness_source`.
+    pub randomness_source: RandomnessSource,
+}
+
+#[derive(AnchorSerialize, AnchorDeserialize, Clone, Copy, PartialEq, Eq, Debug, Default, InitSpace)]
+pub enum RandomnessSource {
+    /// Switchboard On-Demand. A zero byte, so a grown config reads as Switchboard.
+    #[default]
+    Switchboard,
+    /// The SlotHashes sysvar: the hash of the slot `TARGET_DELAY` slots after the commit.
+    SlotHashes,
 }
 
 #[account]
@@ -72,8 +86,11 @@ pub struct HeroDef {
     pub rarity: Rarity,
     pub stats: Stats,
     pub kit: Kit,
+    pub constellations: [Bonus; 6],
     pub locked: bool,
     pub bump: u8,
+    /// Arena type (docs/DESIGN-v4-arena.md section 1).
+    pub element: Element,
 }
 
 /// What `create_hero` accepts. `hero_id` is the instruction arg.
@@ -82,6 +99,8 @@ pub struct HeroInput {
     pub rarity: Rarity,
     pub stats: Stats,
     pub kit: Kit,
+    pub constellations: [Bonus; 6],
+    pub element: Element,
 }
 
 #[derive(AnchorSerialize, AnchorDeserialize, Clone, Copy, PartialEq, Eq, Debug)]
@@ -153,9 +172,12 @@ pub struct Pull {
     pub pulled_slot: u64,
     pub revealed: bool,
     pub bump: u8,
+    /// SlotHashes pulls: the slot whose hash reveals this pull. `None` for Switchboard.
+    pub target_slot: Option<u64>,
 }
 
-/// ["character", pull, index u8]. Stats and kit come from HeroDef[hero_id].
+/// ["character", pull, index u8], or ["loaner", player, index u8]. Stats and kit come from
+/// HeroDef[hero_id], modified by `constellation` (see `constellation::effective_*`).
 #[account]
 #[derive(InitSpace)]
 pub struct Character {
@@ -166,6 +188,10 @@ pub struct Character {
     pub serial: u32,
     pub listed: bool,
     pub in_battle: bool,
+    /// 0..=6, raised by `ascend`; selects how many of the HeroDef's constellation bonuses apply.
+    pub constellation: u8,
+    /// Free starter copy from `register`: no banner, never listed, wagered in PvP or ascended.
+    pub loaner: bool,
     pub bump: u8,
 }
 
@@ -205,6 +231,164 @@ pub struct Battle {
     pub deadline_slot: u64,
     pub pending_move: Move,
     pub pending_randomness: Pubkey,
+    /// SlotHashes PvE rounds: the slot whose hash resolves the pending move. `None` for Switchboard.
+    pub pending_target_slot: Option<u64>,
     pub winner: u8,
+    pub bump: u8,
+}
+
+// ---------- Arena (docs/DESIGN-v4-arena.md) ----------
+
+#[derive(AnchorSerialize, AnchorDeserialize, Clone, Copy, PartialEq, Eq, Debug, InitSpace)]
+pub enum Phase {
+    /// Created, waiting for the named opponent to join.
+    Open,
+    PickCommit,
+    PickReveal,
+    /// Also the round in which both sides replace fainted actives at once (`Action::Switch`).
+    TurnCommit,
+    TurnReveal,
+    /// One side replaces its fainted active in the clear with `choose_replacement`.
+    Replace,
+    Finished,
+}
+
+/// One locked Character, its hero and its constellation level. `ascend` refuses a Character
+/// in battle, so the level read at lock time holds until the match closes.
+#[derive(AnchorSerialize, AnchorDeserialize, Clone, Copy, PartialEq, Eq, Debug, Default, InitSpace)]
+pub struct Brought {
+    pub character: Pubkey,
+    pub hero_id: u16,
+    pub constellation: u8,
+}
+
+/// ["match", creator, nonce u64 LE]. A direct, unrated challenge. No global counter, so no write-lock hotspot.
+#[account]
+#[derive(InitSpace)]
+pub struct Match {
+    pub phase: Phase,
+    /// [creator, opponent]. Side 0 is the creator.
+    pub players: [Pubkey; 2],
+    /// May sign commits, reveals and replacements for its side.
+    pub sessions: [Pubkey; 2],
+    pub bring: [[Brought; BRING_MAX]; 2],
+    pub bring_len: [u8; 2],
+    pub picks: [Option<Pick>; 2],
+    /// The two teams after bans, filled when both picks are revealed.
+    pub snaps: [[Snap; TEAM]; 2],
+    pub field: Field,
+    /// Commit-reveal rounds completed: the picks are round 0.
+    pub round: u16,
+    pub commits: [[u8; 32]; 2],
+    pub committed: [bool; 2],
+    pub revealed: [Option<Action>; 2],
+    pub salts: [[u8; 32]; 2],
+    pub phase_start: u64,
+    /// Chess-clock slots left per side.
+    pub bank: [u32; 2],
+    pub rules_hash: [u8; 32],
+    pub transcript: [u8; 32],
+    /// Set when Finished; `None` is a draw.
+    pub winner: Option<u8>,
+    pub nonce: u64,
+    pub bump: u8,
+    /// Ranked matches are created by `pair_queue` and rated once by `rate_match` before they close.
+    pub ranked: bool,
+    pub season: u16,
+    pub rated: bool,
+    /// Paid the rent; `close_match` and `cancel_match` return it here.
+    pub payer: Pubkey,
+}
+
+// ---------- Ranked (docs/DESIGN-v4-arena.md section 2) ----------
+
+/// ["season", id u16 LE]. Matches pair before `end_ts`; ratings settle normally until `end_ts + SEASON_GRACE`.
+#[account]
+#[derive(InitSpace)]
+pub struct Season {
+    pub id: u16,
+    pub start_ts: i64,
+    pub end_ts: i64,
+    pub bump: u8,
+}
+
+pub const RECENT: usize = 5;
+
+/// ["rank", season u16 LE, player]. Tier and provisional status are derived from `rating` and `games`.
+#[account]
+#[derive(InitSpace)]
+pub struct RankedProfile {
+    pub player: Pubkey,
+    pub season: u16,
+    pub rating: u16,
+    pub peak: u16,
+    pub games: u16,
+    pub wins: u16,
+    pub losses: u16,
+    pub draws: u16,
+    /// Games rated with K > 0.
+    pub fresh_games: u16,
+    /// The last `RECENT` opponents, a ring written at `recent_i`.
+    pub recent: [Pubkey; RECENT],
+    pub recent_i: u8,
+    pub last_played_ts: i64,
+    /// Decay weeks already charged since `last_played_ts`, so lazy decay never charges a week twice.
+    pub decayed_weeks: u16,
+    /// Seeds this player's next ranked match (`RANKED_NONCE | nonce`).
+    pub nonce: u64,
+    pub queued: bool,
+    /// The ranked match this player is in, until it is rated.
+    pub active_match: Option<Pubkey>,
+    pub bump: u8,
+}
+
+impl RankedProfile {
+    pub fn provisional(&self) -> bool {
+        self.games < crate::rating::PROVISIONAL_GAMES
+    }
+}
+
+/// One waiting player: their locked bring and the snapshot pairing needs.
+#[derive(AnchorSerialize, AnchorDeserialize, Clone, Copy, PartialEq, Eq, Debug, Default, InitSpace)]
+pub struct QEntry {
+    pub player: Pubkey,
+    pub session: Pubkey,
+    pub rating: u16,
+    pub since_slot: u64,
+    pub recent: [Pubkey; RECENT],
+    pub bring: [Brought; BRING_MAX],
+    pub bring_len: u8,
+}
+
+pub const QUEUE_SLOTS: usize = 8;
+
+/// ["queue", season u16 LE, bucket u8], bucket = min(rating / 100, 24). Vecs keep the entries on the
+/// heap: a 3.5 KB array would overflow the 4 KB SBF stack frame on deserialize.
+#[account]
+#[derive(InitSpace)]
+pub struct Queue {
+    pub season: u16,
+    pub bucket: u8,
+    #[max_len(QUEUE_SLOTS)]
+    pub entries: Vec<QEntry>,
+    pub bump: u8,
+}
+
+#[derive(AnchorSerialize, AnchorDeserialize, Clone, Copy, PartialEq, Eq, Debug, Default, InitSpace)]
+pub struct Row {
+    pub player: Pubkey,
+    pub rating: u16,
+}
+
+pub const LEADERBOARD_ROWS: usize = 100;
+
+/// ["leaderboard", season u16 LE]. Top `LEADERBOARD_ROWS` by rating, highest first, rewritten on every
+/// rating change (`rate_match`, decay).
+#[account]
+#[derive(InitSpace)]
+pub struct Leaderboard {
+    pub season: u16,
+    #[max_len(LEADERBOARD_ROWS)]
+    pub rows: Vec<Row>,
     pub bump: u8,
 }

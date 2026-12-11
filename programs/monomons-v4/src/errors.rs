@@ -60,4 +60,55 @@ pub enum MonomonsError {
     NotExpired,
     /// The account passed for a battle side does not match the battle.
     WrongBattleAccount,
+    /// A hero's six constellation bonuses break the rules in `validate`.
+    BadConstellation,
+    /// `ascend` needs two Characters of the same hero.
+    NotSameHero,
+    /// `ascend` was given one Character as both main and duplicate.
+    SameCharacter,
+    /// The Character is already at C6.
+    MaxConstellation,
+    /// Loaner Characters cannot be listed, wagered in PvP or ascended.
+    LoanerLocked,
+    /// `set_loaners` needs three distinct, existing 3★ heroes.
+    BadLoaners,
+    /// The banner passed to `ascend` is not the duplicate's banner.
+    WrongBanner,
+    /// The signer is neither a player of the match nor its session key.
+    NotInMatch,
+    WrongPhase,
+    AlreadyCommitted,
+    /// The signer's commit or reveal window has closed.
+    PhaseExpired,
+    /// The revealed value and salt don't hash to this side's commitment.
+    BadReveal,
+    /// A bring is 3 to 6 Character and HeroDef pairs.
+    BadBring,
+    /// The two players' wallets and session keys must not overlap.
+    BadSession,
+    BadSwitch,
+    /// The SlotHashes target slot was skipped (no block); `reroll_pull` gives the pull a new target.
+    TargetSkipped,
+    /// The SlotHashes target slot has aged out of the sysvar; the pull can only be forfeited.
+    RandomnessExpired,
+    /// `reroll_pull` needs a target slot the sysvar proves was skipped.
+    NotSkipped,
+    /// A ranked match must be rated before it closes.
+    NotRated,
+    AlreadyRated,
+    NotRanked,
+    /// The season has not started, or no longer pairs matches.
+    SeasonClosed,
+    /// The queue account's bucket is not the player's rating bucket.
+    WrongBucket,
+    QueueFull,
+    /// The player is already queued or in an unrated ranked match.
+    Busy,
+    NotQueued,
+    /// The queue entry has not expired, so only its player may remove it.
+    NotYourEntry,
+    /// The accounts passed to `pair_queue` are not the pair the queue rules choose.
+    WrongPair,
+    /// A profile passed does not belong to this match or season.
+    WrongProfile,
 }

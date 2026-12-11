@@ -28,6 +28,8 @@ solana-keypair = "3.1.2"
 solana-signer = "3.0.1"
 solana-transaction = "4.1.5"
 solana-account = "4.7.0"
+solana-slot-hashes = "3.2.0"
+solana-hash = "4"
 
 [lints.rust]
 unexpected_cfgs = { level = "warn", check-cfg = ['cfg(target_os, values("solana"))'] }

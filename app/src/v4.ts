@@ -19,15 +19,17 @@ export const PDA = {
   arenaVault: pda(s("arena_vault")),
   hero: (id: number) => pda(s("hero"), u16(id)),
   banner: (id: number) => pda(s("banner"), u64(id)),
-  pull: (randomness: PublicKey) => pda(s("pull"), randomness.toBuffer()),
-  character: (pull: PublicKey, i: number) => pda(s("character"), pull.toBuffer(), Buffer.from([i])),
   pity: (banner: PublicKey, w: PublicKey) => pda(s("pity"), banner.toBuffer(), w.toBuffer()),
   player: (w: PublicKey) => pda(s("player"), w.toBuffer()),
   enemy: (id: number) => pda(s("enemy"), u64(id)),
   battle: (c: PublicKey) => pda(s("battle"), c.toBuffer()),
   escrow: (b: PublicKey) => pda(s("battle_escrow"), b.toBuffer()),
   listing: (c: PublicKey) => pda(s("listing"), c.toBuffer()),
+  pull: (key: PublicKey) => pda(s("pull"), key.toBuffer()),
+  character: (pull: PublicKey, i: number) => pda(s("character"), pull.toBuffer(), Uint8Array.of(i)),
+  loaner: (w: PublicKey, i: number) => pda(s("loaner"), w.toBuffer(), Uint8Array.of(i)),
 };
+export const SLOT_HASHES = new PublicKey("SysvarS1otHashes111111111111111111111111111");
 export const BANNER_ID = 1;
 
 export type Stars = 3 | 4 | 5;
@@ -54,19 +56,17 @@ export type Status = "open" | "active" | "awaitingRandomness" | "finished";
 export const MAX_TURNS = 120;
 export type Battle = {
   pk: PublicKey; mode: Mode; status: Status; challenger: PublicKey; challengerChar: PublicKey; opponent: PublicKey; opponentChar: PublicKey;
-  target: PublicKey | null; enemy: PublicKey; wager: number; duel: Duel; deadlineSlot: number; pendingMove: string; pendingRandomness: PublicKey;
+  target: PublicKey | null; enemy: PublicKey; wager: number; duel: Duel; deadlineSlot: number; pendingMove: string; pendingRandomness: PublicKey; pendingTargetSlot: number | null;
 };
 export type Enemy = { pk: PublicKey; enemyId: number; heroId: number; rewardBps: number; minWager: number; maxWager: number; maxStars: Stars };
 export type Character = { pk: PublicKey; owner: PublicKey; banner: PublicKey; heroId: number; serial: number; listed: boolean; inBattle: boolean };
 export type Listing = { pk: PublicKey; seller: PublicKey; price: number; character: Character };
-export type Config = { admin: PublicKey; treasury: PublicKey; usdcMint: PublicKey; monoPrice: number; starterGrant: number; resaleFeeBps: number; battleFeeBps: number; turnTimeoutSlots: number };
+export type Config = { admin: PublicKey; treasury: PublicKey; usdcMint: PublicKey; monoPrice: number; starterGrant: number; resaleFeeBps: number; battleFeeBps: number; turnTimeoutSlots: number; loaners: number[] | null };
 
 export const HARD_FIVE = 90;
 export const HARD_FOUR = 10;
 export const SOFT_FIVE = 74;
 export const SOFT_FOUR = 9;
-/** A pull nobody revealed can be abandoned after this many slots. */
-export const ABANDON_SLOTS = 216_000;
 
 /** The program's `rate()`: bps chance at counter `n` (pulls since the last hit, this pull included). */
 const rate = (n: number, base: number, soft: number, step: number, hard: number) => (n >= hard ? 10_000 : n >= soft ? Math.min(10_000, base + step * (n - soft + 1)) : base);
@@ -84,7 +84,7 @@ const toBanner = (pk: PublicKey, a: any): Banner => ({
   pending: a.pending,
 });
 const toBattle = ({ publicKey, account: a }: any): Battle => ({
-  ...a, pk: publicKey, mode: variant(a.mode), status: variant(a.status), wager: Number(a.wager) / UNIT, deadlineSlot: Number(a.deadlineSlot), pendingMove: variant(a.pendingMove),
+  ...a, pk: publicKey, mode: variant(a.mode), status: variant(a.status), wager: Number(a.wager) / UNIT, deadlineSlot: Number(a.deadlineSlot), pendingMove: variant(a.pendingMove), pendingTargetSlot: a.pendingTargetSlot === null ? null : Number(a.pendingTargetSlot),
 });
 const toEnemy = ({ publicKey, account: a }: any): Enemy => ({
   pk: publicKey, enemyId: Number(a.enemyId), heroId: a.heroId, rewardBps: a.rewardBps, minWager: Number(a.minWager) / UNIT, maxWager: Number(a.maxWager) / UNIT, maxStars: STARS[variant(a.maxRarity)],

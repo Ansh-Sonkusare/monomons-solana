@@ -1,11 +1,16 @@
 use anchor_lang::prelude::*;
 
+pub mod arena;
 pub mod combat;
+pub mod commit;
+pub mod constellation;
 pub mod constants;
 pub mod errors;
 pub mod gacha;
 pub mod instructions;
 pub mod randomness;
+pub mod ranked;
+pub mod rating;
 pub mod state;
 pub mod types;
 pub mod validate;
@@ -43,7 +48,15 @@ pub mod monomons_v4 {
         instructions::setup::create_banner(ctx, banner_id, input)
     }
 
-    pub fn register(ctx: Context<Register>) -> Result<()> {
+    pub fn set_loaners<'info>(ctx: Context<'info, SetLoaners<'info>>, hero_ids: [u16; 3]) -> Result<()> {
+        instructions::setup::set_loaners(ctx, hero_ids)
+    }
+
+    pub fn ascend(ctx: Context<Ascend>) -> Result<()> {
+        instructions::ascend::ascend(ctx)
+    }
+
+    pub fn register<'info>(ctx: Context<'info, Register<'info>>) -> Result<()> {
         instructions::wallet::register(ctx)
     }
 
@@ -61,6 +74,18 @@ pub mod monomons_v4 {
 
     pub fn abandon_pull(ctx: Context<AbandonPull>) -> Result<()> {
         instructions::pull::abandon_pull(ctx)
+    }
+
+    pub fn forfeit_pull(ctx: Context<ForfeitPull>) -> Result<()> {
+        instructions::pull::forfeit_pull(ctx)
+    }
+
+    pub fn reroll_pull(ctx: Context<RerollPull>) -> Result<()> {
+        instructions::pull::reroll_pull(ctx)
+    }
+
+    pub fn set_randomness_source(ctx: Context<SetRandomnessSource>, source: RandomnessSource) -> Result<()> {
+        instructions::setup::set_randomness_source(ctx, source)
     }
 
     pub fn list(ctx: Context<List>, price: u64) -> Result<()> {
@@ -117,5 +142,74 @@ pub mod monomons_v4 {
 
     pub fn claim_timeout(ctx: Context<ClaimTimeout>) -> Result<()> {
         instructions::battle::claim_timeout(ctx)
+    }
+
+    pub fn create_match<'info>(
+        ctx: Context<'info, CreateMatch<'info>>,
+        nonce: u64,
+        opponent: Pubkey,
+        session: Pubkey,
+    ) -> Result<()> {
+        instructions::arena_match::create_match(ctx, nonce, opponent, session)
+    }
+
+    pub fn join_match<'info>(ctx: Context<'info, JoinMatch<'info>>, session: Pubkey) -> Result<()> {
+        instructions::arena_match::join_match(ctx, session)
+    }
+
+    pub fn cancel_match<'info>(ctx: Context<'info, CancelMatch<'info>>) -> Result<()> {
+        instructions::arena_match::cancel_match(ctx)
+    }
+
+    pub fn close_match<'info>(ctx: Context<'info, CloseMatch<'info>>) -> Result<()> {
+        instructions::arena_match::close_match(ctx)
+    }
+
+    pub fn commit(ctx: Context<Play>, hash: [u8; 32]) -> Result<()> {
+        instructions::arena_match::commit(ctx, hash)
+    }
+
+    pub fn reveal_pick<'info>(ctx: Context<'info, Play<'info>>, pick: Pick, salt: [u8; 32]) -> Result<()> {
+        instructions::arena_match::reveal_pick(ctx, pick, salt)
+    }
+
+    pub fn reveal_turn(ctx: Context<Play>, action: Action, salt: [u8; 32]) -> Result<()> {
+        instructions::arena_match::reveal_turn(ctx, action, salt)
+    }
+
+    pub fn choose_replacement(ctx: Context<Play>, slot_index: u8) -> Result<()> {
+        instructions::arena_match::choose_replacement(ctx, slot_index)
+    }
+
+    pub fn claim_match_timeout(ctx: Context<Play>) -> Result<()> {
+        instructions::arena_match::claim_match_timeout(ctx)
+    }
+
+    pub fn create_season(ctx: Context<CreateSeason>, id: u16, start_ts: i64, end_ts: i64) -> Result<()> {
+        instructions::ranked::create_season(ctx, id, start_ts, end_ts)
+    }
+
+    pub fn create_profile(ctx: Context<CreateProfile>) -> Result<()> {
+        instructions::ranked::create_profile(ctx)
+    }
+
+    pub fn touch_profile(ctx: Context<TouchProfile>) -> Result<()> {
+        instructions::ranked::touch_profile(ctx)
+    }
+
+    pub fn join_queue<'info>(ctx: Context<'info, JoinQueue<'info>>, bucket_id: u8, session: Pubkey) -> Result<()> {
+        instructions::ranked::join_queue(ctx, bucket_id, session)
+    }
+
+    pub fn leave_queue<'info>(ctx: Context<'info, LeaveQueue<'info>>, player: Pubkey) -> Result<()> {
+        instructions::ranked::leave_queue(ctx, player)
+    }
+
+    pub fn pair_queue<'info>(ctx: Context<'info, PairQueue<'info>>) -> Result<()> {
+        instructions::ranked::pair_queue(ctx)
+    }
+
+    pub fn rate_match(ctx: Context<RateMatch>) -> Result<()> {
+        instructions::ranked::rate_match(ctx)
     }
 }

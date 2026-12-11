@@ -271,7 +271,7 @@ function BattleStage({ b, onFinish }: { b: Battle; onFinish: (f: Finished) => vo
         <div className="orb hp" title={`HP ${me.hp} / ${myMax}`}><div className="orb-fill" style={{ height: pct(me.hp, myMax) }} /><span className="num">{me.hp}</span></div>
         <div className="center">
           {awaiting ? (
-            <button className="gx-btn" disabled={busy} onClick={() => run("Resolve round", async (stage) => finish(await resolvePve(w!, s, b, b.pendingRandomness, stage)))}>Resolve round</button>
+            <button className="gx-btn" disabled={busy} onClick={() => run("Resolve round", async (stage) => finish(await resolvePve(w!, s, b, stage)))}>Resolve round</button>
           ) : myTurn && slotsLeft > 0 ? (
             <div className="slots">
               {MOVES.map((m, i) => {

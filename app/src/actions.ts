@@ -1,9 +1,8 @@
 import { EventParser } from "@coral-xyz/anchor";
-import { LAMPORTS_PER_SOL, type PublicKey } from "@solana/web3.js";
+import { Keypair, LAMPORTS_PER_SOL, type PublicKey } from "@solana/web3.js";
 import { createAssociatedTokenAccountIdempotentInstruction } from "@solana/spl-token";
-import { TOKEN, UNIT, ata, bn, connection, send, type Wallet } from "./chain";
-import { commitWith, revealWith } from "./randomness";
-import { BANNER_ID, PDA, program, type Battle, type Character, type Enemy, type Listing, type Snapshot } from "./v4";
+import { TOKEN, UNIT, ata, bn, connection, describeError, send, type Wallet } from "./chain";
+import { BANNER_ID, PDA, SLOT_HASHES, program, type Battle, type Character, type Enemy, type Listing, type Snapshot } from "./v4";
 
 const m = program.methods as Record<string, (...args: any[]) => any>;
 const monoOf = (k: Wallet["publicKey"]) => ata(k, PDA.monoMint);
@@ -15,9 +14,55 @@ export async function airdrop(w: Wallet) {
   return sig;
 }
 
-export async function register(w: Wallet) {
-  const ix = await m.register().accountsStrict({ player: w.publicKey, config: PDA.config, playerRecord: PDA.player(w.publicKey), monoMint: PDA.monoMint, playerMono: monoOf(w.publicKey), ...TOKEN }).instruction();
+/** Also creates the three loaner heroes when the admin has set them. */
+export async function register(w: Wallet, s: Snapshot) {
+  const loaners = cfg(s).loaners ? [0, 1, 2].map((i) => ({ pubkey: PDA.loaner(w.publicKey, i), isWritable: true, isSigner: false })) : [];
+  const ix = await m.register().accountsStrict({ player: w.publicKey, config: PDA.config, playerRecord: PDA.player(w.publicKey), monoMint: PDA.monoMint, playerMono: monoOf(w.publicKey), ...TOKEN }).remainingAccounts(loaners).instruction();
   return send(w, [ix]);
+}
+
+type Stage = (msg: string) => void;
+const acc = program.account as Record<string, any>;
+
+async function waitPast(slot: number, stage: Stage) {
+  stage("Waiting for the target slot");
+  while ((await connection.getSlot("confirmed")) <= slot) await new Promise((r) => setTimeout(r, 400));
+}
+
+/** A SlotHashes pull of `count` (1 or 10) on banner 1, then the reveal. */
+export async function pull(w: Wallet, count: 1 | 10, stage: Stage = () => {}): Promise<PullResult> {
+  const key = Keypair.generate().publicKey;
+  const banner = PDA.banner(BANNER_ID);
+  stage("Pulling");
+  await send(w, [await m.pull(count).accountsStrict({ player: w.publicKey, config: PDA.config, banner, pity: PDA.pity(banner, w.publicKey), pull: PDA.pull(key), randomnessAccount: key, monoMint: PDA.monoMint, playerMono: monoOf(w.publicKey), tokenProgram: TOKEN.tokenProgram, systemProgram: TOKEN.systemProgram }).instruction()]);
+  return reveal(w, PDA.pull(key), stage);
+}
+
+/** Anyone may reveal; the heroes go to the puller. A skipped target slot is re-rolled and retried, so the player never notices. A pull whose hash has left the sysvar is forfeited instead. */
+export async function reveal(w: Wallet, pullPk: PublicKey, stage: Stage = () => {}): Promise<PullResult> {
+  for (let attempt = 0; attempt < 5; attempt++) {
+    const p = await acc.pull.fetch(pullPk);
+    if (p.revealed) throw new Error("This summon was already revealed.");
+    await waitPast(Number(p.targetSlot), stage);
+    const chars = Array.from({ length: p.count }, (_, i) => ({ pubkey: PDA.character(pullPk, i), isWritable: true, isSigner: false }));
+    const ix = await m.reveal().accountsStrict({ revealer: w.publicKey, puller: p.player, banner: p.banner, pity: PDA.pity(p.banner, p.player), pull: pullPk, randomnessAccount: p.randomness, systemProgram: TOKEN.systemProgram, slotHashes: SLOT_HASHES }).remainingAccounts(chars).instruction();
+    stage("Revealing");
+    try {
+      return resultOf(await send(w, [ix]));
+    } catch (e) {
+      const msg = describeError(e);
+      if (/TargetSkipped/.test(msg)) {
+        stage("Rolling again");
+        await send(w, [await m.rerollPull().accountsStrict({ pull: pullPk, slotHashes: SLOT_HASHES }).instruction()]);
+        continue;
+      }
+      if (!/RandomnessExpired/.test(msg)) throw e;
+      stage("Forfeiting the expired pull");
+      await send(w, [await m.forfeitPull().accountsStrict({ pull: pullPk, player: p.player, banner: p.banner, pity: PDA.pity(p.banner, p.player), slotHashes: SLOT_HASHES }).instruction()]);
+      throw new Error("This pull expired before it was revealed, so it was forfeited. The MONO stays burned.");
+    }
+  }
+  throw new Error("The target slot was skipped repeatedly; try Reveal again.");
 }
 
 export async function buyMono(w: Wallet, s: Snapshot, amount: number) {
@@ -48,6 +93,7 @@ export async function buy(w: Wallet, s: Snapshot, l: Listing) {
 
 export type PullResult = { pull: PublicKey; heroes: number[]; serials: number[] };
 
+/** The PullRevealed event in a confirmed reveal transaction. */
 async function resultOf(sig: string): Promise<PullResult> {
   const tx = await connection.getTransaction(sig, { commitment: "confirmed", maxSupportedTransactionVersion: 0 });
   for (const ev of new EventParser(program.programId, program.coder).parseLogs(tx?.meta?.logMessages ?? [])) {
@@ -57,28 +103,6 @@ async function resultOf(sig: string): Promise<PullResult> {
     }
   }
   throw new Error("The reveal went through but reported no heroes.");
-}
-
-const banner = () => PDA.banner(BANNER_ID);
-
-/** Pull `count` (1 or 10) then reveal. */
-export async function pull(w: Wallet, count: 1 | 10, stage: (s: string) => void): Promise<PullResult> {
-  const rnd = await commitWith(w, (r) => m.pull(count).accountsStrict({ player: w.publicKey, banner: banner(), pity: PDA.pity(banner(), w.publicKey), pull: PDA.pull(r), randomnessAccount: r, monoMint: PDA.monoMint, playerMono: monoOf(w.publicKey), tokenProgram: TOKEN.tokenProgram, systemProgram: TOKEN.systemProgram }).instruction(), stage);
-  return reveal(w, rnd, count, stage);
-}
-
-/** Reveals a committed pull; also the way to finish one a failed or interrupted `pull` left behind. */
-export async function reveal(w: Wallet, rnd: PublicKey, count: number, stage: (s: string) => void): Promise<PullResult> {
-  const pullPk = PDA.pull(rnd);
-  const ix = await m.reveal().accountsStrict({ revealer: w.publicKey, puller: w.publicKey, banner: banner(), pity: PDA.pity(banner(), w.publicKey), pull: pullPk, randomnessAccount: rnd, systemProgram: TOKEN.systemProgram })
-    .remainingAccounts(Array.from({ length: count }, (_, i) => ({ pubkey: PDA.character(pullPk, i), isWritable: true, isSigner: false }))).instruction();
-  return resultOf(await revealWith(w, rnd, ix, stage));
-}
-
-/** Releases a pull the oracle never revealed (allowed after ABANDON_SLOTS; the MONO is not refunded). */
-export async function abandon(w: Wallet, rnd: PublicKey) {
-  const ix = await m.abandonPull().accountsStrict({ caller: w.publicKey, banner: banner(), pity: PDA.pity(banner(), w.publicKey), pull: PDA.pull(rnd), randomnessAccount: rnd }).instruction();
-  return send(w, [ix]);
 }
 
 // ---------- battles ----------
@@ -136,18 +160,23 @@ export async function startPve(w: Wallet, c: Character, e: Enemy, wager: number)
   return send(w, [ix]);
 }
 
-/** One PvE round: commit the move with fresh randomness, then resolve it with the revealed value. */
-export async function pveRound(w: Wallet, s: Snapshot, b: Battle, move: MoveName, stage: (s: string) => void): Promise<Finished | null> {
+/** One PvE round: commit the move against a SlotHashes target slot, then resolve it once that slot has passed. */
+export async function pveRound(w: Wallet, s: Snapshot, b: Battle, move: MoveName, stage: Stage): Promise<Finished | null> {
   const c = s.characters.get(b.challengerChar.toBase58())!;
-  const rnd = await commitWith(w, (r) => m.commitPveTurn(mv(move)).accountsStrict({ player: w.publicKey, config: PDA.config, battle: b.pk, character: b.challengerChar, hero: PDA.hero(c.heroId), randomnessAccount: r }).instruction(), stage);
-  return resolvePve(w, s, b, rnd, stage);
+  stage("Committing");
+  await send(w, [await m.commitPveTurn(mv(move)).accountsStrict({ player: w.publicKey, config: PDA.config, battle: b.pk, character: b.challengerChar, hero: PDA.hero(c.heroId), randomnessAccount: SLOT_HASHES }).instruction()]);
+  return resolvePve(w, s, b, stage);
 }
 
-export async function resolvePve(w: Wallet, s: Snapshot, b: Battle, rnd: PublicKey, stage: (s: string) => void): Promise<Finished | null> {
+/** Resolves the committed PvE round; also the way to finish one an interrupted `pveRound` left behind. */
+export async function resolvePve(w: Wallet, s: Snapshot, b: Battle, stage: Stage): Promise<Finished | null> {
   const e = s.enemies.find((x) => x.pk.equals(b.enemy))!;
   const c = s.characters.get(b.challengerChar.toBase58())!;
-  const ix = await m.resolvePveTurn().accountsStrict({ resolver: w.publicKey, config: PDA.config, battle: b.pk, randomnessAccount: rnd, escrow: PDA.escrow(b.pk), arenaVault: PDA.arenaVault, character: b.challengerChar, hero: PDA.hero(c.heroId), enemy: e.pk, enemyHero: PDA.hero(e.heroId), playerMono: monoOf(b.challenger), challenger: b.challenger, tokenProgram: TOKEN.tokenProgram }).instruction();
-  return finishedIn(await revealWith(w, rnd, ix, stage));
+  const battle = await acc.battle.fetch(b.pk);
+  await waitPast(Number(battle.pendingTargetSlot), stage);
+  stage("Resolving");
+  const ix = await m.resolvePveTurn().accountsStrict({ resolver: w.publicKey, config: PDA.config, battle: b.pk, randomnessAccount: SLOT_HASHES, escrow: PDA.escrow(b.pk), arenaVault: PDA.arenaVault, character: b.challengerChar, hero: PDA.hero(c.heroId), enemy: e.pk, enemyHero: PDA.hero(e.heroId), playerMono: monoOf(b.challenger), challenger: b.challenger, tokenProgram: TOKEN.tokenProgram }).instruction();
+  return finishedIn(await send(w, [ix]));
 }
 
 export async function claimTimeout(w: Wallet, b: Battle): Promise<Finished | null> {

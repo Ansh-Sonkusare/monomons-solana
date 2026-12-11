@@ -1,0 +1,9 @@
+[package]
+name = "league-policy"
+version = "0.1.0"
+edition.workspace = true
+publish = false
+
+[dependencies]
+monomons-v4 = { path = "../../../programs/monomons-v4", features = ["no-entrypoint"] }
+anchor-lang = "1.2.2"
