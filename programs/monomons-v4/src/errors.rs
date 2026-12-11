@@ -109,4 +109,6 @@ pub enum MonomonsError {
     WrongPair,
     /// A profile passed does not belong to this match or season.
     WrongProfile,
+    /// Nonces with the top bit set belong to ranked matches.
+    RankedNonce,
 }

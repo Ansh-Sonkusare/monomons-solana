@@ -360,7 +360,7 @@ async function crank() {
         if (ans === "none") continue;
         const [a, bb] = ans.split(" ").slice(0, 2).map((s) => new web3.PublicKey(s));
         const prof = await program.account.rankedProfile.fetch(PDA.rank(SEASON, a));
-        const nonce = (1n << 63n) | BigInt(prof.nonce.toString());
+        const nonce = (1n << 63n) | (BigInt(SEASON) << 40n) | BigInt(prof.nonce.toString());
         const matchKey = PDA.match(a, new BN(nonce.toString()));
         const ix = await m.pairQueue().accountsStrict({ payer: admin.publicKey, season: PDA.season(SEASON), queue: keys[b], profileA: PDA.rank(SEASON, a), profileB: PDA.rank(SEASON, bb), arenaMatch: matchKey, systemProgram: web3.SystemProgram.programId })
           .remainingAccounts(nb === null ? [] : [w(keys[nb])]).instruction();

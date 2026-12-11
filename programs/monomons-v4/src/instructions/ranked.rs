@@ -5,7 +5,7 @@ use anchor_lang::prelude::*;
 use super::arena_match::{lock_bring, unlock, EMPTY_SNAP};
 use crate::commit::rules_hash;
 use crate::errors::MonomonsError;
-use crate::ranked::{self, bucket, choose_pair, settle, upsert, Side, RANKED_NONCE, SEASON_GRACE};
+use crate::ranked::{self, bucket, choose_pair, match_nonce, settle, upsert, Side, MATCH_COUNTER_LIMIT, SEASON_GRACE};
 use crate::rating::{self, decay_weeks, idle_weeks};
 use crate::state::*;
 use crate::types::*;
@@ -31,7 +31,7 @@ fn now() -> Result<(u64, i64)> {
 
 impl RankedProfile {
     pub fn match_seed(&self) -> [u8; 8] {
-        (RANKED_NONCE | self.nonce).to_le_bytes()
+        match_nonce(self.season, self.nonce).to_le_bytes()
     }
 
     /// Charges the idle weeks not yet charged. Returns whether the rating moved.
@@ -308,7 +308,7 @@ pub fn pair_queue<'info>(ctx: Context<'info, PairQueue<'info>>) -> Result<()> {
     // A session that names the other side's wallet or session would let it act as this side: drop it.
     let players = [ea.player, eb.player];
     let session = |mine: Pubkey, theirs: Pubkey| if players.contains(&mine) || mine == theirs { Pubkey::default() } else { mine };
-    let nonce = RANKED_NONCE | a.profile_a.nonce;
+    let nonce = match_nonce(a.season.id, a.profile_a.nonce);
     let mut bring = [[Brought::default(); BRING_MAX]; 2];
     bring[0] = ea.bring;
     bring[1] = eb.bring;
@@ -338,7 +338,7 @@ pub fn pair_queue<'info>(ctx: Context<'info, PairQueue<'info>>) -> Result<()> {
         rated: false,
         payer: a.payer.key(),
     });
-    a.profile_a.nonce = a.profile_a.nonce.checked_add(1).ok_or(ProgramError::ArithmeticOverflow)?;
+    a.profile_a.nonce = a.profile_a.nonce.checked_add(1).filter(|n| *n < MATCH_COUNTER_LIMIT).ok_or(ProgramError::ArithmeticOverflow)?;
     for p in [&mut a.profile_a, &mut a.profile_b] {
         p.queued = false;
         p.active_match = Some(key);

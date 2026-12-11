@@ -12,9 +12,16 @@ pub const WIDEN_SLOTS: u64 = 600;
 pub const EXPIRE_SLOTS: u64 = 1_500;
 /// After `season.end_ts + SEASON_GRACE`, an unrated match settles as a no-contest (K = 0).
 pub const SEASON_GRACE: i64 = 3_600;
-/// Ranked match nonces live in the top half of the u64 space, so they never collide with a
-/// direct match the same player created with a small nonce.
+/// Ranked match nonces have the top bit set, which `create_match` refuses for direct matches.
 pub const RANKED_NONCE: u64 = 1 << 63;
+/// A profile's ranked match counter stays below this, so it never reaches the season bits.
+pub const MATCH_COUNTER_LIMIT: u64 = 1 << 40;
+
+/// The nonce of a profile's `n`th ranked match in `season`. The season is in it because profile
+/// counters restart each season, and an unclosed match from last season must not hold the PDA.
+pub fn match_nonce(season: u16, n: u64) -> u64 {
+    RANKED_NONCE | u64::from(season) << 40 | n
+}
 
 pub fn bucket(r: u16) -> u8 {
     (r / 100).min(u16::from(BUCKETS - 1)) as u8

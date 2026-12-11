@@ -6,6 +6,7 @@ use crate::arena::{self, can_switch, new_field, replace, resolve_turn};
 use crate::commit::{apply_ban, coin, commitment, fold_transcript, pick_valid, rules_hash};
 use crate::constellation::{effective_kit, effective_stats};
 use crate::errors::MonomonsError;
+use crate::ranked::RANKED_NONCE;
 use crate::state::{Brought, Character, Match, Phase};
 use crate::types::*;
 
@@ -157,6 +158,7 @@ pub fn create_match<'info>(
 ) -> Result<()> {
     let creator = ctx.accounts.creator.key();
     require_keys_neq!(opponent, creator, MonomonsError::OwnChallenge);
+    require!(nonce & RANKED_NONCE == 0, MonomonsError::RankedNonce);
     let (bring0, len0) = lock_bring(ctx.remaining_accounts, &creator)?;
     ctx.accounts.arena_match.set_inner(Match {
         phase: Phase::Open,

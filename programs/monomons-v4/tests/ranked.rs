@@ -11,7 +11,7 @@ use monomons_v4::{
     commit::commitment,
     errors::MonomonsError as E,
     instruction,
-    ranked::{EXPIRE_SLOTS, RANKED_NONCE},
+    ranked::EXPIRE_SLOTS,
     state::*,
     types::*,
 };
@@ -111,8 +111,7 @@ impl Ranked {
     }
 
     fn match_key(&self, a: &Pubkey) -> Pubkey {
-        let nonce = RANKED_NONCE | self.profile(a).nonce;
-        pda(&[b"match", a.as_ref(), &nonce.to_le_bytes()])
+        pda(&[b"match", a.as_ref(), &self.profile(a).match_seed()])
     }
 
     fn pair(&mut self, payer: &Keypair, a: &Pubkey, b: &Pubkey, bucket: u8, neighbour: Option<u8>) -> TransactionResult {
@@ -492,4 +491,36 @@ fn a_match_rated_after_the_season_grace_is_a_no_contest() {
     assert_eq!(r.profile(&p[0].pubkey()).rating, 1_000);
     let (c, cc) = r.player(BRING);
     assert_error(r.join(&c, &cc, 10), E::SeasonClosed);
+}
+
+/// opus M1: `create_match` accepted the next ranked nonce, so a player could squat their own next
+/// ranked Match PDA. While they were the oldest queue entry every `pair_queue` in the bucket failed.
+#[test]
+fn opus_a_direct_match_must_not_squat_the_next_ranked_match_pda() {
+    let mut r = Ranked::new();
+    let (a, ca) = r.player(BRING);
+    let (b, cb) = r.player(BRING_B);
+    let decoy = r.w.wallet();
+    let squat: Vec<Pubkey> = [102u16, 202, 302].iter().map(|&h| r.w.grant_character(&a.pubkey(), h)).collect();
+    let nonce = u64::from_le_bytes(r.profile(&a.pubkey()).match_seed());
+    let key = pda(&[b"match", a.pubkey().as_ref(), &nonce.to_le_bytes()]);
+    let accounts = accounts::CreateMatch { creator: a.pubkey(), arena_match: key, system_program: system_program::ID };
+    let data = instruction::CreateMatch { nonce, opponent: decoy.pubkey(), session: Pubkey::default() };
+    assert_error(r.w.send_remaining(&a, &[], accounts, &squat, data), E::RankedNonce);
+    r.join(&a, &ca, 10).unwrap();
+    r.w.warp(1);
+    r.join(&b, &cb, 10).unwrap();
+    let res = r.pair(&b, &a.pubkey(), &b.pubkey(), 10, None);
+    assert!(res.is_ok(), "pair_queue blocked by the squatted ranked match PDA: {:?}", res.err().map(|e| e.err));
+}
+
+/// opus M1, season rollover: profile nonces restart each season, so a ranked match left unclosed in
+/// one season sat on the PDA the next season's first match needs. The season is part of the seed.
+#[test]
+fn ranked_match_seeds_differ_across_seasons() {
+    let mut r = Ranked::new();
+    let (a, _) = r.player(BRING);
+    let now = r.profile(&a.pubkey());
+    let next = RankedProfile { season: now.season + 1, ..now.clone() };
+    assert_ne!(now.match_seed(), next.match_seed());
 }
