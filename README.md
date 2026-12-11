@@ -1,0 +1,59 @@
+# Monomons
+
+A gacha game on Solana where players own what they pull. Characters drop from banners with a fixed supply per rarity tier, Switchboard On-Demand randomness decides each pull, and characters change hands only through the built-in USDC marketplace. Version 3 adds fully on-chain PvP and PvE battles with MONO wagers.
+
+Turbin3 Q4 2026 Builders Cohort capstone, Collectibles track. The spec is in [CLAUDE.md](CLAUDE.md) and the requirement-to-test map in [REQUIREMENTS.md](REQUIREMENTS.md).
+
+Program ID: `CSYXJneXt8EAQbhrj5bv14WjHKb3bHF7BLQTgY6NhtSG`
+
+## Instructions
+
+| IX | Instruction | What it does |
+|---|---|---|
+| 01 | `initialize` | Creates the config, the MONO mint and the arena vault |
+| 02 | `create_banner` | Admin creates a banner with four tiers whose odds sum to 10,000 bps |
+| 03 | `register` | Creates the player record and mints the starter grant |
+| 04 | `buy_mono` | Pays USDC to the treasury and mints MONO |
+| 05 | `pull` | Burns the pull price and reserves a character against a fresh randomness account |
+| 06 | `reveal` | Anyone reveals; awards the tier (with sold-out fallback) and rolls stats to the puller |
+| 07–09 | `list`, `cancel`, `buy` | USDC marketplace with a resale fee to the treasury |
+| 10 | `create_enemy` | Admin creates a PvE enemy |
+| 11–14 | `create_challenge`, `cancel_challenge`, `accept_challenge`, `take_turn` | PvP: escrowed wagers, alternating moves, payout on KO |
+| 15–17 | `start_pve`, `commit_pve_turn`, `resolve_pve_turn` | PvE: each round commits a move with fresh randomness, then anyone resolves |
+| 18 | `claim_timeout` | After a turn's deadline, anyone settles the battle; the side that had to act loses |
+
+## Layout
+
+- `programs/monomons/src/gacha.rs` and `combat.rs` hold the pure rules (tier bands, fallback, stat rolls, damage), unit-tested on their own.
+- `programs/monomons/src/randomness.rs` reads Switchboard randomness accounts. The `switchboard-on-demand` crate does not build for SBF with Anchor 1.2 (its `getrandom` dependency has no SBF backend), so this file mirrors its `RandomnessAccountData` layout, discriminator, owner check and slot rules. There is no CPI into Switchboard.
+- `programs/monomons/tests/` holds the LiteSVM suites. The tests write accounts with the Switchboard owner and layout, so the program runs the same code path it runs on devnet. There is no test-only feature flag.
+- `sim/` simulates PvE battles off-chain to tune enemy rewards.
+
+## Build and test
+
+Requires Agave (`cargo-build-sbf`) and a Rust toolchain.
+
+```sh
+cd programs/monomons && cargo-build-sbf && cd ../..
+cargo test --release
+```
+
+`cargo test` does not rebuild the `.so`. Build first.
+
+| Suite | Tests | Covers |
+|---|---|---|
+| unit (`gacha`, `combat`) | 8 | Tier bands, fallback, stat ranges, damage, turn order |
+| `core.rs` | 43 | REQ-01 to REQ-40, one Given/When/Then test each, plus 3 extras |
+| `fuzz.rs` | 5 | REQ-41 to REQ-45 invariants, 500 seeded actions each, checked after every action |
+| `battle.rs` | 79 | Every battle instruction and error, payouts, rent, and invariants B1 to B7 by fuzzing |
+| `smoke.rs` | 1 | Pull, reveal, list, cancel and a full PvP battle end to end |
+
+## Design decisions
+
+- **MONO** has 6 decimals. `buy_mono(amount)` takes MONO base units, `cost = amount * mono_price / 10^6` with checked math, and a cost that rounds to 0 is refused with `ZeroCost`.
+- **Exact errors.** `initialize`, `register`, `reveal`, `list` and the battle starts use `init_if_needed` so a repeat call reaches the handler and fails with the spec's error (`AlreadyInitialized`, `AlreadyRegistered`, `AlreadyRevealed`, `AlreadyListed`, `AlreadyInBattle`) instead of a generic "account in use". `buy` reads the listing after checking `listed`, so an unlisted character fails with `NotListed`.
+- **Balance** stays in `constants.rs` as constants, not in `Config`.
+- **Battle rent** is paid by the challenger and returned to the challenger when the battle settles or is cancelled.
+- **Finished battles** are closed in the settling instruction and emit a `BattleFinished` event with the winner, turns and payout.
+- **PvE turn order** follows speed like PvP: each resolve applies both moves, faster side first, the player on a tie.
+- **PvE timeout.** In PvE the player always loses a timeout, including while waiting for randomness. A player who withholds a bad reveal therefore loses anyway.
