@@ -72,7 +72,7 @@ fn create_banner_copies_rarity_and_locks_heroes() {
     w.create_banner(1, test_banner()).unwrap();
     let b = w.banner(1);
     assert_eq!((b.slot_count, b.featured, b.pending, b.total_supply()), (6, Some(FEATURED), 0, 204));
-    assert_eq!(b.slots()[0], HeroSlot { hero_id: 101, rarity: 2, supply: 6, minted: 0 });
+    assert_eq!(b.slots()[0], HeroSlot { hero_id: 101, rarity: 2, supply: 6, minted: 0, burned: 0 });
     assert_eq!(b.slots()[3].rarity, 1);
     assert_eq!(b.slots()[5].rarity, 0);
     assert!(w.hero(101).locked && w.hero(302).locked);
