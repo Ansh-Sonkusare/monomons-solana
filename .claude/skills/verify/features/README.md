@@ -1,11 +1,10 @@
 # Monomons feature map
 
-One file per user-facing feature of the web app (`app/`). Each says how a player reaches it, how to drive it with Playwright (`app/e2e/e2e.mjs` style, burner wallets injected via localStorage), and what end state proves it. `../drive.sh` covers all of them except a revealed pull and a resolved PvE round, which need devnet.
+One file per user-facing feature of the web app (`app/`, v4). Each says how a player reaches it, how to drive it with Playwright (`app/e2e/e2e.mjs` style) and what end state proves it. The stack seeds two players: **demo** (6 heroes) and **rival** (3 heroes), both registered with 100 MONO and 1,000 test USDC. Their keys come from `scripts/localnet/seed-v4.mjs`; the app loads them when `localStorage["monomons-wallet"]` is `demo` or `rival`. `../drive.sh` covers every row marked yes.
 
 | Feature | File | Local? |
 |---|---|---|
-| Wallet: register, buy MONO | [wallet.md](wallet.md) | yes |
-| Collection and marketplace | [marketplace.md](marketplace.md) | yes |
-| Arena PvP duel | [pvp.md](pvp.md) | yes |
-| Arena PvE fight | [pve.md](pve.md) | start + timeout only |
-| Banner pull and reveal | [banner.md](banner.md) | devnet only |
+| Wallet: buy MONO | [wallet.md](wallet.md) | yes |
+| Collection (hero cards with kits) and marketplace | [marketplace.md](marketplace.md) | yes |
+| Summon: deck stock, pity, pull, reveal | [banner.md](banner.md) | deck only; pull and reveal need SlotHashes in v4 |
+| Battle: PvP duel, PvE | [pvp.md](pvp.md), [pve.md](pve.md) | not built yet (v3 notes, rewritten with step 3) |

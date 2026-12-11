@@ -1,8 +1,9 @@
 import { createContext, useCallback, useContext, useEffect, useState } from "react";
-import { RPC, burnerWallet, connectPhantom, describeError, explorer, load, short, type Snapshot, type Wallet } from "./chain";
+import { RPC, burnerWallet, connectPhantom, demoWallet, describeError, explorer, short, type Wallet } from "./chain";
+import { load, type Snapshot } from "./v4";
 import { Sprite } from "./ui";
-import BannerScreen from "./screens/Banner";
-import MarketScreen from "./screens/Market";
+import SummonScreen from "./screens/Summon";
+import CollectionScreen from "./screens/Collection";
 import ArenaScreen from "./screens/Arena";
 import WalletScreen from "./screens/Wallet";
 
@@ -15,11 +16,14 @@ type Ctx = {
 const AppCtx = createContext<Ctx>(null!);
 export const useApp = () => useContext(AppCtx);
 
-const SCREENS = { Banner: BannerScreen, Collection: MarketScreen, Arena: ArenaScreen, Wallet: WalletScreen } as const;
+const LOCAL = /127\.0\.0\.1|localhost/.test(RPC);
+const CHAINS = [["http://127.0.0.1:8899", "live :8899"], ["http://127.0.0.1:8901", "demo :8901"]] as const;
+
+const SCREENS = { Summon: SummonScreen, Collection: CollectionScreen, Arena: ArenaScreen, Wallet: WalletScreen } as const;
 type Tab = keyof typeof SCREENS;
 
 export default function App() {
-  const fromHash = (): Tab => ((location.hash.slice(1) as Tab) in SCREENS ? (location.hash.slice(1) as Tab) : "Banner");
+  const fromHash = (): Tab => ((location.hash.slice(1) as Tab) in SCREENS ? (location.hash.slice(1) as Tab) : "Summon");
   const [tab, setTab] = useState<Tab>(fromHash);
   const [w, setW] = useState<Wallet | null>(() => (localStorage.getItem("monomons-wallet") === "burner" ? burnerWallet() : null));
   const [snap, setSnap] = useState<Snapshot | null>(null);
@@ -50,9 +54,14 @@ export default function App() {
     }
   };
 
-  const connect = async (kind: "phantom" | "burner") => {
+  useEffect(() => {
+    const saved = localStorage.getItem("monomons-wallet");
+    if (saved === "demo" || saved === "rival") demoWallet(saved).then(setW).catch(() => localStorage.removeItem("monomons-wallet"));
+  }, []);
+
+  const connect = async (kind: "phantom" | "burner" | "demo" | "rival") => {
     try {
-      const next = kind === "burner" ? burnerWallet() : await connectPhantom();
+      const next = kind === "burner" ? burnerWallet() : kind === "phantom" ? await connectPhantom() : await demoWallet(kind);
       localStorage.setItem("monomons-wallet", kind);
       setW(next);
     } catch (e) { setStatus({ text: describeError(e), error: true }); }
@@ -69,6 +78,12 @@ export default function App() {
           ))}
         </nav>
         <div className="balances">
+          {LOCAL && (
+            <select aria-label="Chain" value={RPC} onChange={(e) => { location.search = `?rpc=${encodeURIComponent(e.target.value)}`; }} title="Local chains. The demo chain has hero fixtures preloaded; the live one has only what reveal can mint.">
+              {!CHAINS.some(([u]) => u === RPC) && <option value={RPC}>{RPC}</option>}
+              {CHAINS.map(([u, l]) => <option key={u} value={u}>{l}</option>)}
+            </select>
+          )}
           {w && snap && <>
             <span><span className="dim">MONO </span><b className="num">{snap.mono.toFixed(2)}</b></span>
             <span><span className="dim">USDC </span><b className="num">{snap.usdc.toFixed(2)}</b></span>
@@ -80,6 +95,10 @@ export default function App() {
             </button>
           ) : (
             <>
+              {LOCAL && <>
+                <button className="btn2" onClick={() => connect("demo")}>Demo player</button>
+                <button className="btn2" onClick={() => connect("rival")} title="The seeded opponent, for duels">Rival</button>
+              </>}
               <button className="btn2" onClick={() => connect("burner")}>Burner wallet</button>
               <button className="btn" style={{ minHeight: 36 }} onClick={() => connect("phantom")}>Connect Phantom</button>
             </>
@@ -87,7 +106,7 @@ export default function App() {
         </div>
       </header>
       <main>
-        {snap && !snap.config && <div className="notice">The program is not initialized on <span className="num">{RPC}</span>. Run <span className="num">scripts/devnet/setup.ts</span> first.</div>}
+        {snap && !snap.config && <div className="notice">The program is not initialized on <span className="num">{RPC}</span>. Run <span className="num">scripts/localnet/seed-v4.mjs</span> first.</div>}
         {w && snap?.config && !snap.registered && tab !== "Wallet" && (
           <div className="notice">New here? <a href="#Wallet" onClick={() => setTab("Wallet")}>Register in Wallet</a> to get your starter MONO.</div>
         )}

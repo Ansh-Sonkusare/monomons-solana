@@ -1,14 +1,14 @@
 import { useState } from "react";
 import { useApp, NeedWallet } from "../App";
 import { airdrop, buyMono, register } from "../actions";
-import { mono, short } from "../chain";
+import { short } from "../chain";
 import { Panel } from "../ui";
 
 export default function WalletScreen() {
   const { w, snap, busy, run } = useApp();
   const [amount, setAmount] = useState(50);
   if (!w) return <Panel title="Wallet"><NeedWallet /></Panel>;
-  const price = snap?.config ? mono(snap.config.monoPrice) : 0;
+  const price = snap?.config?.monoPrice ?? 0;
   const cost = amount * price;
   return (
     <div className="cols">
@@ -25,14 +25,14 @@ export default function WalletScreen() {
             </tbody>
           </table>
           <div className="label">Address <span className="num">{w.publicKey.toBase58()}</span></div>
-          {w.kind === "burner" && <div className="label">Burner keys live in this browser only. Use them for devnet play, nothing else.</div>}
+          {w.kind === "burner" && <div className="label">Burner keys live in this browser only. Use them for play on test networks, nothing else.</div>}
         </Panel>
         <Panel title="Player">
           {snap?.registered ? (
             <div className="row"><span className="up">Registered</span><span className="dim">· {short(w.publicKey)}</span></div>
           ) : (
             <>
-              <div className="dim">Registering creates your player record and grants {snap?.config ? mono(snap.config.starterGrant) : "…"} MONO, enough for your first pulls.</div>
+              <div className="dim">Registering creates your player record and grants {snap?.config?.starterGrant ?? "…"} MONO, enough for your first pulls.</div>
               <button className="btn" disabled={busy || !snap?.config} onClick={() => run("Register", () => register(w))}>Register</button>
             </>
           )}

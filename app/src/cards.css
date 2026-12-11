@@ -76,3 +76,10 @@
 .tcg-tray { display: grid; gap: 8px; padding: 0 2px; }
 
 @media (prefers-reduced-motion: reduce) { .tcg-holo, .card.tcg { animation: none; transition: none; } }
+
+.tcg-art .art { height: var(--art); width: auto; }
+.tcg-kit { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
+.tcg-kit li { display: grid; gap: 1px; padding: 4px 6px; background: rgba(10, 8, 7, .7); border-left: 2px solid var(--mid); }
+.tcg-kit .k { font: 700 9px/1.2 Cinzel, serif; letter-spacing: .14em; text-transform: uppercase; color: var(--hi); }
+.tcg-kit .k i { font-style: normal; font-family: Inter, sans-serif; letter-spacing: 0; text-transform: none; color: var(--gx-dim); margin-left: 4px; }
+.tcg-kit .t { font-size: 11px; line-height: 1.3; color: var(--gx-ink); }

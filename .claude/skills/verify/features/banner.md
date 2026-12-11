@@ -1,14 +1,14 @@
-# Banner pull and reveal
+# Summon (banner 1)
 
 ## Sub-features
-- Genesis banner: odds and remaining supply per tier, 10 MONO per pull.
-- `pull` (burns MONO, commits a Switchboard randomness account), then `reveal` (rolls tier and stats).
+- Deck: every hero on the banner with its remaining stock ("30 / 30"), featured hero marked.
+- Pity counters, x1/x10 pull and reveal land in the next step.
 
 ## How to get to it (user POV)
-**Banner** tab, click the pull button, wait for the reveal.
+**Summon** tab.
 
 ## Driving it with Playwright
-Locally you can only check the banner renders with its odds and supply (`01-banner.png`). Pulling needs devnet: run the app with the default RPC and a funded burner, or `scripts/devnet/play.ts`.
+`.sm-row` has one row per banner slot (16 after seeding), `data-hero` is the hero id. Screenshot `01-summon.png`.
 
 ## Gotchas
-- Local pulls fail: the Switchboard randomness program and queue do not exist on the local validator. That is a known limit, not a regression.
+- Pull and reveal need a Switchboard randomness account (the v4 program only accepts Switchboard-owned accounts) or the SlotHashes source being ported on branch `devnet-rng`. Neither exists on a local validator, so locally pull is blocked by design, not a regression.

@@ -1,7 +1,8 @@
 import type { CSSProperties, ReactNode } from "react";
 import "./cards.css";
-import { TIERS, short, type Character } from "./chain";
-import { CharSprite, monsterName } from "./ui";
+import { artUrl, heroMeta, kitRows, rarityClass } from "./heroes";
+import { short, TIER_COLOR } from "./ui";
+import type { Character, Hero } from "./v4";
 
 const Star = () => (
   <svg width="10" height="10" viewBox="0 0 7 7" aria-hidden="true" shapeRendering="crispEdges">
@@ -23,30 +24,48 @@ export const Stat = ({ k, v }: { k: keyof typeof ICON; v: number }) => (
   </span>
 );
 
-/** One character as a trading card. Rarity frame follows the tier; `children` render in a tray under the card. */
-export function TcgCard({ c, art = 104, children }: { c: Character; art?: number; children?: ReactNode }) {
+export const HeroArt = ({ id, size, stars }: { id: number; size: number; stars: Hero["stars"] }) => (
+  <img className="art" src={artUrl(id)} height={size} alt="" style={{ imageRendering: "pixelated", maxWidth: "100%", filter: `drop-shadow(0 0 ${size / 14}px ${TIER_COLOR[stars - 2]}99)` }} />
+);
+
+/**
+ * One hero as a trading card: art, stars, base stats and the three ability slots.
+ * `c` is the owned copy (adds the serial and its tags); `children` render in a tray under the card.
+ */
+export function HeroCard({ hero, c, supply, art = 150, kit = true, children }: { hero: Hero; c?: Character; supply?: number; art?: number; kit?: boolean; children?: ReactNode }) {
+  const meta = heroMeta(hero.id);
   return (
-    <div className={`gx card tcg r${c.tier}`} style={{ "--art": `${art}px` } as CSSProperties}>
+    <div className={`gx card tcg ${rarityClass(hero.stars)}`} style={{ "--art": `${art}px` } as CSSProperties} data-hero={hero.id}>
       <div className="tcg-frame">
         <div className="tcg-face">
           <div className="tcg-top">
-            <span className="tcg-name">{monsterName(c)}</span>
+            <span className="tcg-name">{meta.name}</span>
             <span className="tcg-gem" aria-hidden="true" />
           </div>
-          <div className="tcg-stars" aria-hidden="true">{Array.from({ length: c.tier + 1 }, (_, i) => <Star key={i} />)}</div>
+          <div className="tcg-stars" role="img" aria-label={`${hero.stars} star`}>{Array.from({ length: hero.stars }, (_, i) => <Star key={i} />)}</div>
           <div className="tcg-art">
-            <CharSprite c={c} size={art} />
-            {c.tier >= 2 && <div className="tcg-holo" />}
-            <div className="tcg-ribbon">{TIERS[c.tier]}</div>
+            <HeroArt id={hero.id} size={art} stars={hero.stars} />
+            {hero.stars >= 4 && <div className="tcg-holo" />}
+            <div className="tcg-ribbon">{meta.role} · {meta.element}</div>
           </div>
           <div className="tcg-stats">
-            <Stat k="hp" v={c.stats.hp} /><Stat k="atk" v={c.stats.atk} /><Stat k="def" v={c.stats.def} /><Stat k="spd" v={c.stats.spd} />
+            <Stat k="hp" v={hero.stats.hp} /><Stat k="atk" v={hero.stats.atk} /><Stat k="def" v={hero.stats.def} /><Stat k="spd" v={hero.stats.spd} />
           </div>
+          {kit && (
+            <ul className="tcg-kit">
+              {kitRows(hero.kit).map((r) => (
+                <li key={r.key} data-slot={r.key}>
+                  <span className="k">{r.name} <i>{r.meta}</i></span>
+                  <span className="t">{r.text}</span>
+                </li>
+              ))}
+            </ul>
+          )}
           <div className="tcg-foot">
-            <span className="num">{short(c.pk)}</span>
+            <span className="num">{c ? `#${c.serial}${supply ? ` of ${supply}` : ""}` : short(hero.id.toString())}</span>
             <span style={{ display: "flex", gap: 4 }}>
-              {c.listed && <span className="tcg-tag">Listed</span>}
-              {c.inBattle && <span className="tcg-tag bat">In battle</span>}
+              {c?.listed && <span className="tcg-tag">Listed</span>}
+              {c?.inBattle && <span className="tcg-tag bat">In battle</span>}
             </span>
           </div>
         </div>
