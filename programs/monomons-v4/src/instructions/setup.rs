@@ -3,7 +3,7 @@ use anchor_spl::token::{Mint, Token, TokenAccount};
 
 use crate::constants::{MAX_FEE_BPS, MONO_DECIMALS};
 use crate::errors::MonomonsError;
-use crate::state::{Banner, BannerInput, Config, Enemy, HeroDef, HeroInput};
+use crate::state::{Banner, BannerInput, Config, Enemy, HeroDef, HeroInput, RandomnessSource};
 use crate::types::{HeroSlot, Rarity, MAX_SLOTS};
 use crate::validate::{validate_constellations, validate_hero};
 
@@ -70,6 +70,7 @@ pub fn initialize(
         turn_timeout_slots,
         loaners: None,
         bump: ctx.bumps.config,
+        randomness_source: RandomnessSource::Switchboard,
     });
     Ok(())
 }
@@ -251,5 +252,35 @@ pub fn set_loaners<'info>(ctx: Context<'info, SetLoaners<'info>>, hero_ids: [u16
         require!(hero_at(info, id)?.rarity == Rarity::Three, MonomonsError::BadLoaners);
     }
     ctx.accounts.config.loaners = Some(hero_ids);
+    Ok(())
+}
+
+#[derive(Accounts)]
+pub struct SetRandomnessSource<'info> {
+    #[account(mut)]
+    pub admin: Signer<'info>,
+    /// CHECK: a config written before `randomness_source` existed is one byte shorter and cannot be
+    /// parsed until it is grown, so the handler grows it, then parses it and checks the admin.
+    #[account(mut, seeds = [b"config"], bump, owner = crate::ID)]
+    pub config: UncheckedAccount<'info>,
+    pub system_program: Program<'info, System>,
+}
+
+pub fn set_randomness_source(ctx: Context<SetRandomnessSource>, source: RandomnessSource) -> Result<()> {
+    let a = &ctx.accounts;
+    let info = a.config.to_account_info();
+    let len = 8 + Config::INIT_SPACE;
+    if info.data_len() < len {
+        let shortfall = Rent::get()?.minimum_balance(len).saturating_sub(info.lamports());
+        if shortfall > 0 {
+            let accounts = anchor_lang::system_program::Transfer { from: a.admin.to_account_info(), to: info.clone() };
+            anchor_lang::system_program::transfer(CpiContext::new(a.system_program.key(), accounts), shortfall)?;
+        }
+        info.resize(len)?;
+    }
+    let mut config = Config::try_deserialize(&mut &info.try_borrow_data()?[..])?;
+    require_keys_eq!(config.admin, a.admin.key(), MonomonsError::NotAdmin);
+    config.randomness_source = source;
+    config.try_serialize(&mut &mut info.try_borrow_mut_data()?[..])?;
     Ok(())
 }

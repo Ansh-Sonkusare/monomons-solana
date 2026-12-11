@@ -338,6 +338,9 @@
           "signer": true
         },
         {
+          "name": "config"
+        },
+        {
           "name": "banner",
           "writable": true
         },
@@ -348,7 +351,8 @@
         {
           "name": "pull",
           "docs": [
-            "One randomness request gives exactly one pull: the pull PDA is seeded by it."
+            "One randomness request gives exactly one pull: the pull PDA is seeded by it. With SlotHashes",
+            "the client passes any unused key instead."
           ],
           "writable": true
         },
@@ -418,6 +422,10 @@
         },
         {
           "name": "system_program"
+        },
+        {
+          "name": "slot_hashes",
+          "optional": true
         }
       ],
       "args": []
@@ -456,6 +464,104 @@
         }
       ],
       "args": []
+    },
+    {
+      "name": "forfeit_pull",
+      "discriminator": [
+        214,
+        54,
+        12,
+        21,
+        105,
+        149,
+        119,
+        254
+      ],
+      "accounts": [
+        {
+          "name": "pull",
+          "writable": true
+        },
+        {
+          "name": "player",
+          "writable": true
+        },
+        {
+          "name": "banner",
+          "writable": true
+        },
+        {
+          "name": "pity",
+          "writable": true
+        },
+        {
+          "name": "slot_hashes"
+        }
+      ],
+      "args": []
+    },
+    {
+      "name": "reroll_pull",
+      "discriminator": [
+        103,
+        38,
+        92,
+        88,
+        74,
+        161,
+        117,
+        31
+      ],
+      "accounts": [
+        {
+          "name": "pull",
+          "writable": true
+        },
+        {
+          "name": "slot_hashes"
+        }
+      ],
+      "args": []
+    },
+    {
+      "name": "set_randomness_source",
+      "discriminator": [
+        211,
+        136,
+        252,
+        240,
+        143,
+        148,
+        245,
+        106
+      ],
+      "accounts": [
+        {
+          "name": "admin",
+          "writable": true,
+          "signer": true
+        },
+        {
+          "name": "config",
+          "docs": [
+            "parsed until it is grown, so the handler grows it, then parses it and checks the admin."
+          ],
+          "writable": true
+        },
+        {
+          "name": "system_program"
+        }
+      ],
+      "args": [
+        {
+          "name": "source",
+          "type": {
+            "defined": {
+              "name": "RandomnessSource"
+            }
+          }
+        }
+      ]
     },
     {
       "name": "list",
@@ -1772,6 +1878,15 @@
             "type": "pubkey"
           },
           {
+            "name": "pending_target_slot",
+            "docs": [
+              "SlotHashes PvE rounds: the slot whose hash resolves the pending move. `None` for Switchboard."
+            ],
+            "type": {
+              "option": "u64"
+            }
+          },
+          {
             "name": "winner",
             "type": "u8"
           },
@@ -1926,6 +2041,18 @@
           {
             "name": "bump",
             "type": "u8"
+          },
+          {
+            "name": "randomness_source",
+            "docs": [
+              "Where `pull` and `commit_pve_turn` get randomness. Last, so a config one byte shorter is",
+              "grown by `set_randomness_source`."
+            ],
+            "type": {
+              "defined": {
+                "name": "RandomnessSource"
+              }
+            }
           }
         ]
       }
@@ -2476,6 +2603,29 @@
           {
             "name": "bump",
             "type": "u8"
+          },
+          {
+            "name": "target_slot",
+            "docs": [
+              "SlotHashes pulls: the slot whose hash reveals this pull. `None` for Switchboard."
+            ],
+            "type": {
+              "option": "u64"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "RandomnessSource",
+      "type": {
+        "kind": "enum",
+        "variants": [
+          {
+            "name": "Switchboard"
+          },
+          {
+            "name": "SlotHashes"
           }
         ]
       }
@@ -3598,6 +3748,18 @@
     {
       "code": 6062,
       "name": "BadSwitch"
+    },
+    {
+      "code": 6063,
+      "name": "TargetSkipped"
+    },
+    {
+      "code": 6064,
+      "name": "RandomnessExpired"
+    },
+    {
+      "code": 6065,
+      "name": "NotSkipped"
     }
   ],
   "events": [

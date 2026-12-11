@@ -6,7 +6,7 @@ use crate::combat::{self, Fighter};
 use crate::errors::MonomonsError;
 use crate::gacha::sub_seed;
 use crate::randomness;
-use crate::state::{Battle, Character, Config, Enemy, HeroDef, Mode, Status, CHALLENGER, OPPONENT};
+use crate::state::{Battle, Character, Config, Enemy, HeroDef, Mode, RandomnessSource, Status, CHALLENGER, OPPONENT};
 use crate::constellation::{effective_kit, effective_stats};
 use crate::types::{Duel, Kit, Move, Stats};
 
@@ -213,6 +213,7 @@ pub fn create_challenge(mut ctx: Context<CreateChallenge>, wager: u64, target: O
         deadline_slot: 0,
         pending_move: Move::Basic,
         pending_randomness: Pubkey::default(),
+        pending_target_slot: None,
         winner: 0,
         bump: ctx.bumps.battle,
     });
@@ -446,6 +447,7 @@ pub fn start_pve(mut ctx: Context<StartPve>, wager: u64) -> Result<()> {
         deadline_slot: deadline(&a.config)?,
         pending_move: Move::Basic,
         pending_randomness: Pubkey::default(),
+        pending_target_slot: None,
         winner: 0,
         bump: ctx.bumps.battle,
     });
@@ -463,7 +465,7 @@ pub struct CommitPveTurn<'info> {
     pub character: Box<Account<'info, Character>>,
     #[account(constraint = hero.hero_id == character.hero_id @ MonomonsError::WrongHeroDef)]
     pub hero: Box<Account<'info, HeroDef>>,
-    /// CHECK: read by `randomness::commit`.
+    /// CHECK: Switchboard: parsed by `randomness::commit`. SlotHashes: must be the SlotHashes sysvar.
     pub randomness_account: UncheckedAccount<'info>,
 }
 
@@ -478,7 +480,11 @@ pub fn commit_pve_turn(mut ctx: Context<CommitPveTurn>, mv: Move) -> Result<()> 
     );
     let slot = Clock::get()?.slot;
     require!(slot <= battle.deadline_slot, MonomonsError::TurnExpired);
-    randomness::commit(&a.randomness_account)?;
+    let source = a.config.randomness_source;
+    if source == RandomnessSource::SlotHashes {
+        require_keys_eq!(a.randomness_account.key(), randomness::SLOT_HASHES, MonomonsError::WrongRandomness);
+    }
+    battle.pending_target_slot = randomness::commit(source, &a.randomness_account)?;
     combat::can(&battle.duel, &Effective::new(&a.hero, a.character.constellation).fighter(), CHALLENGER as usize, mv)?;
 
     battle.pending_move = mv;
@@ -495,7 +501,7 @@ pub struct ResolvePveTurn<'info> {
     pub config: Box<Account<'info, Config>>,
     #[account(mut, seeds = [b"battle", battle.challenger_char.as_ref()], bump = battle.bump)]
     pub battle: Box<Account<'info, Battle>>,
-    /// CHECK: read by `randomness::value`.
+    /// CHECK: Switchboard: parsed by `randomness::value`. SlotHashes: the sysvar, checked by address.
     #[account(address = battle.pending_randomness @ MonomonsError::WrongRandomness)]
     pub randomness_account: UncheckedAccount<'info>,
     #[account(mut, seeds = [b"battle_escrow", battle.key().as_ref()], bump)]
@@ -525,7 +531,9 @@ pub fn resolve_pve_turn(mut ctx: Context<ResolvePveTurn>) -> Result<()> {
         battle.status == Status::AwaitingRandomness,
         MonomonsError::NotAwaitingRandomness
     );
-    let value = randomness::value(&a.randomness_account)?;
+    let key = battle.key();
+    let ra = a.randomness_account.to_account_info();
+    let value = randomness::value(&ra, Some(&ra), battle.pending_target_slot, &key)?;
 
     let e = [Effective::new(&a.hero, a.character.constellation), Effective::new(&a.enemy_hero, 0)];
     let f = [e[0].fighter(), e[1].fighter()];
@@ -541,6 +549,7 @@ pub fn resolve_pve_turn(mut ctx: Context<ResolvePveTurn>) -> Result<()> {
         enemy_acts(duel, fs, hp, &value, &mut k)?;
     }
     battle.pending_randomness = Pubkey::default();
+    battle.pending_target_slot = None;
     reset_deadline(battle, &a.config)?;
 
     let Some(winner) = combat::winner(&battle.duel, hp) else {

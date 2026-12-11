@@ -1928,9 +1928,11 @@ dependencies = [
  "litesvm",
  "litesvm-token",
  "solana-account",
+ "solana-hash",
  "solana-keypair",
  "solana-sha256-hasher",
  "solana-signer",
+ "solana-slot-hashes",
  "solana-transaction",
 ]
 

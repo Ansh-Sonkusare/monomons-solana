@@ -461,6 +461,7 @@ impl World {
         let banner = banner_pda(banner_id);
         let accounts = accounts::PullCtx {
             player: player.pubkey(),
+            config: config_pda(),
             banner,
             pity: pity_pda(&banner, &player.pubkey()),
             pull: pull_pda(randomness),
@@ -489,8 +490,37 @@ impl World {
             pull: pull_pda(randomness),
             randomness_account: *randomness,
             system_program: system_program::ID,
+            slot_hashes: self.pull_account(randomness).target_slot.map(|_| randomness::SLOT_HASHES),
         };
         self.send_remaining(revealer, &[], accounts, chars, instruction::Reveal {})
+    }
+
+    /// Replaces the SlotHashes sysvar with `entries`, as `(slot, hash)` pairs, newest first.
+    pub fn set_slot_hashes(&mut self, entries: &[(u64, [u8; 32])]) {
+        let entries: Vec<_> = entries.iter().map(|(s, h)| (*s, solana_hash::Hash::new_from_array(*h))).collect();
+        self.svm.set_sysvar(&solana_slot_hashes::SlotHashes::new(&entries));
+    }
+
+    pub fn set_randomness_source(&mut self, signer: &Keypair, source: RandomnessSource) -> TransactionResult {
+        let accounts = accounts::SetRandomnessSource { admin: signer.pubkey(), config: config_pda(), system_program: system_program::ID };
+        self.send(signer, accounts, instruction::SetRandomnessSource { source })
+    }
+
+    pub fn forfeit_pull(&mut self, caller: &Keypair, player: &Pubkey, banner_id: u64, ticket: &Pubkey) -> TransactionResult {
+        let banner = banner_pda(banner_id);
+        let accounts = accounts::ForfeitPull {
+            pull: pull_pda(ticket),
+            player: *player,
+            banner,
+            pity: pity_pda(&banner, &self.pull_account(ticket).player),
+            slot_hashes: randomness::SLOT_HASHES,
+        };
+        self.send(caller, accounts, instruction::ForfeitPull {})
+    }
+
+    pub fn reroll_pull(&mut self, caller: &Keypair, ticket: &Pubkey) -> TransactionResult {
+        let accounts = accounts::RerollPull { pull: pull_pda(ticket), slot_hashes: randomness::SLOT_HASHES };
+        self.send(caller, accounts, instruction::RerollPull {})
     }
 
     pub fn abandon_pull(&mut self, caller: &Keypair, banner_id: u64, randomness: &Pubkey) -> TransactionResult {

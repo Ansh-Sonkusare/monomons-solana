@@ -33,7 +33,7 @@ export default function WalletScreen() {
           ) : (
             <>
               <div className="dim">Registering creates your player record and grants {snap?.config?.starterGrant ?? "…"} MONO, enough for your first pulls.</div>
-              <button className="btn" disabled={busy || !snap?.config} onClick={() => run("Register", () => register(w))}>Register</button>
+              <button className="btn" disabled={busy || !snap?.config} onClick={() => run("Register", () => register(w, snap!))}>Register</button>
             </>
           )}
         </Panel>

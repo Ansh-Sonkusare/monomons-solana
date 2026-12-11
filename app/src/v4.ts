@@ -22,7 +22,11 @@ export const PDA = {
   pity: (banner: PublicKey, w: PublicKey) => pda(s("pity"), banner.toBuffer(), w.toBuffer()),
   player: (w: PublicKey) => pda(s("player"), w.toBuffer()),
   listing: (c: PublicKey) => pda(s("listing"), c.toBuffer()),
+  pull: (key: PublicKey) => pda(s("pull"), key.toBuffer()),
+  character: (pull: PublicKey, i: number) => pda(s("character"), pull.toBuffer(), Uint8Array.of(i)),
+  loaner: (w: PublicKey, i: number) => pda(s("loaner"), w.toBuffer(), Uint8Array.of(i)),
 };
+export const SLOT_HASHES = new PublicKey("SysvarS1otHashes111111111111111111111111111");
 export const BANNER_ID = 1;
 
 export type Stars = 3 | 4 | 5;
@@ -41,7 +45,7 @@ export type Banner = { pk: PublicKey; id: number; price: number; startTs: number
 export type Pity = { sinceFive: number; sinceFour: number; guaranteed: boolean; inFlight: PublicKey | null };
 export type Character = { pk: PublicKey; owner: PublicKey; banner: PublicKey; heroId: number; serial: number; listed: boolean; inBattle: boolean };
 export type Listing = { pk: PublicKey; seller: PublicKey; price: number; character: Character };
-export type Config = { admin: PublicKey; treasury: PublicKey; usdcMint: PublicKey; monoPrice: number; starterGrant: number; resaleFeeBps: number; battleFeeBps: number; turnTimeoutSlots: number };
+export type Config = { admin: PublicKey; treasury: PublicKey; usdcMint: PublicKey; monoPrice: number; starterGrant: number; resaleFeeBps: number; battleFeeBps: number; turnTimeoutSlots: number; loaners: number[] | null };
 
 export const HARD_FIVE = 90;
 export const HARD_FOUR = 10;

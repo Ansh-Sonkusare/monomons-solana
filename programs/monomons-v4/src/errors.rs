@@ -87,4 +87,10 @@ pub enum MonomonsError {
     /// The two players' wallets and session keys must not overlap.
     BadSession,
     BadSwitch,
+    /// The SlotHashes target slot was skipped (no block); `reroll_pull` gives the pull a new target.
+    TargetSkipped,
+    /// The SlotHashes target slot has aged out of the sysvar; the pull can only be forfeited.
+    RandomnessExpired,
+    /// `reroll_pull` needs a target slot the sysvar proves was skipped.
+    NotSkipped,
 }
