@@ -1,0 +1,43 @@
+pub mod battle;
+pub mod market;
+pub mod pull;
+pub mod setup;
+pub mod wallet;
+
+pub use battle::*;
+pub use market::*;
+pub use pull::*;
+pub use setup::*;
+pub use wallet::*;
+
+use anchor_lang::prelude::*;
+use anchor_spl::token::{self, Token, Transfer};
+
+use crate::state::Config;
+
+/// Moves `amount` out of a token account owned by the config PDA.
+pub fn transfer_from_config<'info>(
+    token_program: &Program<'info, Token>,
+    config: &Account<'info, Config>,
+    from: AccountInfo<'info>,
+    to: AccountInfo<'info>,
+    amount: u64,
+) -> Result<()> {
+    if amount == 0 {
+        return Ok(());
+    }
+    let accounts = Transfer { from, to, authority: config.to_account_info() };
+    token::transfer(
+        CpiContext::new_with_signer(token_program.key(), accounts, &[&[b"config", &[config.bump]]]),
+        amount,
+    )
+}
+
+/// `a * bps / 10_000`, rounded down.
+pub fn bps_of(a: u64, bps: u16) -> Result<u64> {
+    let v = (a as u128)
+        .checked_mul(bps as u128)
+        .ok_or(ProgramError::ArithmeticOverflow)?
+        / crate::constants::BPS as u128;
+    Ok(u64::try_from(v).map_err(|_| ProgramError::ArithmeticOverflow)?)
+}
