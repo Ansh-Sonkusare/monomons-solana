@@ -783,7 +783,11 @@
           "writable": true
         },
         {
-          "name": "arena_vault"
+          "name": "arena_vault",
+          "docs": [
+            "Receives any surplus swept from the escrow."
+          ],
+          "writable": true
         },
         {
           "name": "character",
@@ -3905,41 +3909,6 @@
       }
     },
     {
-      "name": "BattleFinished",
-      "type": {
-        "fields": [
-          {
-            "name": "battle",
-            "type": "pubkey"
-          },
-          {
-            "name": "mode",
-            "type": {
-              "defined": {
-                "name": "Mode"
-              }
-            }
-          },
-          {
-            "name": "winner",
-            "type": "u8"
-          },
-          {
-            "name": "turns",
-            "type": "u16"
-          },
-          {
-            "docs": [
-              "MONO paid to the winning player (0 when a PvE enemy wins)."
-            ],
-            "name": "payout",
-            "type": "u64"
-          }
-        ],
-        "kind": "struct"
-      }
-    },
-    {
       "name": "MatchRated",
       "type": {
         "fields": [
@@ -4008,6 +3977,41 @@
             ],
             "name": "repeat",
             "type": "bool"
+          }
+        ],
+        "kind": "struct"
+      }
+    },
+    {
+      "name": "BattleFinished",
+      "type": {
+        "fields": [
+          {
+            "name": "battle",
+            "type": "pubkey"
+          },
+          {
+            "name": "mode",
+            "type": {
+              "defined": {
+                "name": "Mode"
+              }
+            }
+          },
+          {
+            "name": "winner",
+            "type": "u8"
+          },
+          {
+            "name": "turns",
+            "type": "u16"
+          },
+          {
+            "docs": [
+              "MONO paid to the winning player (0 when a PvE enemy wins)."
+            ],
+            "name": "payout",
+            "type": "u64"
           }
         ],
         "kind": "struct"
@@ -4384,19 +4388,6 @@
     },
     {
       "discriminator": [
-        216,
-        198,
-        118,
-        186,
-        252,
-        198,
-        15,
-        109
-      ],
-      "name": "BattleFinished"
-    },
-    {
-      "discriminator": [
         144,
         145,
         192,
@@ -4407,6 +4398,19 @@
         61
       ],
       "name": "MatchRated"
+    },
+    {
+      "discriminator": [
+        216,
+        198,
+        118,
+        186,
+        252,
+        198,
+        15,
+        109
+      ],
+      "name": "BattleFinished"
     },
     {
       "discriminator": [

@@ -524,6 +524,44 @@ fn a_pvp_duel_plays_to_a_ko_and_settles() {
     assert!(!w.character(&ca).in_battle && !w.character(&cb).in_battle);
 }
 
+/// codex H2: one unsolicited MONO base unit in a battle escrow made its close fail, which rolled back
+/// cancel, settle and timeout. The surplus is swept to the arena vault.
+#[test]
+fn a_tip_into_the_escrow_does_not_freeze_cancel_settle_or_timeout() {
+    fn tip(w: &mut World, ca: &anchor_lang::prelude::Pubkey) {
+        let griefer = w.player(0);
+        let escrow = escrow_pda(&battle_pda(ca));
+        litesvm_token::Transfer::new(&mut w.svm, &griefer, &mono_mint(), &escrow, 1).send().unwrap();
+    }
+
+    let mut w = World::with_banner();
+    let a = w.player(0);
+    let ca = w.grant_character(&a.pubkey(), 103);
+    w.create_challenge(&a, &ca, 10 * UNIT, None).unwrap();
+    tip(&mut w, &ca);
+    w.cancel_challenge(&a, &ca).unwrap();
+    assert_eq!((w.mono(&a.pubkey()), w.vault_mono()), (GRANT, 1));
+
+    let (mut w, a, b, ca, _) = duel_world(10 * UNIT);
+    tip(&mut w, &ca);
+    for _ in 0..200 {
+        if !w.exists(&battle_pda(&ca)) {
+            break;
+        }
+        let who = if w.battle(&battle_pda(&ca)).duel.to_move == 0 { &a } else { &b };
+        w.take_turn(who, &ca, Move::Basic).unwrap();
+    }
+    assert!(!w.exists(&battle_pda(&ca)));
+    assert_eq!(w.vault_mono(), UNIT + 1, "the fee plus the swept tip");
+
+    let (mut w, a, _, ca, _) = duel_world(10 * UNIT);
+    tip(&mut w, &ca);
+    w.warp(TIMEOUT + 1);
+    w.claim_timeout(&a, &ca).unwrap();
+    assert!(!w.exists(&battle_pda(&ca)));
+    assert_eq!(w.vault_mono(), UNIT + 1);
+}
+
 // ---------- PvE ----------
 
 fn pve_world() -> (World, solana_keypair::Keypair, anchor_lang::prelude::Pubkey) {

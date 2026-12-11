@@ -112,7 +112,12 @@ impl<'a, 'info> Pot<'a, 'info> {
         Ok(wager.checked_add(reward).ok_or(ProgramError::ArithmeticOverflow)?)
     }
 
+    /// Sweeps whatever MONO is left (anyone can send tokens to the escrow) to the arena vault, then closes it.
     fn close_escrow(&self) -> Result<()> {
+        let left = token::accessor::amount(&self.escrow.to_account_info())?;
+        if left > 0 {
+            self.pay(self.escrow, self.vault.to_account_info(), left)?;
+        }
         let accounts = CloseAccount {
             account: self.escrow.to_account_info(),
             destination: self.rent_to.clone(),
@@ -235,7 +240,8 @@ pub struct CancelChallenge<'info> {
     pub battle: Box<Account<'info, Battle>>,
     #[account(mut, seeds = [b"battle_escrow", battle.key().as_ref()], bump)]
     pub escrow: Box<Account<'info, TokenAccount>>,
-    #[account(seeds = [b"arena_vault"], bump)]
+    /// Receives any surplus swept from the escrow.
+    #[account(mut, seeds = [b"arena_vault"], bump)]
     pub arena_vault: Box<Account<'info, TokenAccount>>,
     #[account(mut, address = battle.challenger_char)]
     pub character: Box<Account<'info, Character>>,
