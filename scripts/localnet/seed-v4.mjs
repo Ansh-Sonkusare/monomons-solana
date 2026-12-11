@@ -4,7 +4,7 @@
 import { execFileSync } from "node:child_process";
 import path from "node:path";
 import { writeFileSync } from "node:fs";
-import { ROOT, KEYS, PROGRAM_ID, PDA, ROSTER, SUPPLY, FEATURED, idl, anchor, web3, spl, BN, keypair } from "./v4.mjs";
+import { ROOT, KEYS, PDA, ROSTER, SUPPLY, FEATURED, LOANERS, SEASON, idl, anchor, web3, spl, BN, keypair } from "./v4.mjs";
 
 const rpc = process.argv[2] ?? "http://127.0.0.1:8899";
 const conn = new web3.Connection(rpc, "confirmed");
@@ -22,7 +22,7 @@ async function fund(kp, sol) {
 }
 for (const [kp, sol] of [[admin, 100], [demo, 10], [rival, 10]]) await fund(kp, sol);
 
-const info = await conn.getAccountInfo(PROGRAM_ID);
+const info = await conn.getAccountInfo(new web3.PublicKey(idl.address));
 if (!info?.executable) {
   log("deploying monomons_v4");
   const bin = process.env.V4_SO ?? path.join(ROOT, "target/deploy/monomons_v4.so");
@@ -37,12 +37,12 @@ if (!(await exists(PDA.config))) {
   await program.methods.initialize(new BN(100_000), new BN(100_000_000), 500, 500, new BN(150))
     .accountsStrict({ admin: admin.publicKey, config: PDA.config, monoMint: PDA.monoMint, arenaVault: PDA.arenaVault, usdcMint, treasury, tokenProgram: spl.TOKEN_PROGRAM_ID, systemProgram: web3.SystemProgram.programId }).rpc();
 }
-const config = await program.account.config.fetch(PDA.config);
+let config = await program.account.config.fetch(PDA.config);
 usdcMint = config.usdcMint;
 
 for (const h of ROSTER) {
   if (await exists(PDA.hero(h.id))) continue;
-  await program.methods.createHero(h.id, { rarity: h.rarity, stats: h.stats, kit: h.kit }).accountsStrict({ admin: admin.publicKey, config: PDA.config, hero: PDA.hero(h.id), systemProgram: web3.SystemProgram.programId }).rpc();
+  await program.methods.createHero(h.id, { rarity: h.rarity, stats: h.stats, kit: h.kit, constellations: h.constellations, element: h.element }).accountsStrict({ admin: admin.publicKey, config: PDA.config, hero: PDA.hero(h.id), systemProgram: web3.SystemProgram.programId }).rpc();
   log("hero", h.id);
 }
 
@@ -57,13 +57,29 @@ if (!(await exists(PDA.banner(1)))) {
   log("banner 1");
 }
 
-// Demo players: registered (100 MONO starter grant), plus test USDC to buy more MONO.
+// A local validator keeps the SlotHashes sysvar, and there is no Switchboard oracle here.
+if (!("slotHashes" in config.randomnessSource)) {
+  await program.methods.setRandomnessSource({ slotHashes: {} }).accountsStrict({ admin: admin.publicKey, config: PDA.config, systemProgram: web3.SystemProgram.programId }).rpc();
+  log("randomness source: SlotHashes");
+}
+if (!config.loaners) {
+  await program.methods.setLoaners(LOANERS).accountsStrict({ admin: admin.publicKey, config: PDA.config })
+    .remainingAccounts(LOANERS.map((id) => ({ pubkey: PDA.hero(id), isWritable: false, isSigner: false }))).rpc();
+  log("loaners", LOANERS.join(", "));
+}
+if (!(await exists(PDA.season(SEASON)))) {
+  const now = Math.floor(Date.now() / 1000);
+  await program.methods.createSeason(SEASON, new BN(now - 86_400), new BN(now + 56 * 86_400))
+    .accountsStrict({ admin: admin.publicKey, config: PDA.config, season: PDA.season(SEASON), leaderboard: PDA.leaderboard(SEASON), systemProgram: web3.SystemProgram.programId }).rpc();
+  log("season", SEASON);
+}
+
+// Demo players: registered (100 MONO starter grant and the three loaners), plus test USDC to buy more MONO.
 const registered = [];
 for (const kp of [demo, rival]) {
-  const pp = web3.PublicKey.findProgramAddressSync([Buffer.from("player"), kp.publicKey.toBuffer()], PROGRAM_ID)[0];
-  if (!(await exists(pp))) {
-    const player = pp;
-    await program.methods.register().accountsStrict({ player: kp.publicKey, config: PDA.config, playerRecord: player, monoMint: PDA.monoMint, playerMono: spl.getAssociatedTokenAddressSync(PDA.monoMint, kp.publicKey), tokenProgram: spl.TOKEN_PROGRAM_ID, associatedTokenProgram: spl.ASSOCIATED_TOKEN_PROGRAM_ID, systemProgram: web3.SystemProgram.programId }).signers([kp]).rpc();
+  if (!(await exists(PDA.player(kp.publicKey)))) {
+    await program.methods.register().accountsStrict({ player: kp.publicKey, config: PDA.config, playerRecord: PDA.player(kp.publicKey), monoMint: PDA.monoMint, playerMono: spl.getAssociatedTokenAddressSync(PDA.monoMint, kp.publicKey), tokenProgram: spl.TOKEN_PROGRAM_ID, associatedTokenProgram: spl.ASSOCIATED_TOKEN_PROGRAM_ID, systemProgram: web3.SystemProgram.programId })
+      .remainingAccounts([0, 1, 2].map((i) => ({ pubkey: PDA.loaner(kp.publicKey, i), isWritable: true, isSigner: false }))).signers([kp]).rpc();
     registered.push(kp.publicKey.toBase58());
   }
   const ata = (await spl.getOrCreateAssociatedTokenAccount(conn, admin, usdcMint, kp.publicKey)).address;

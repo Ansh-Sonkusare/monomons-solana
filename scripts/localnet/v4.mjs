@@ -25,7 +25,20 @@ export const PDA = {
   banner: (id) => pda(Buffer.from("banner"), u64(id))[0],
   enemy: (id) => pda(Buffer.from("enemy"), u64(id))[0],
   character: (pull, i) => pda(Buffer.from("character"), pull.toBuffer(), Buffer.from([i])),
+  pull: (key) => pda(Buffer.from("pull"), key.toBuffer())[0],
+  pity: (banner, w) => pda(Buffer.from("pity"), banner.toBuffer(), w.toBuffer())[0],
+  player: (w) => pda(Buffer.from("player"), w.toBuffer())[0],
+  loaner: (w, i) => pda(Buffer.from("loaner"), w.toBuffer(), Buffer.from([i]))[0],
+  season: (id) => pda(Buffer.from("season"), u16(id))[0],
+  leaderboard: (id) => pda(Buffer.from("leaderboard"), u16(id))[0],
+  rank: (id, w) => pda(Buffer.from("rank"), u16(id), w.toBuffer())[0],
+  queue: (id, bucket) => pda(Buffer.from("queue"), u16(id), Buffer.from([bucket]))[0],
+  match: (w, nonce) => pda(Buffer.from("match"), w.toBuffer(), u64(nonce))[0],
 };
+export const SLOT_HASHES = new web3.PublicKey("SysvarS1otHashes111111111111111111111111111");
+/** The loaner trio: three 3-stars of different elements. */
+export const LOANERS = [301, 302, 305];
+export const SEASON = 1;
 
 export const keypair = (file) => {
   mkdirSync(path.dirname(file), { recursive: true });
@@ -51,25 +64,42 @@ const kit = (skill, burst, basic = [dmg(100)]) => ({ basic: ability(0, 0, basic)
 const st = (hp, atk, def, spd) => ({ hp, atk, def, spd });
 
 const R = { 5: { five: {} }, 4: { four: {} }, 3: { three: {} } };
-const hero = (id, stars, stats, k) => ({ id, stars, rarity: R[stars], stats, kit: k });
+
+// Elements: the DESIGN-v4-arena.md 1.1 roster mapping of the app/src/heroes.ts elements onto the six
+// on-chain ones (Stone -> Earth, Blood -> Fire, Frost -> Water, Poison -> Shadow, Void -> Wind).
+const E = { fire: { fire: {} }, water: { water: {} }, wind: { wind: {} }, earth: { earth: {} }, light: { light: {} }, shadow: { shadow: {} } };
+
+// Constellation ladders by role. C1..C6 add at most +9% to one stat, +6% effect power, one
+// cooldown and 10 burst energy, which stays inside validate_constellations' 15% C6 budget.
+const stat = (k, bps) => ({ stat: { stat: { [k]: {} }, bps } });
+const CD = { cooldown: {} }, EC10 = { energyCost: { amount: 10 } }, eff = (bps) => ({ effectPct: { bps } });
+export const LADDER = {
+  // damage dealers: hit harder, act sooner
+  striker: [stat("atk", 300), eff(300), CD, stat("spd", 300), EC10, stat("atk", 300)],
+  // tanks: more HP and DEF
+  tank: [stat("hp", 300), stat("def", 300), CD, stat("hp", 300), EC10, stat("def", 300)],
+  // healers and debuffers: stronger effects, sturdier body
+  support: [stat("hp", 300), eff(300), CD, stat("def", 300), EC10, eff(300)],
+};
+const hero = (id, stars, stats, k, element, role) => ({ id, stars, rarity: R[stars], stats, kit: k, element: E[element], role, constellations: LADDER[role] });
 
 export const ROSTER = [
-  hero(101, 5, st(130, 24, 14, 16), kit([2, [dmg(80), dot(40, 3)]], [80, [dmg(150), dot(80, 3)]])),
-  hero(102, 5, st(175, 17, 26, 9), kit([3, [shield(25), mod(ME, "def", 40, 2)]], [100, [dmg(120), STUN, shield(20)]], [dmg(90), shield(5)])),
-  hero(103, 5, st(112, 28, 10, 24), kit([2, [dmg(70), EXTRA]], [70, [dmg(220, 50)]])),
-  hero(104, 5, st(145, 19, 17, 15), kit([3, [heal(25), CLEANSE]], [80, [dmg(110), en(FOE, -50), mod(FOE, "atk", -30, 2)]], [dmg(90, 0, 30)])),
-  hero(201, 4, st(140, 22, 9, 12), kit([2, [dmg(160), mod(ME, "def", -30, 2)]], [60, [dmg(120, 0, 50)]])),
-  hero(202, 4, st(118, 18, 12, 16), kit([2, [mod(FOE, "def", -35, 2), dmg(60)]], [80, [dmg(130, 30), mod(FOE, "atk", -25, 2)]])),
-  hero(203, 4, st(115, 20, 11, 19), kit([3, [dmg(90, 100)]], [70, [dmg(80), dot(50, 3)]])),
-  hero(204, 4, st(135, 16, 14, 14), kit([2, [dot(60, 2), heal(10)]], [80, [heal(30), CLEANSE, shield(15)]])),
-  hero(205, 4, st(150, 17, 16, 11), kit([3, [shield(20), mod(ME, "atk", 30, 2)]], [90, [dmg(130), STUN]])),
-  hero(206, 4, st(112, 19, 11, 20), kit([2, [dmg(80), en(FOE, -30), en(ME, 30)]], [60, [dmg(100), EXTRA]])),
-  hero(301, 3, st(92, 14, 9, 13), kit([2, [dot(50, 2), dmg(50)]], [100, [dmg(150)]])),
-  hero(302, 3, st(120, 9, 16, 5), kit([3, [shield(20)]], [100, [dmg(100), shield(20)]])),
-  hero(303, 3, st(88, 11, 9, 16), kit([3, [mod(FOE, "atk", -20, 2)]], [100, [dmg(60), STUN]])),
-  hero(304, 3, st(100, 16, 10, 8), kit([2, [dmg(140), mod(ME, "def", -20, 1)]], [100, [dmg(180)]])),
-  hero(305, 3, st(96, 10, 10, 14), kit([3, [heal(15)]], [100, [heal(20), CLEANSE]])),
-  hero(306, 3, st(90, 12, 9, 17), kit([3, [dmg(60), mod(ME, "atk", 20, 2)]], [100, [dmg(90), en(FOE, -40)]])),
+  hero(101, 5, st(130, 24, 14, 16), kit([2, [dmg(80), dot(40, 3)]], [80, [dmg(150), dot(80, 3)]]), "fire", "striker"),
+  hero(102, 5, st(175, 17, 26, 9), kit([3, [shield(25), mod(ME, "def", 40, 2)]], [100, [dmg(120), STUN, shield(20)]], [dmg(90), shield(5)]), "earth", "tank"),
+  hero(103, 5, st(112, 28, 10, 24), kit([2, [dmg(70), EXTRA]], [70, [dmg(220, 50)]]), "wind", "striker"),
+  hero(104, 5, st(145, 19, 17, 15), kit([3, [heal(25), CLEANSE]], [80, [dmg(110), en(FOE, -50), mod(FOE, "atk", -30, 2)]], [dmg(90, 0, 30)]), "water", "support"),
+  hero(201, 4, st(140, 22, 9, 12), kit([2, [dmg(160), mod(ME, "def", -30, 2)]], [60, [dmg(120, 0, 50)]]), "fire", "striker"),
+  hero(202, 4, st(118, 18, 12, 16), kit([2, [mod(FOE, "def", -35, 2), dmg(60)]], [80, [dmg(130, 30), mod(FOE, "atk", -25, 2)]]), "shadow", "striker"),
+  hero(203, 4, st(115, 20, 11, 19), kit([3, [dmg(90, 100)]], [70, [dmg(80), dot(50, 3)]]), "water", "striker"),
+  hero(204, 4, st(135, 16, 14, 14), kit([2, [dot(60, 2), heal(10)]], [80, [heal(30), CLEANSE, shield(15)]]), "shadow", "support"),
+  hero(205, 4, st(150, 17, 16, 11), kit([3, [shield(20), mod(ME, "atk", 30, 2)]], [90, [dmg(130), STUN]]), "light", "tank"),
+  hero(206, 4, st(112, 19, 11, 20), kit([2, [dmg(80), en(FOE, -30), en(ME, 30)]], [60, [dmg(100), EXTRA]]), "wind", "striker"),
+  hero(301, 3, st(92, 14, 9, 13), kit([2, [dot(50, 2), dmg(50)]], [100, [dmg(150)]]), "fire", "striker"),
+  hero(302, 3, st(120, 9, 16, 5), kit([3, [shield(20)]], [100, [dmg(100), shield(20)]]), "earth", "tank"),
+  hero(303, 3, st(88, 11, 9, 16), kit([3, [mod(FOE, "atk", -20, 2)]], [100, [dmg(60), STUN]]), "light", "support"),
+  hero(304, 3, st(100, 16, 10, 8), kit([2, [dmg(140), mod(ME, "def", -20, 1)]], [100, [dmg(180)]]), "earth", "striker"),
+  hero(305, 3, st(96, 10, 10, 14), kit([3, [heal(15)]], [100, [heal(20), CLEANSE]]), "water", "support"),
+  hero(306, 3, st(90, 12, 9, 17), kit([3, [dmg(60), mod(ME, "atk", 20, 2)]], [100, [dmg(90), en(FOE, -40)]]), "wind", "striker"),
 ];
 
 /** Deck stock per hero on banner 1. 5★ 101 is the featured hero. */
