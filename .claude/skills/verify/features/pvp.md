@@ -1,17 +1,19 @@
-# Arena PvP duel
+# Battle: PvP duel
 
 ## Sub-features
-- Targeted challenge (opponent address) and cancel; open challenge; accept.
-- Turns: Attack, Guard, Special (once per battle); KO settles the wager; `claim_timeout` after 150 slots.
+- Challenge (optional target address), cancel, accept; open challenges list.
+- Battle stage: four ability slots (Basic, Skill, Burst, Guard) with locks (Skill shows its cooldown, Burst shows energy/cost), HP, shield and energy bars, status chips (Guarding, Stunned, Burning, ATK/DEF changes), a combat log inferred from state changes, a turn timer.
+- KO settles the wager; `claim_timeout` after 150 slots (about 60 s).
 
 ## How to get to it (user POV)
-**Arena** tab, pick your card, optionally paste an opponent address, click **Challenge with <Tier>**. The other player opens Arena, picks a card, clicks **Accept**.
+**Arena** tab: pick a hero in "Choose a fighter", click **Challenge with <hero>**. The other player opens Arena, picks a hero, clicks **Accept**. The stage appears at the top of the page for both players.
 
 ## Driving it with Playwright
-See the PvP block of `app/e2e/e2e.mjs`: both pages reload each loop, whoever shows an **Attack** button moves, until `.notice` reads Victory or Defeat.
+`.ar-pick[data-hero="<id>"]` picks a fighter. Stage: `.stage[data-battle="pvp"]`. Moves: `.slot[data-move="Basic|Skill|Burst|Guard"]` (disabled and `.locked` when unavailable). See the PvP block of `app/e2e/e2e.mjs`: both pages play Burst, else Skill, else Basic until the stage closes; the page that sent the last move shows `.ar-result` (Victory or Defeat).
 
-Proof: `08-pvp-result.png` shows Victory/Defeat; the battle account is closed and the winner's MONO rose by `2·wager − fee`.
+Proof: `10-duel-result.png`; the battle account is closed and the winner's MONO rose by `2·wager − fee`.
 
 ## Gotchas
 - PvP needs no randomness, so it fully works locally.
-- Both players need a registered record and MONO for the wager.
+- The program emits no per-move event, so the log names the move by diffing state (Guard, Skill, Burst, else Basic).
+- Both players need a registered record and MONO for the wager. `seed-v4.mjs <rpc> --duel` leaves a live duel (rival Oskar vs demo Brannoc) on a chain that has fixture heroes.

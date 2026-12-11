@@ -4,7 +4,7 @@
 import { execFileSync } from "node:child_process";
 import path from "node:path";
 import { writeFileSync } from "node:fs";
-import { ROOT, KEYS, PROGRAM_ID, PDA, ROSTER, SUPPLY, FEATURED, idl, anchor, web3, spl, BN, keypair } from "./v4.mjs";
+import { ROOT, KEYS, PROGRAM_ID, PDA, ROSTER, ENEMIES, SUPPLY, FEATURED, idl, anchor, web3, spl, BN, keypair } from "./v4.mjs";
 
 const rpc = process.argv[2] ?? "http://127.0.0.1:8899";
 const conn = new web3.Connection(rpc, "confirmed");
@@ -57,6 +57,17 @@ if (!(await exists(PDA.banner(1)))) {
   log("banner 1");
 }
 
+for (const e of ENEMIES) {
+  const h = e.hero;
+  if (!(await exists(PDA.hero(h.id)))) {
+    await program.methods.createHero(h.id, { rarity: h.rarity, stats: h.stats, kit: h.kit }).accountsStrict({ admin: admin.publicKey, config: PDA.config, hero: PDA.hero(h.id), systemProgram: web3.SystemProgram.programId }).rpc();
+  }
+  if (await exists(PDA.enemy(e.enemyId))) continue;
+  await program.methods.createEnemy(new BN(e.enemyId), h.id, e.rewardBps, new BN(e.minWager * 1_000_000), new BN(e.maxWager * 1_000_000), e.maxRarity)
+    .accountsStrict({ admin: admin.publicKey, config: PDA.config, hero: PDA.hero(h.id), enemy: PDA.enemy(e.enemyId), systemProgram: web3.SystemProgram.programId }).rpc();
+  log("enemy", e.enemyId);
+}
+
 // Demo players: registered (100 MONO starter grant), plus test USDC to buy more MONO.
 const registered = [];
 for (const kp of [demo, rival]) {
@@ -70,6 +81,21 @@ for (const kp of [demo, rival]) {
   if ((await spl.getAccount(conn, ata)).amount === 0n) await spl.mintTo(conn, admin, usdcMint, ata, admin, 1_000_000_000);
 }
 log("registered", registered.length, "players");
+
+// --duel: leave a live PvP duel (rival's Oskar vs demo's Brannoc) mid-fight, for a chain whose players own fixture heroes.
+if (process.argv.includes("--duel")) {
+  const charOf = async (owner, heroId) => (await program.account.character.all()).find((c) => c.account.owner.equals(owner.publicKey) && c.account.heroId === heroId);
+  const [theirs, mine] = [await charOf(rival, 204), await charOf(demo, 201)];
+  const battle = web3.PublicKey.findProgramAddressSync([Buffer.from("battle"), theirs.publicKey.toBuffer()], PROGRAM_ID)[0];
+  if (!theirs.account.inBattle && !mine.account.inBattle) {
+    const escrow = web3.PublicKey.findProgramAddressSync([Buffer.from("battle_escrow"), battle.toBuffer()], PROGRAM_ID)[0];
+    const mono = (k) => spl.getAssociatedTokenAddressSync(PDA.monoMint, k.publicKey);
+    const tok = spl.TOKEN_PROGRAM_ID, sys = web3.SystemProgram.programId;
+    await program.methods.createChallenge(new BN(10_000_000), null).accountsStrict({ challenger: rival.publicKey, config: PDA.config, character: theirs.publicKey, battle, escrow, monoMint: PDA.monoMint, challengerMono: mono(rival), tokenProgram: tok, systemProgram: sys }).signers([rival]).rpc();
+    await program.methods.acceptChallenge().accountsStrict({ accepter: demo.publicKey, config: PDA.config, battle, escrow, challengerChar: theirs.publicKey, challengerHero: PDA.hero(204), character: mine.publicKey, hero: PDA.hero(201), accepterMono: mono(demo), tokenProgram: tok }).signers([demo]).rpc();
+    log("duel started");
+  }
+}
 log("demo player", demo.publicKey.toBase58(), "rival", rival.publicKey.toBase58());
 writeFileSync(path.join(ROOT, "app/public/demo-player.json"), JSON.stringify({ demo: Array.from(demo.secretKey), rival: Array.from(rival.secretKey) }));
 log("done");

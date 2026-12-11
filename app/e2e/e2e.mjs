@@ -74,6 +74,54 @@ await act(b, listing.getByRole("button", { name: "Buy" }), "Buy");
 await hero(b, 103, 0).waitFor({ timeout: 15_000 });
 await shot(b, "06-bought");
 
+// PvP: demo's Seravine challenges, rival's Korrath accepts, both play the best legal move until the battle closes.
+const pick = (p, id) => p.locator(`.ar-pick[data-hero="${id}"]`).click();
+await tab(a, "Arena"); await tab(b, "Arena");
+await pick(a, 101);
+await act(a, a.getByRole("button", { name: /^Challenge with/ }), "Create challenge");
+await shot(a, "07-challenge");
+await pick(b, 102);
+await b.getByRole("button", { name: "Accept" }).waitFor({ timeout: 20_000 });
+await act(b, b.getByRole("button", { name: "Accept" }), "Accept challenge");
+for (const p of [a, b]) await p.locator('.stage[data-battle="pvp"]').waitFor({ timeout: 20_000 });
+await shot(a, "08-duel-start");
+let skillLocked = false, logged = false, finisher = null;
+for (let i = 0; i < 200 && !finisher; i++) {
+  for (const [name, p] of [["demo", a], ["rival", b]]) {
+    for (const m of ["Burst", "Skill", "Basic"]) {
+      const btn = p.locator(`.slot[data-move="${m}"]:not([disabled])`);
+      if (await btn.count()) {
+        await act(p, btn, m);
+        if (m === "Skill") skillLocked = await p.locator('.slot[data-move="Skill"]').getAttribute("class").then((c) => !!c?.includes("locked")).catch(() => false) || skillLocked;
+        break;
+      }
+    }
+    if (await p.locator(".ar-result").count()) finisher = name;
+  }
+  if (i === 2) { logged = (await a.locator(".combatlog div").count()) > 1; await shot(a, "09-duel-mid"); }
+  await a.waitForTimeout(400);
+}
+if (!finisher) throw new Error("duel never settled");
+if (!logged) throw new Error("combat log stayed empty");
+passed.push(`PvP duel settled (${finisher} sent the last move) with a combat log`);
+const verdict = await (finisher === "demo" ? a : b).locator(".ar-result").innerText();
+await shot(finisher === "demo" ? a : b, "10-duel-result");
+passed.push(`Result banner: ${verdict.split("\n")[0]}`);
+
+// PvE: Slime needs oracle randomness, so the round fails honestly and the timeout settles it.
+await a.reload(); await tab(a, "Arena");
+await pick(a, 301);
+await act(a, a.locator('.ar-enemy[data-enemy="1"]').getByRole("button", { name: "Fight" }), "Fight Slime");
+await a.locator('.stage[data-battle="pve"]').waitFor({ timeout: 20_000 });
+await shot(a, "11-pve");
+await a.locator('.slot[data-move="Basic"]').click();
+await a.locator(".status").filter({ hasText: /no Switchboard oracle/ }).waitFor({ timeout: 15_000 });
+passed.push("PvE round fails with the oracle message");
+await a.getByRole("button", { name: "Dismiss" }).last().click();
+await a.getByRole("button", { name: "Claim timeout" }).waitFor({ timeout: 150_000 });
+await act(a, a.getByRole("button", { name: "Claim timeout" }), "Claim timeout");
+await a.locator('.stage[data-battle="pve"]').waitFor({ state: "detached", timeout: 20_000 });
+
 console.log("passed:", passed.join(", "));
 if (errors.length) { console.log("errors:\n" + errors.join("\n")); process.exitCode = 1; }
 await browser.close();

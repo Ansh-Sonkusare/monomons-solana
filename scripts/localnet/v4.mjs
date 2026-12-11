@@ -75,3 +75,11 @@ export const ROSTER = [
 /** Deck stock per hero on banner 1. 5★ 101 is the featured hero. */
 export const SUPPLY = { 101: 8, 102: 12, 103: 12, 104: 12, 201: 30, 202: 30, 203: 30, 204: 30, 205: 30, 206: 30, 301: 80, 302: 80, 303: 80, 304: 80, 305: 80, 306: 80 };
 export const FEATURED = 101;
+
+/** PvE opponents: HeroDefs on no banner (ids 9xx) plus the economics `create_enemy` takes. */
+export const ENEMIES = [
+  { enemyId: 1, hero: hero(901, 3, st(100, 12, 10, 8), kit([3, [heal(15)]], [100, [dmg(120)]], [dmg(100)])), rewardBps: 5000, minWager: 5, maxWager: 20, maxRarity: R[3] },
+  { enemyId: 2, hero: hero(902, 3, st(95, 13, 9, 16), kit([2, [dmg(60), mod(FOE, "def", -20, 2)]], [100, [dmg(100), STUN]], [dmg(100)])), rewardBps: 6000, minWager: 5, maxWager: 30, maxRarity: R[4] },
+  { enemyId: 3, hero: hero(903, 4, st(150, 15, 22, 6), kit([3, [shield(25), mod(ME, "def", 40, 2)]], [80, [dmg(120), STUN]], [dmg(90), shield(5)])), rewardBps: 8000, minWager: 10, maxWager: 40, maxRarity: R[5] },
+  { enemyId: 4, hero: hero(904, 5, st(170, 22, 16, 14), kit([2, [dmg(80), dot(40, 3)]], [80, [dmg(150), dot(80, 3)]], [dmg(100)])), rewardBps: 10000, minWager: 10, maxWager: 50, maxRarity: R[5] },
+];

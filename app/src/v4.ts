@@ -23,6 +23,9 @@ export const PDA = {
   character: (pull: PublicKey, i: number) => pda(s("character"), pull.toBuffer(), Buffer.from([i])),
   pity: (banner: PublicKey, w: PublicKey) => pda(s("pity"), banner.toBuffer(), w.toBuffer()),
   player: (w: PublicKey) => pda(s("player"), w.toBuffer()),
+  enemy: (id: number) => pda(s("enemy"), u64(id)),
+  battle: (c: PublicKey) => pda(s("battle"), c.toBuffer()),
+  escrow: (b: PublicKey) => pda(s("battle_escrow"), b.toBuffer()),
   listing: (c: PublicKey) => pda(s("listing"), c.toBuffer()),
 };
 export const BANNER_ID = 1;
@@ -43,6 +46,17 @@ export type Banner = { pk: PublicKey; id: number; price: number; startTs: number
 export type Pity = { sinceFive: number; sinceFour: number; guaranteed: boolean; inFlight: PublicKey | null };
 /** A pull committed but not revealed: the randomness account it waits on and how long it has waited. */
 export type PendingPull = { pull: PublicKey; randomness: PublicKey; count: number; pulledSlot: number };
+export type Mod = { bps: number; turns: number };
+export type Side = { hp: number; shield: number; energy: number; skillCd: number; stun: number; stunImmune: boolean; guarding: boolean; dotDmg: number; dotTurns: number; atk: Mod; def: Mod };
+export type Duel = { sides: [Side, Side]; toMove: number; inExtraTurn: boolean; turns: number };
+export type Mode = "pvp" | "pve";
+export type Status = "open" | "active" | "awaitingRandomness" | "finished";
+export const MAX_TURNS = 120;
+export type Battle = {
+  pk: PublicKey; mode: Mode; status: Status; challenger: PublicKey; challengerChar: PublicKey; opponent: PublicKey; opponentChar: PublicKey;
+  target: PublicKey | null; enemy: PublicKey; wager: number; duel: Duel; deadlineSlot: number; pendingMove: string; pendingRandomness: PublicKey;
+};
+export type Enemy = { pk: PublicKey; enemyId: number; heroId: number; rewardBps: number; minWager: number; maxWager: number; maxStars: Stars };
 export type Character = { pk: PublicKey; owner: PublicKey; banner: PublicKey; heroId: number; serial: number; listed: boolean; inBattle: boolean };
 export type Listing = { pk: PublicKey; seller: PublicKey; price: number; character: Character };
 export type Config = { admin: PublicKey; treasury: PublicKey; usdcMint: PublicKey; monoPrice: number; starterGrant: number; resaleFeeBps: number; battleFeeBps: number; turnTimeoutSlots: number };
@@ -69,11 +83,17 @@ const toBanner = (pk: PublicKey, a: any): Banner => ({
   slots: a.slots.slice(0, a.slotCount).map((x: any) => ({ heroId: x.heroId, stars: ([3, 4, 5] as const)[x.rarity], supply: x.supply, minted: x.minted })),
   pending: a.pending,
 });
+const toBattle = ({ publicKey, account: a }: any): Battle => ({
+  ...a, pk: publicKey, mode: variant(a.mode), status: variant(a.status), wager: Number(a.wager) / UNIT, deadlineSlot: Number(a.deadlineSlot), pendingMove: variant(a.pendingMove),
+});
+const toEnemy = ({ publicKey, account: a }: any): Enemy => ({
+  pk: publicKey, enemyId: Number(a.enemyId), heroId: a.heroId, rewardBps: a.rewardBps, minWager: Number(a.minWager) / UNIT, maxWager: Number(a.maxWager) / UNIT, maxStars: STARS[variant(a.maxRarity)],
+});
 const toChar = ({ publicKey, account }: any): Character => ({ ...account, pk: publicKey });
 
 export type Snapshot = {
   slot: number; config: Config | null; heroes: Map<number, Hero>; banner: Banner | null; pity: Pity | null; pending: PendingPull | null;
-  characters: Map<string, Character>; mine: Character[]; listings: Listing[];
+  characters: Map<string, Character>; mine: Character[]; listings: Listing[]; enemies: Enemy[]; battles: Battle[];
   registered: boolean; sol: number; mono: number; usdc: number;
 };
 
@@ -86,8 +106,8 @@ const tokenUi = async (k: PublicKey) => {
 export async function load(me: PublicKey | null): Promise<Snapshot> {
   const configRaw = await acc.config.fetchNullable(PDA.config);
   const bannerPk = PDA.banner(BANNER_ID);
-  const [slot, heroesRaw, bannerRaw, charsRaw, listingsRaw, pityRaw] = await Promise.all([
-    connection.getSlot(), acc.heroDef.all(), acc.banner.fetchNullable(bannerPk), acc.character.all(), acc.listing.all(),
+  const [slot, heroesRaw, bannerRaw, charsRaw, listingsRaw, enemiesRaw, battlesRaw, pityRaw] = await Promise.all([
+    connection.getSlot(), acc.heroDef.all(), acc.banner.fetchNullable(bannerPk), acc.character.all(), acc.listing.all(), acc.enemy.all(), acc.battle.all(),
     me ? acc.pity.fetchNullable(PDA.pity(bannerPk, me)) : null,
   ]);
   const characters = new Map<string, Character>(charsRaw.map((c: any) => [c.publicKey.toBase58(), toChar(c)]));
@@ -105,7 +125,7 @@ export async function load(me: PublicKey | null): Promise<Snapshot> {
     banner: bannerRaw && toBanner(bannerPk, bannerRaw),
     pity,
     pending: pullRaw && pity?.inFlight ? { pull: pity.inFlight, randomness: pullRaw.randomness, count: pullRaw.count, pulledSlot: Number(pullRaw.pulledSlot) } : null,
-    characters, listings,
+    characters, listings, enemies: enemiesRaw.map(toEnemy).sort((a: Enemy, b: Enemy) => a.enemyId - b.enemyId), battles: battlesRaw.map(toBattle),
     mine: me ? [...characters.values()].filter((c) => c.owner.equals(me)) : [],
     registered: false, sol: 0, mono: 0, usdc: 0,
   };
