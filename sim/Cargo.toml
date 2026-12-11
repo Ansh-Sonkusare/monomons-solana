@@ -1,0 +1,9 @@
+[package]
+name = "pvesim"
+version = "0.1.0"
+edition = "2021"
+[dependencies]
+monomons = { path = "../programs/monomons", features = ["no-entrypoint"] }
+
+anchor-lang = "1.2.2"
+[workspace]
