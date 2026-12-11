@@ -1,0 +1,672 @@
+//! LiteSVM tests for the v4 instructions: heroes, banners, pity pulls, reveal and ability combat.
+//! Randomness is faked the way the v3 tests do it (a Switchboard-shaped account written into the SVM).
+mod common;
+
+use common::*;
+use monomons_v4::errors::MonomonsError as E;
+use monomons_v4::gacha::draw_many;
+use monomons_v4::state::*;
+use monomons_v4::types::*;
+use solana_signer::Signer;
+
+fn set_time(w: &mut World, ts: i64) {
+    let mut clock = w.svm.get_sysvar::<anchor_lang::prelude::Clock>();
+    clock.unix_timestamp = ts;
+    w.svm.set_sysvar(&clock);
+}
+
+fn five_star() -> HeroInput {
+    test_roster().into_iter().find(|(id, _)| *id == 101).unwrap().1
+}
+
+fn slot(hero_id: u16, supply: u32) -> SlotInput {
+    SlotInput { hero_id, supply }
+}
+
+// ---------- create_hero ----------
+
+#[test]
+fn create_hero_stores_the_kit_unlocked() {
+    let mut w = World::new();
+    w.create_hero(101, five_star()).unwrap();
+    let h = w.hero(101);
+    assert_eq!((h.hero_id, h.rarity, h.locked), (101, Rarity::Five, false));
+    assert_eq!(h.stats, five_star().stats);
+    assert_eq!(h.kit, five_star().kit);
+}
+
+#[test]
+fn create_hero_requires_admin() {
+    let mut w = World::new();
+    let mallory = w.wallet();
+    assert_error(w.create_hero_as(&mallory, 101, five_star()), E::NotAdmin);
+}
+
+#[test]
+fn create_hero_rejects_a_kit_outside_its_rarity_budget() {
+    let mut w = World::new();
+    let mut weak = five_star();
+    weak.rarity = Rarity::Three;
+    assert_error(w.create_hero(101, weak), E::BadAbility);
+    let mut bad = five_star();
+    bad.kit.burst.cost = 10;
+    assert_error(w.create_hero(101, bad), E::BadAbility);
+    let mut zero = five_star();
+    zero.stats.hp = 0;
+    assert_error(w.create_hero(101, zero), E::BadAbility);
+}
+
+#[test]
+fn create_hero_twice_fails() {
+    let mut w = World::new();
+    w.create_hero(101, five_star()).unwrap();
+    assert!(w.create_hero(101, five_star()).is_err());
+}
+
+// ---------- create_banner ----------
+
+#[test]
+fn create_banner_copies_rarity_and_locks_heroes() {
+    let mut w = World::new();
+    w.create_roster().unwrap();
+    w.create_banner(1, test_banner()).unwrap();
+    let b = w.banner(1);
+    assert_eq!((b.slot_count, b.featured, b.pending, b.total_supply()), (6, Some(FEATURED), 0, 204));
+    assert_eq!(b.slots()[0], HeroSlot { hero_id: 101, rarity: 2, supply: 6, minted: 0 });
+    assert_eq!(b.slots()[3].rarity, 1);
+    assert_eq!(b.slots()[5].rarity, 0);
+    assert!(w.hero(101).locked && w.hero(302).locked);
+    assert!(!w.hero(901).locked, "heroes outside the banner stay editable");
+}
+
+#[test]
+fn create_banner_requires_admin() {
+    let mut w = World::new();
+    w.create_roster().unwrap();
+    let mallory = w.wallet();
+    assert_error(w.create_banner_as(&mallory, 1, test_banner()), E::NotAdmin);
+}
+
+#[test]
+fn create_banner_rejects_an_empty_window() {
+    let mut w = World::new();
+    w.create_roster().unwrap();
+    let mut input = test_banner();
+    input.end_ts = input.start_ts;
+    assert_error(w.create_banner(1, input), E::BadWindow);
+}
+
+#[test]
+fn create_banner_rejects_bad_rosters() {
+    let mut w = World::new();
+    w.create_roster().unwrap();
+    let with = |f: &dyn Fn(&mut BannerInput)| {
+        let mut i = test_banner();
+        f(&mut i);
+        i
+    };
+    assert_error(w.create_banner(1, with(&|i| i.slots.clear())), E::BadRoster);
+    assert_error(w.create_banner(1, with(&|i| i.slots[1].hero_id = 101)), E::BadRoster);
+    assert_error(w.create_banner(1, with(&|i| i.slots[1].supply = 0)), E::BadRoster);
+    assert_error(w.create_banner(1, with(&|i| i.featured = Some(201))), E::BadRoster);
+    assert_error(w.create_banner(1, with(&|i| i.featured = Some(999))), E::BadRoster);
+    assert_error(w.create_banner(1, with(&|i| i.slots.retain(|s| s.hero_id != 201))), E::BadRoster);
+    assert_error(w.create_banner(1, with(&|i| i.slots.retain(|s| s.hero_id < 200))), E::BadRoster);
+    let admin = w.admin.insecure_clone();
+    let heroes = [hero_pda(101)];
+    assert_error(w.create_banner_with_heroes(&admin, 1, test_banner(), &heroes), E::BadRoster);
+    let too_many = with(&|i| i.slots = (0..17).map(|n| slot(100 + n, 1)).collect());
+    assert_error(w.create_banner(1, too_many), E::BadRoster);
+    assert!(w.svm.get_account(&banner_pda(1)).is_none_or(|a| a.lamports == 0), "no failed attempt left a banner");
+}
+
+#[test]
+fn create_banner_rejects_a_hero_account_that_is_not_the_slot_hero() {
+    let mut w = World::new();
+    w.create_roster().unwrap();
+    let admin = w.admin.insecure_clone();
+    let mut heroes: Vec<_> = test_banner().slots.iter().map(|s| hero_pda(s.hero_id)).collect();
+    heroes.swap(0, 1);
+    assert_error(w.create_banner_with_heroes(&admin, 1, test_banner(), &heroes), E::WrongHeroDef);
+    heroes.swap(0, 1);
+    heroes[0] = hero_pda(901);
+    assert_error(w.create_banner_with_heroes(&admin, 1, test_banner(), &heroes), E::WrongHeroDef);
+}
+
+// ---------- pull ----------
+
+#[test]
+fn single_pull_burns_reserves_and_marks_in_flight() {
+    let mut w = World::with_banner();
+    let p = w.player(0);
+    let supply = w.mono_supply();
+    let rnd = w.new_randomness();
+    w.pull(&p, 1, &rnd, 1).unwrap();
+    assert_eq!(w.mono(&p.pubkey()), GRANT - PULL_PRICE);
+    assert_eq!(w.mono_supply(), supply - PULL_PRICE);
+    assert_eq!(w.banner(1).pending, 1);
+    assert_eq!(w.pity(1, &p.pubkey()).in_flight, Some(pull_pda(&rnd)));
+    let pull = w.pull_account(&rnd);
+    assert_eq!((pull.count, pull.revealed, pull.player), (1, false, p.pubkey()));
+}
+
+#[test]
+fn ten_pull_burns_ten_prices_for_one_randomness_account() {
+    let mut w = World::with_banner();
+    let p = w.player(0);
+    let rnd = w.new_randomness();
+    w.pull(&p, 1, &rnd, 10).unwrap();
+    assert_eq!(w.mono(&p.pubkey()), GRANT - 10 * PULL_PRICE);
+    assert_eq!((w.banner(1).pending, w.pull_account(&rnd).count), (10, 10));
+}
+
+#[test]
+fn pull_count_must_be_one_or_ten() {
+    let mut w = World::with_banner();
+    let p = w.player(0);
+    for count in [0, 2, 9, 11] {
+        let rnd = w.new_randomness();
+        assert_error(w.pull(&p, 1, &rnd, count), E::BadPullCount);
+    }
+}
+
+#[test]
+fn pull_only_inside_the_banner_window() {
+    let mut w = World::with_banner();
+    let p = w.player(0);
+    set_time(&mut w, T0 - 1);
+    let rnd = w.new_randomness();
+    assert_error(w.pull(&p, 1, &rnd, 1), E::BannerNotOpen);
+    set_time(&mut w, T0 + DAY);
+    assert_error(w.pull(&p, 1, &rnd, 1), E::BannerNotOpen);
+    set_time(&mut w, T0 + DAY - 1);
+    w.pull(&p, 1, &rnd, 1).unwrap();
+}
+
+#[test]
+fn one_in_flight_pull_per_player_and_banner() {
+    let mut w = World::with_banner();
+    let p = w.player(0);
+    let first = w.new_randomness();
+    w.pull(&p, 1, &first, 1).unwrap();
+    let second = w.new_randomness();
+    assert_error(w.pull(&p, 1, &second, 1), E::PullInFlight);
+    let other = w.player(0);
+    w.pull(&other, 1, &second, 1).unwrap();
+}
+
+#[test]
+fn pull_is_refused_when_the_deck_is_reserved() {
+    let mut w = World::new();
+    w.create_roster().unwrap();
+    let mut tiny = test_banner();
+    tiny.slots = vec![slot(101, 1), slot(201, 1), slot(301, 1)];
+    w.create_banner(1, tiny).unwrap();
+    let p = w.player(0);
+    let rnd = w.new_randomness();
+    assert_error(w.pull(&p, 1, &rnd, 10), E::SoldOut);
+    w.pull(&p, 1, &rnd, 1).unwrap();
+    let q = w.player(0);
+    let other = w.new_randomness();
+    w.pull(&q, 1, &other, 1).unwrap();
+    let r = w.player(0);
+    let third = w.new_randomness();
+    w.pull(&r, 1, &third, 1).unwrap();
+    let s = w.player(0);
+    let fourth = w.new_randomness();
+    assert_error(w.pull(&s, 1, &fourth, 1), E::SoldOut);
+}
+
+#[test]
+fn pull_needs_the_mono() {
+    let mut w = World::with_banner();
+    let p = w.player(0);
+    w.pull_and_reveal(&p, 1, 10, [3; 32]);
+    assert_eq!(w.mono(&p.pubkey()), 0);
+    let rnd = w.new_randomness();
+    assert_error(w.pull(&p, 1, &rnd, 1), E::NotEnoughMono);
+}
+
+#[test]
+fn pull_rejects_randomness_that_is_already_revealed() {
+    let mut w = World::with_banner();
+    let p = w.player(0);
+    let rnd = w.new_randomness();
+    w.reveal_randomness(&rnd, [1; 32]);
+    w.warp(1);
+    assert_error(w.pull(&p, 1, &rnd, 1), E::RandomnessAlreadyRevealed);
+}
+
+// ---------- reveal ----------
+
+/// What the pure functions award for `value`, from the banner and pity as stored right now.
+fn expected(w: &World, player: &anchor_lang::prelude::Pubkey, value: [u8; 32], count: u8) -> (Vec<u16>, Vec<u32>, Banner, Pity) {
+    let mut banner = w.banner(1);
+    let mut pity = w.pity(1, player);
+    let slots_before = banner.slots().to_vec();
+    let featured = banner.featured;
+    let awards = draw_many(banner.slots_mut(), featured, &mut pity.track, &value, count);
+    let heroes = awards.iter().map(|a| slots_before[a.slot].hero_id).collect();
+    let serials = awards.iter().map(|a| a.serial).collect();
+    (heroes, serials, banner, pity)
+}
+
+#[test]
+fn reveal_a_single_pull_mints_the_drawn_hero() {
+    let mut w = World::with_banner();
+    let p = w.player(0);
+    let rnd = w.new_randomness();
+    w.pull(&p, 1, &rnd, 1).unwrap();
+    w.reveal_randomness(&rnd, value_for_roll(0));
+    let (heroes, serials, banner, pity) = expected(&w, &p.pubkey(), value_for_roll(0), 1);
+    w.reveal(&p, &p.pubkey(), 1, &rnd).unwrap();
+    let c = w.character(&character_pda(&pull_pda(&rnd), 0));
+    assert_eq!((c.hero_id, c.serial, c.owner), (heroes[0], serials[0], p.pubkey()));
+    assert_eq!((c.banner, c.listed, c.in_battle), (banner_pda(1), false, false));
+    assert_eq!(w.hero(c.hero_id).rarity, Rarity::Five, "a roll of 0 is a 5-star");
+    assert_eq!(w.banner(1).slots(), banner.slots());
+    assert_eq!(w.banner(1).pending, 0);
+    let after = w.pity(1, &p.pubkey());
+    assert_eq!((after.track, after.in_flight), (pity.track, None));
+    assert!(w.pull_account(&rnd).revealed);
+}
+
+#[test]
+fn reveal_a_ten_pull_matches_draw_many_and_keeps_serials_unique() {
+    let mut w = World::with_banner();
+    let p = w.player(0);
+    let value = [42; 32];
+    let rnd = w.new_randomness();
+    w.pull(&p, 1, &rnd, 10).unwrap();
+    w.reveal_randomness(&rnd, value);
+    let (heroes, serials, banner, pity) = expected(&w, &p.pubkey(), value, 10);
+    assert_eq!(heroes.len(), 10);
+    w.reveal(&p, &p.pubkey(), 1, &rnd).unwrap();
+    for i in 0..10u8 {
+        let c = w.character(&character_pda(&pull_pda(&rnd), i));
+        assert_eq!((c.hero_id, c.serial, c.owner), (heroes[i as usize], serials[i as usize], p.pubkey()));
+    }
+    assert_eq!(w.banner(1).slots(), banner.slots());
+    assert_eq!(w.banner(1).minted(), 10);
+    assert_eq!(w.pity(1, &p.pubkey()).track, pity.track);
+    let ranks: Vec<_> = heroes.iter().map(|h| w.hero(*h).rarity).collect();
+    assert!(ranks.iter().any(|r| *r >= Rarity::Four), "a 10-pull holds a 4-star or better");
+}
+
+#[test]
+fn anyone_can_reveal_and_the_puller_gets_the_heroes() {
+    let mut w = World::with_banner();
+    let p = w.player(0);
+    let rnd = w.new_randomness();
+    w.pull(&p, 1, &rnd, 1).unwrap();
+    w.reveal_randomness(&rnd, [9; 32]);
+    let bystander = w.wallet();
+    w.reveal(&bystander, &p.pubkey(), 1, &rnd).unwrap();
+    assert_eq!(w.character(&character_pda(&pull_pda(&rnd), 0)).owner, p.pubkey());
+}
+
+#[test]
+fn reveal_names_the_real_puller() {
+    let mut w = World::with_banner();
+    let p = w.player(0);
+    let rnd = w.new_randomness();
+    w.pull(&p, 1, &rnd, 1).unwrap();
+    w.reveal_randomness(&rnd, [9; 32]);
+    let other = w.wallet();
+    let chars = [character_pda(&pull_pda(&rnd), 0)];
+    assert_error(w.reveal_with(&other, &other.pubkey(), 1, &rnd, &chars), E::WrongPuller);
+}
+
+#[test]
+fn reveal_waits_for_the_oracle() {
+    let mut w = World::with_banner();
+    let p = w.player(0);
+    let rnd = w.new_randomness();
+    w.pull(&p, 1, &rnd, 1).unwrap();
+    w.warp(1);
+    assert_error(w.reveal(&p, &p.pubkey(), 1, &rnd), E::RandomnessNotReady);
+}
+
+#[test]
+fn reveal_twice_fails() {
+    let mut w = World::with_banner();
+    let p = w.player(0);
+    let rnd = w.pull_and_reveal(&p, 1, 1, [5; 32]);
+    let chars = [character_pda(&pull_pda(&rnd), 0)];
+    assert_error(w.reveal_with(&p, &p.pubkey(), 1, &rnd, &chars), E::AlreadyRevealed);
+}
+
+#[test]
+fn reveal_needs_exactly_the_pull_characters_in_order() {
+    let mut w = World::with_banner();
+    let p = w.player(0);
+    let rnd = w.new_randomness();
+    w.pull(&p, 1, &rnd, 10).unwrap();
+    w.reveal_randomness(&rnd, [5; 32]);
+    let pull = pull_pda(&rnd);
+    let mut chars: Vec<_> = (0..10).map(|i| character_pda(&pull, i)).collect();
+    assert_error(w.reveal_with(&p, &p.pubkey(), 1, &rnd, &chars[..9]), E::WrongCharacterAccount);
+    chars.swap(0, 1);
+    assert_error(w.reveal_with(&p, &p.pubkey(), 1, &rnd, &chars), E::WrongCharacterAccount);
+    chars.swap(0, 1);
+    chars[3] = character_pda(&pull, 99);
+    assert_error(w.reveal_with(&p, &p.pubkey(), 1, &rnd, &chars), E::WrongCharacterAccount);
+}
+
+#[test]
+fn a_prefunded_character_account_does_not_block_reveal() {
+    let mut w = World::with_banner();
+    let p = w.player(0);
+    let rnd = w.new_randomness();
+    w.pull(&p, 1, &rnd, 1).unwrap();
+    w.reveal_randomness(&rnd, [5; 32]);
+    let griefer = w.wallet();
+    let target = character_pda(&pull_pda(&rnd), 0);
+    w.svm.airdrop(&target, 1).unwrap();
+    w.reveal(&griefer, &p.pubkey(), 1, &rnd).unwrap();
+    assert_eq!(w.character(&target).owner, p.pubkey());
+}
+
+#[test]
+fn hard_pity_awards_a_five_star_on_the_ninetieth_pull() {
+    let mut w = World::with_banner();
+    let p = w.player(0);
+    let banner = banner_pda(1);
+    let mut pity = Pity { track: PityTrack { since_five: 89, since_four: 0, guaranteed: false }, in_flight: None, bump: 0 };
+    let (_, bump) = anchor_lang::prelude::Pubkey::find_program_address(&[b"pity", banner.as_ref(), p.pubkey().as_ref()], &monomons_v4::ID);
+    pity.bump = bump;
+    let mut data = vec![];
+    anchor_lang::AccountSerialize::try_serialize(&pity, &mut data).unwrap();
+    let lamports = w.svm.minimum_balance_for_rent_exemption(data.len());
+    w.svm
+        .set_account(
+            pity_pda(&banner, &p.pubkey()),
+            solana_account::Account { lamports, data, owner: monomons_v4::ID, executable: false, rent_epoch: 0 },
+        )
+        .unwrap();
+    let rnd = w.pull_and_reveal(&p, 1, 1, value_for_roll(9_999));
+    let c = w.character(&character_pda(&pull_pda(&rnd), 0));
+    assert_eq!(w.hero(c.hero_id).rarity, Rarity::Five);
+    assert_eq!(w.pity(1, &p.pubkey()).track.since_five, 0);
+}
+
+#[test]
+fn reveal_frees_the_pity_for_the_next_pull() {
+    let mut w = World::with_banner();
+    let p = w.player(0);
+    w.pull_and_reveal(&p, 1, 1, [5; 32]);
+    let rnd = w.new_randomness();
+    w.pull(&p, 1, &rnd, 1).unwrap();
+}
+
+// ---------- abandon_pull ----------
+
+#[test]
+fn abandon_waits_then_releases_supply_and_pity_without_a_refund() {
+    let mut w = World::with_banner();
+    let p = w.player(0);
+    let rnd = w.new_randomness();
+    w.pull(&p, 1, &rnd, 10).unwrap();
+    let anyone = w.wallet();
+    assert_error(w.abandon_pull(&anyone, 1, &rnd), E::NotAbandonable);
+    w.warp(monomons_v4::constants::ABANDON_SLOTS);
+    w.abandon_pull(&anyone, 1, &rnd).unwrap();
+    assert_eq!(w.banner(1).pending, 0);
+    assert_eq!(w.pity(1, &p.pubkey()).in_flight, None);
+    assert!(w.pull_account(&rnd).revealed);
+    assert_eq!(w.mono(&p.pubkey()), GRANT - 10 * PULL_PRICE, "the burned MONO is not refunded");
+    assert_eq!(w.pity(1, &p.pubkey()).track, PityTrack::default(), "pity did not advance");
+    let again = w.new_randomness();
+    w.pull(&p, 1, &again, 1).unwrap();
+}
+
+#[test]
+fn abandon_and_reveal_exclude_each_other() {
+    let mut w = World::with_banner();
+    let p = w.player(0);
+    let rnd = w.pull_and_reveal(&p, 1, 1, [5; 32]);
+    w.warp(monomons_v4::constants::ABANDON_SLOTS);
+    assert_error(w.abandon_pull(&p, 1, &rnd), E::AlreadyRevealed);
+
+    let rnd2 = w.new_randomness();
+    w.pull(&p, 1, &rnd2, 1).unwrap();
+    w.warp(monomons_v4::constants::ABANDON_SLOTS);
+    w.abandon_pull(&p, 1, &rnd2).unwrap();
+    let chars = [character_pda(&pull_pda(&rnd2), 0)];
+    assert_error(w.reveal_with(&p, &p.pubkey(), 1, &rnd2, &chars), E::AlreadyRevealed);
+}
+
+// ---------- create_enemy ----------
+
+#[test]
+fn create_enemy_locks_its_hero() {
+    let mut w = World::with_banner();
+    w.create_enemy(1, 901, 5_000, UNIT, 10 * UNIT, Rarity::Five).unwrap();
+    let e: Enemy = w.fetch(&enemy_pda(1));
+    assert_eq!((e.hero_id, e.reward_bps, e.max_rarity), (901, 5_000, Rarity::Five));
+    assert!(w.hero(901).locked);
+}
+
+#[test]
+fn create_enemy_checks_admin_and_wager_range() {
+    let mut w = World::with_banner();
+    let mallory = w.wallet();
+    assert_error(w.create_enemy_as(&mallory, 1, 901, 5_000, UNIT, 10 * UNIT, Rarity::Five), E::NotAdmin);
+    assert_error(w.create_enemy(1, 901, 5_000, 0, 10 * UNIT, Rarity::Five), E::WagerOutOfRange);
+}
+
+// ---------- PvP ----------
+
+/// Two registered players: 103 (fast) challenges 102 (slow).
+fn duel_world(wager: u64) -> (World, solana_keypair::Keypair, solana_keypair::Keypair, anchor_lang::prelude::Pubkey, anchor_lang::prelude::Pubkey) {
+    let mut w = World::with_banner();
+    let a = w.player(0);
+    let b = w.player(0);
+    let ca = w.grant_character(&a.pubkey(), 103);
+    let cb = w.grant_character(&b.pubkey(), 102);
+    w.create_challenge(&a, &ca, wager, None).unwrap();
+    w.accept_challenge(&b, &ca, &cb).unwrap();
+    (w, a, b, ca, cb)
+}
+
+#[test]
+fn accept_challenge_seeds_the_duel_from_the_heroes() {
+    let (w, a, _, ca, _) = duel_world(10 * UNIT);
+    let b = w.battle(&battle_pda(&ca));
+    assert_eq!(b.status, Status::Active);
+    assert_eq!((b.duel.sides[0].hp, b.duel.sides[1].hp), (112, 175));
+    assert_eq!(b.duel.to_move, 0, "103 has the higher speed and moves first");
+    assert_eq!(b.challenger, a.pubkey());
+    assert_eq!(w.mono(&b.challenger), GRANT - 10 * UNIT);
+}
+
+#[test]
+fn accept_challenge_with_the_wrong_hero_def_is_refused() {
+    let mut w = World::with_banner();
+    let a = w.player(0);
+    let b = w.player(0);
+    let ca = w.grant_character(&a.pubkey(), 103);
+    let cb = w.grant_character(&b.pubkey(), 102);
+    w.create_challenge(&a, &ca, UNIT, None).unwrap();
+    let battle = battle_pda(&ca);
+    let accounts = monomons_v4::accounts::AcceptChallenge {
+        accepter: b.pubkey(),
+        config: config_pda(),
+        battle,
+        escrow: escrow_pda(&battle),
+        challenger_char: ca,
+        challenger_hero: hero_pda(101),
+        character: cb,
+        hero: hero_pda(102),
+        accepter_mono: ata(&b.pubkey(), &mono_mint()),
+        token_program: anchor_spl::token::ID,
+    };
+    assert_error(w.send(&b, accounts, monomons_v4::instruction::AcceptChallenge {}), E::WrongHeroDef);
+}
+
+#[test]
+fn a_turn_applies_the_hero_basic_and_hands_over() {
+    let (mut w, a, b, ca, _) = duel_world(UNIT);
+    assert_error(w.take_turn(&b, &ca, Move::Basic), E::NotYourTurn);
+    w.take_turn(&a, &ca, Move::Basic).unwrap();
+    let duel = w.battle(&battle_pda(&ca)).duel;
+    assert_eq!(duel.sides[1].hp, 175 - 15, "28 atk against 26 def: 28 - 13");
+    assert_eq!(duel.to_move, 1);
+    assert_eq!(duel.sides[0].energy, GAIN_BASIC);
+}
+
+#[test]
+fn skill_cooldown_energy_and_extra_turn_follow_the_kit() {
+    let (mut w, a, _, ca, _) = duel_world(UNIT);
+    w.take_turn(&a, &ca, Move::Skill).unwrap();
+    let duel = w.battle(&battle_pda(&ca)).duel;
+    assert_eq!(duel.to_move, 0, "103's skill grants an extra turn");
+    assert!(duel.in_extra_turn);
+    assert_error(w.take_turn(&a, &ca, Move::Skill), E::SkillOnCooldown);
+    assert_error(w.take_turn(&a, &ca, Move::Burst), E::NotEnoughEnergy);
+    w.take_turn(&a, &ca, Move::Guard).unwrap();
+    assert_eq!(w.battle(&battle_pda(&ca)).duel.to_move, 1);
+}
+
+#[test]
+fn a_late_move_is_refused_and_the_stalled_side_loses_on_timeout() {
+    let (mut w, a, b, ca, cb) = duel_world(10 * UNIT);
+    let anyone = w.wallet();
+    assert_error(w.claim_timeout(&anyone, &ca), E::NotExpired);
+    w.warp(TIMEOUT + 1);
+    assert_error(w.take_turn(&a, &ca, Move::Basic), E::TurnExpired);
+    w.claim_timeout(&anyone, &ca).unwrap();
+    assert_eq!(w.mono(&b.pubkey()), GRANT - 10 * UNIT + 19 * UNIT, "side 0 stalled, so 102's owner takes 2w minus the 5% fee");
+    assert_eq!(w.vault_mono(), UNIT);
+    assert!(!w.character(&ca).in_battle && !w.character(&cb).in_battle);
+    assert!(!w.exists(&battle_pda(&ca)) && !w.exists(&escrow_pda(&battle_pda(&ca))));
+}
+
+#[test]
+fn a_pvp_duel_plays_to_a_ko_and_settles() {
+    let (mut w, a, b, ca, cb) = duel_world(10 * UNIT);
+    let supply = w.mono_supply();
+    for _ in 0..200 {
+        if !w.exists(&battle_pda(&ca)) {
+            break;
+        }
+        let to_move = w.battle(&battle_pda(&ca)).duel.to_move;
+        let who = if to_move == 0 { &a } else { &b };
+        w.take_turn(who, &ca, Move::Basic).unwrap();
+    }
+    assert!(!w.exists(&battle_pda(&ca)), "the battle settles and closes");
+    let total = w.mono(&a.pubkey()) + w.mono(&b.pubkey());
+    assert_eq!(total, 2 * GRANT - w.vault_mono(), "the wagers stay with the players except the vault fee");
+    assert_eq!(w.vault_mono(), UNIT);
+    assert_eq!(w.mono_supply(), supply, "battles never mint or burn");
+    assert!(!w.character(&ca).in_battle && !w.character(&cb).in_battle);
+}
+
+// ---------- PvE ----------
+
+fn pve_world() -> (World, solana_keypair::Keypair, anchor_lang::prelude::Pubkey) {
+    let mut w = World::with_banner();
+    w.create_enemy(1, 901, 5_000, UNIT, 10 * UNIT, Rarity::Five).unwrap();
+    let p = w.player(0);
+    let c = w.grant_character(&p.pubkey(), 103);
+    (w, p, c)
+}
+
+#[test]
+fn start_pve_seeds_the_duel_and_escrows_the_wager() {
+    let (mut w, p, c) = pve_world();
+    w.start_pve(&p, &c, 1, 5 * UNIT).unwrap();
+    let b = w.battle(&battle_pda(&c));
+    assert_eq!((b.mode, b.status), (Mode::Pve, Status::Active));
+    assert_eq!((b.duel.sides[0].hp, b.duel.sides[1].hp, b.duel.to_move), (112, 100, 0));
+    assert_eq!(w.mono(&p.pubkey()), GRANT - 5 * UNIT);
+    assert!(w.character(&c).in_battle);
+}
+
+#[test]
+fn start_pve_checks_wager_range_and_rarity() {
+    let (mut w, p, c) = pve_world();
+    assert_error(w.start_pve(&p, &c, 1, 11 * UNIT), E::WagerOutOfRange);
+    assert_error(w.start_pve(&p, &c, 1, UNIT - 1), E::WagerOutOfRange);
+    let admin = w.admin.insecure_clone();
+    w.create_hero(902, test_roster().into_iter().find(|(id, _)| *id == 301).unwrap().1).unwrap();
+    w.create_enemy_as(&admin, 2, 902, 5_000, UNIT, 10 * UNIT, Rarity::Four).unwrap();
+    assert_error(w.start_pve(&p, &c, 2, UNIT), E::RarityTooHigh);
+    let weak = w.grant_character(&p.pubkey(), 301);
+    w.start_pve(&p, &weak, 2, UNIT).unwrap();
+}
+
+#[test]
+fn a_pve_round_applies_the_move_then_the_enemy_vrf_move() {
+    let (mut w, p, c) = pve_world();
+    w.start_pve(&p, &c, 1, 5 * UNIT).unwrap();
+    w.pve_round(&p, &c, Move::Basic, [1; 32]).unwrap();
+    let b = w.battle(&battle_pda(&c));
+    assert_eq!(b.status, Status::Active);
+    assert_eq!(b.duel.sides[1].hp, 100 - (28 - 5), "103's basic against 10 def");
+    assert!(b.duel.turns >= 2, "the enemy answered");
+    assert_eq!(b.pending_randomness, anchor_lang::prelude::Pubkey::default());
+}
+
+#[test]
+fn commit_checks_the_move_resources_and_the_player() {
+    let (mut w, p, c) = pve_world();
+    w.start_pve(&p, &c, 1, UNIT).unwrap();
+    let rnd = w.new_randomness();
+    assert_error(w.commit_pve_turn(&p, &c, Move::Burst, &rnd), E::NotEnoughEnergy);
+    let other = w.player(0);
+    assert_error(w.commit_pve_turn(&other, &c, Move::Basic, &rnd), E::NotYourTurn);
+    w.reveal_randomness(&rnd, [1; 32]);
+    w.warp(1);
+    assert_error(w.commit_pve_turn(&p, &c, Move::Basic, &rnd), E::RandomnessAlreadyRevealed);
+    let fresh = w.new_randomness();
+    w.commit_pve_turn(&p, &c, Move::Basic, &fresh).unwrap();
+    assert_eq!(w.battle(&battle_pda(&c)).status, Status::AwaitingRandomness);
+}
+
+#[test]
+fn resolve_needs_a_commit_the_right_randomness_and_a_reveal() {
+    let (mut w, p, c) = pve_world();
+    w.start_pve(&p, &c, 1, UNIT).unwrap();
+    let rnd = w.new_randomness();
+    assert_error(w.resolve_pve_turn(&p, &c, &rnd), E::WrongRandomness);
+    w.commit_pve_turn(&p, &c, Move::Basic, &rnd).unwrap();
+    let wrong = w.new_randomness();
+    w.reveal_randomness(&wrong, [1; 32]);
+    assert_error(w.resolve_pve_turn(&p, &c, &wrong), E::WrongRandomness);
+    assert_error(w.resolve_pve_turn(&p, &c, &rnd), E::RandomnessNotReady);
+    w.reveal_randomness(&rnd, [1; 32]);
+    let anyone = w.wallet();
+    w.resolve_pve_turn(&anyone, &c, &rnd).unwrap();
+    assert_error(w.resolve_pve_turn(&anyone, &c, &rnd), E::NotAwaitingRandomness);
+}
+
+#[test]
+fn a_pve_win_returns_the_wager_and_closes_everything() {
+    let (mut w, p, c) = pve_world();
+    let supply = w.mono_supply();
+    w.start_pve(&p, &c, 1, 5 * UNIT).unwrap();
+    for round in 0..60u8 {
+        if !w.exists(&battle_pda(&c)) {
+            break;
+        }
+        w.pve_round(&p, &c, Move::Basic, [round; 32]).unwrap();
+    }
+    assert!(!w.exists(&battle_pda(&c)));
+    assert!(!w.character(&c).in_battle);
+    assert_eq!(w.mono_supply(), supply, "battles never mint or burn");
+    let mono = w.mono(&p.pubkey());
+    assert!(mono == GRANT || mono == GRANT - 5 * UNIT, "the vault was empty: a win only returns the wager");
+}
+
+#[test]
+fn a_stalled_pve_battle_is_lost_on_timeout() {
+    let (mut w, p, c) = pve_world();
+    w.start_pve(&p, &c, 1, 5 * UNIT).unwrap();
+    let anyone = w.wallet();
+    w.warp(TIMEOUT + 1);
+    w.claim_timeout(&anyone, &c).unwrap();
+    assert_eq!(w.vault_mono(), 5 * UNIT);
+    assert_eq!(w.mono(&p.pubkey()), GRANT - 5 * UNIT);
+    assert!(!w.character(&c).in_battle);
+}
