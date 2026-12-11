@@ -579,3 +579,9 @@ Rejected:
 - 3★ creatures use the same style at companion scale.
 - The UI shows them in a gold-framed navy card, as in the reference. The frame colour can be keyed to rarity (gold 5★, violet 4★, steel 3★).
 - Art and metadata (name, class, element, weapon, lore) stay off-chain, keyed by `hero_id`. On-chain data is only numbers.
+
+## 9. Randomness source (decided 2026-12-12)
+
+- **Now: SlotHashes.** Pulls and PvE use the SlotHashes sysvar (`sha256(slot_hash || pull/battle address)` at a target slot after the commit). No oracle and no request fee; players pay only normal transaction fees. The app reveals right after the target slot, and a pull nobody reveals before the hash leaves SlotHashes is forfeited (MONO stays burned, stock returns to the banner), so skipping a bad result never pays. Built and tested on v3 branch `devnet-rng`; v4 keeps randomness behind `randomness::commit` / `randomness::value`, so the same source drops in.
+- **Known weakness, stated in the README:** the leader of the target slot could in theory try to influence that slot's hash. Acceptable for devnet and the capstone; not for mainnet stakes.
+- **Later: evaluate a VRF oracle** (MagicBlock VRF, ORAO VRF; Switchboard if its devnet oracle returns) before any mainnet launch. Check devnet liveness, per-request fee and latency; switching replaces only the randomness module.
