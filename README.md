@@ -6,6 +6,9 @@ Turbin3 Q4 2026 Builders Cohort capstone, Collectibles track. The spec is in [CL
 
 Program ID: `CSYXJneXt8EAQbhrj5bv14WjHKb3bHF7BLQTgY6NhtSG`
 
+
+Project status, decisions and next steps are in [`docs/STATUS.md`](docs/STATUS.md). The UI design is in [`docs/design/`](docs/design). Devnet keys are in [`keys/devnet/`](keys/devnet) and are for devnet only.
+
 ## Instructions
 
 | IX | Instruction | What it does |

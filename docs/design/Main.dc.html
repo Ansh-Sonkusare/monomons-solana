@@ -1,0 +1,149 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Banner pull and reveal</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;500&amp;display=swap">
+<style>
+body{margin:0;background:#071116}
+a{color:#6EF0D2}a:hover{color:#A8F7E6}
+button,input{font:inherit}
+button{cursor:pointer;transition:filter .12s,background .12s}
+button:hover:not(:disabled){filter:brightness(1.12)}
+button:disabled{opacity:.45;cursor:not-allowed}
+:focus-visible{outline:2px solid #6EF0D2;outline-offset:2px}
+</style>
+</helmet>
+<div style="min-height: 900px; background: #071116; color: #E6F2F0; font-family: Inter, system-ui, sans-serif; font-size: 14px; line-height: 1.45">
+<header style="display: flex; flex-wrap: wrap; align-items: center; gap: 8px 28px; padding: 0 24px; border-bottom: 1px solid #1C333B; background: #071116">
+<div style="display: flex; align-items: center; gap: 10px; padding: 14px 0; font-weight: 700; font-size: 17px; letter-spacing: -0.01em"><svg width="22" height="22" viewBox="0 0 12 12" shape-rendering="crispEdges" aria-hidden="true"><path d="M4 2h4v1h-4zM3 3h6v1h-6zM2 4h8v1h-8zM2 5h8v1h-8zM1 6h10v1h-10zM1 7h10v1h-10zM0 8h12v1h-12zM0 9h12v1h-12zM0 10h12v1h-12z" fill="#6EF0D2"></path><path d="M4 5h1v1h-1zM7 5h1v1h-1zM4 6h1v1h-1zM7 6h1v1h-1zM5 8h2v1h-2z" fill="#071116"></path></svg>Monomons</div>
+<nav aria-label="Main" style="display: flex; gap: 22px; flex: 1 1 auto"><a href="Main.dc.html" aria-current="page" style="padding: 18px 2px; color: #E6F2F0; text-decoration: none; font-weight: 600; font-size: 14px; border-bottom: 2px solid #6EF0D2">Banner</a><a href="Collection.dc.html" style="padding: 18px 2px; color: #8BA3A8; text-decoration: none; font-weight: 500; font-size: 14px; border-bottom: 2px solid transparent">Market</a><a href="Arena.dc.html" style="padding: 18px 2px; color: #8BA3A8; text-decoration: none; font-weight: 500; font-size: 14px; border-bottom: 2px solid transparent">Arena</a><a href="Wallet.dc.html" style="padding: 18px 2px; color: #8BA3A8; text-decoration: none; font-weight: 500; font-size: 14px; border-bottom: 2px solid transparent">Wallet</a></nav>
+<div style="display: flex; align-items: center; gap: 10px; padding: 10px 0">
+<span style="display: flex; flex-direction: column; align-items: flex-end; gap: 2px"><span style="font-size: 12px; color: #8BA3A8; font-weight: 500">MONO balance</span><span style="font-family: 'JetBrains Mono', monospace; font-variant-numeric: tabular-nums; font-size: 14px">{{balance}}</span></span>
+<span style="height: 32px; width: 1px; background: #1C333B"></span>
+<span style="display: flex; align-items: center; gap: 8px; padding: 8px 12px; border: 1px solid #1C333B; border-radius: 6px; font-family: 'JetBrains Mono', monospace; font-variant-numeric: tabular-nums; font-size: 13px; color: #E6F2F0"><span style="width: 8px; height: 8px; border-radius: 99px; background: #3DD68C"></span>7xKX…9fQ2</span>
+</div>
+</header>
+<div style="display: flex; flex-wrap: wrap; align-items: center; gap: 14px 0; padding: 14px 24px; border-bottom: 1px solid #1C333B">
+<div style="display: flex; align-items: center; gap: 12px; padding-right: 20px">
+<h1 style="margin: 0; font-size: 20px; font-weight: 700; letter-spacing: -0.01em">Genesis Banner</h1>
+<span style="padding: 3px 8px; border-radius: 4px; background: #10242B; color: #6EF0D2; font-size: 12px; font-weight: 600">#1 · Fixed supply</span>
+</div>
+<div style="display: flex; flex-direction: column; gap: 2px; padding: 0 20px; border-left: 1px solid #1C333B"><span style="font-size: 12px; color: #8BA3A8; font-weight: 500">Pull price</span><span style="font-family: 'JetBrains Mono', monospace; font-variant-numeric: tabular-nums; font-size: 15px; color: #E6F2F0">10 MONO</span></div><div style="display: flex; flex-direction: column; gap: 2px; padding: 0 20px; border-left: 1px solid #1C333B"><span style="font-size: 12px; color: #8BA3A8; font-weight: 500">Minted</span><span style="font-family: 'JetBrains Mono', monospace; font-variant-numeric: tabular-nums; font-size: 15px; color: #E6F2F0">642 / 1,000</span></div><div style="display: flex; flex-direction: column; gap: 2px; padding: 0 20px; border-left: 1px solid #1C333B"><span style="font-size: 12px; color: #8BA3A8; font-weight: 500">Pending</span><span style="font-family: 'JetBrains Mono', monospace; font-variant-numeric: tabular-nums; font-size: 15px; color: #E6F2F0">3</span></div><div style="display: flex; flex-direction: column; gap: 2px; padding: 0 20px; border-left: 1px solid #1C333B"><span style="font-size: 12px; color: #8BA3A8; font-weight: 500">Left</span><span style="font-family: 'JetBrains Mono', monospace; font-variant-numeric: tabular-nums; font-size: 15px; color: #3DD68C">355</span></div><div style="display: flex; flex-direction: column; gap: 2px; padding: 0 20px; border-left: 1px solid #1C333B"><span style="font-size: 12px; color: #8BA3A8; font-weight: 500">Randomness</span><span style="font-family: 'JetBrains Mono', monospace; font-variant-numeric: tabular-nums; font-size: 15px; color: #E6F2F0">Switchboard VRF</span></div>
+</div>
+
+<main style="display: flex; flex-wrap: wrap; gap: 16px; padding: 16px 24px 32px">
+<section style="flex: 1 1 320px; min-width: 0; background: #0C1B21; border: 1px solid #1C333B; border-radius: 8px; display: flex; flex-direction: column">
+<div style="display: flex; justify-content: space-between; align-items: center; padding: 14px 16px; border-bottom: 1px solid #1C333B"><h2 style="margin: 0; font-size: 14px; font-weight: 600; color: #E6F2F0">Drop table</h2><span style="font-size: 12px; color: #8BA3A8; font-weight: 500">Roll 0–9,999 bps</span></div>
+<div style="display: grid; grid-template-columns: minmax(0, 1fr) 56px 92px; gap: 8px; padding: 10px 16px; font-size: 12px; color: #8BA3A8; font-weight: 500"><span>Tier</span><span style="text-align: right">Odds</span><span style="text-align: right">Minted</span></div>
+<sc-for list="{{tiers}}" as="t" hint-placeholder-count="4">
+<div style="display: flex; flex-direction: column; gap: 8px; padding: 12px 16px; border-top: 1px solid #1C333B">
+<div style="display: grid; grid-template-columns: minmax(0, 1fr) 56px 92px; gap: 8px; align-items: center">
+<span style="display: flex; align-items: center; gap: 10px; font-weight: 600; color: {{t.color}}"><svg width="22" height="22" viewBox="0 0 12 12" shape-rendering="crispEdges" aria-hidden="true"><path d="{{t.sp.b}}" fill="{{t.color}}"></path><path d="{{t.sp.s}}" fill="#000000" fill-opacity="0.3"></path><path d="{{t.sp.w}}" fill="#FFFFFF" fill-opacity="0.8"></path><path d="{{t.sp.e}}" fill="#071116"></path></svg>{{t.name}}</span>
+<span style="font-family: 'JetBrains Mono', monospace; font-variant-numeric: tabular-nums; text-align: right">{{t.odds}}</span>
+<span style="font-family: 'JetBrains Mono', monospace; font-variant-numeric: tabular-nums; text-align: right; color: #8BA3A8">{{t.minted}}/{{t.supply}}</span>
+</div>
+<div style="height: 4px; border-radius: 99px; background: #10242B; overflow: hidden"><div style="height: 100%; width: {{t.pct}}; background: {{t.color}}; border-radius: 99px"></div></div>
+</div>
+</sc-for>
+<p style="margin: auto 0 0; padding: 14px 16px; border-top: 1px solid #1C333B; font-size: 13px; color: #8BA3A8">A sold-out tier falls to the nearest lower tier with stock, then the nearest higher one.</p>
+</section>
+
+<section style="flex: 2 1 420px; min-width: 0; background: #0C1B21; border: 1px solid #1C333B; border-radius: 8px; display: flex; flex-direction: column">
+<div style="display: flex; justify-content: space-between; align-items: center; padding: 14px 16px; border-bottom: 1px solid #1C333B"><h2 style="margin: 0; font-size: 14px; font-weight: 600; color: #E6F2F0">Pull</h2><span style="font-family: 'JetBrains Mono', monospace; font-variant-numeric: tabular-nums; font-size: 13px; color: #8BA3A8">{{phaseLabel}}</span></div>
+<div style="padding: 20px; display: flex; flex-wrap: wrap; gap: 24px; align-items: stretch">
+<div style="flex: 1 1 220px; min-height: 300px; border-radius: 8px; background: #071116; border: 1px solid {{cardRing}}; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 16px; padding: 20px; text-align: center">
+<sc-if value="{{isRevealed}}" hint-placeholder-val="{{ false }}">
+<span style="padding: 3px 10px; border-radius: 4px; background: #0E2A3D; color: #5AB8FF; font-size: 12px; font-weight: 700; letter-spacing: 0.06em">RARE</span>
+<svg width="150" height="150" viewBox="0 0 12 12" shape-rendering="crispEdges" aria-hidden="true"><path d="{{rare.b}}" fill="{{rareColor}}"></path><path d="{{rare.s}}" fill="#000000" fill-opacity="0.3"></path><path d="{{rare.w}}" fill="#FFFFFF" fill-opacity="0.8"></path><path d="{{rare.e}}" fill="#071116"></path></svg>
+<span style="font-family: 'JetBrains Mono', monospace; font-variant-numeric: tabular-nums; font-size: 12px; color: #8BA3A8">roll 8,512 · character 9Rt2…Lk8w</span>
+</sc-if>
+<sc-if value="{{notRevealed}}" hint-placeholder-val="{{ true }}">
+<svg width="96" height="96" viewBox="0 0 12 12" shape-rendering="crispEdges" aria-hidden="true"><path d="{{mystery.b}}" fill="{{mysteryColor}}"></path><path d="{{mystery.s}}" fill="#000000" fill-opacity="0.3"></path><path d="{{mystery.w}}" fill="#FFFFFF" fill-opacity="0.8"></path><path d="{{mystery.e}}" fill="#071116"></path></svg>
+<span style="color: #8BA3A8; max-width: 220px">{{cardText}}</span>
+</sc-if>
+</div>
+<div style="flex: 1 1 220px; display: flex; flex-direction: column; gap: 14px">
+<div style="display: flex; flex-direction: column; gap: 10px">
+<sc-for list="{{stats}}" as="s" hint-placeholder-count="4">
+<div style="display: grid; grid-template-columns: 40px minmax(0, 1fr) 36px; gap: 10px; align-items: center">
+<span style="font-size: 12px; color: #8BA3A8; font-weight: 500">{{s.k}}</span><div style="height: 6px; border-radius: 99px; background: #10242B; overflow: hidden"><div style="height: 100%; width: {{s.pct}}; background: {{s.color}}; border-radius: 99px"></div></div><span style="font-family: 'JetBrains Mono', monospace; font-variant-numeric: tabular-nums; text-align: right">{{s.v}}</span>
+</div>
+</sc-for>
+</div>
+<div style="display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 6px 12px; padding: 12px; border-radius: 6px; background: #071116; font-family: 'JetBrains Mono', monospace; font-variant-numeric: tabular-nums; font-size: 13px">
+<span style="color: #8BA3A8">Cost</span><span>10.00 MONO</span>
+<span style="color: #8BA3A8">Burned on pull</span><span style="color: #F0616D">−10.00</span>
+<span style="color: #8BA3A8">Balance after</span><span>{{after}}</span>
+</div>
+<sc-if value="{{isIdle}}" hint-placeholder-val="{{ true }}"><button type="button" onClick="{{pull}}" style="min-height: 44px; padding: 0 16px; border: 0; border-radius: 6px; background: #6EF0D2; color: #04221C; font-weight: 600; font-size: 14px; min-height: 48px">Pull for 10 MONO</button></sc-if>
+<sc-if value="{{isPending}}" hint-placeholder-val="{{ false }}"><button type="button" onClick="{{reveal}}" style="min-height: 44px; padding: 0 16px; border: 0; border-radius: 6px; background: #6EF0D2; color: #04221C; font-weight: 600; font-size: 14px; min-height: 48px">Reveal</button></sc-if>
+<sc-if value="{{isRevealed}}" hint-placeholder-val="{{ false }}"><div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px"><a href="Collection.dc.html" style="min-height: 40px; padding: 0 14px; border: 1px solid #1C333B; border-radius: 6px; background: transparent; color: #E6F2F0; font-weight: 500; font-size: 13px; min-height: 48px; display: flex; align-items: center; justify-content: center; text-decoration: none">View in market</a><button type="button" onClick="{{pull}}" style="min-height: 44px; padding: 0 16px; border: 0; border-radius: 6px; background: #6EF0D2; color: #04221C; font-weight: 600; font-size: 14px; min-height: 48px">Pull again</button></div></sc-if>
+<p style="margin: 0; font-size: 12px; color: #8BA3A8">Stats roll once at reveal from the same VRF value, inside the awarded tier's range.</p>
+</div>
+</div>
+</section>
+
+<section style="flex: 1 1 300px; min-width: 0; display: flex; flex-direction: column; gap: 16px">
+<div style="background: #0C1B21; border: 1px solid #1C333B; border-radius: 8px">
+<div style="display: flex; justify-content: space-between; align-items: center; padding: 14px 16px; border-bottom: 1px solid #1C333B"><h2 style="margin: 0; font-size: 14px; font-weight: 600; color: #E6F2F0">Awaiting reveal</h2><span style="font-size: 12px; color: #8BA3A8; font-weight: 500">Anyone can reveal</span></div>
+<sc-for list="{{pending}}" as="p" hint-placeholder-count="2">
+<div style="display: flex; align-items: center; gap: 10px; padding: 12px 16px; border-top: 1px solid #1C333B">
+<span style="flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 2px"><span style="font-family: 'JetBrains Mono', monospace; font-variant-numeric: tabular-nums; font-size: 13px">{{p.pull}}</span><span style="font-size: 12px; color: {{p.color}}">{{p.state}}</span></span>
+<button type="button" disabled="{{p.wait}}" style="min-height: 40px; padding: 0 14px; border: 1px solid #1C333B; border-radius: 6px; background: transparent; color: #E6F2F0; font-weight: 500; font-size: 13px">Reveal</button>
+</div>
+</sc-for>
+</div>
+<div style="background: #0C1B21; border: 1px solid #1C333B; border-radius: 8px">
+<div style="display: flex; justify-content: space-between; align-items: center; padding: 14px 16px; border-bottom: 1px solid #1C333B"><h2 style="margin: 0; font-size: 14px; font-weight: 600; color: #E6F2F0">Recent reveals</h2><span style="font-size: 12px; color: #8BA3A8; font-weight: 500">Banner #1</span></div>
+<div style="display: grid; grid-template-columns: minmax(0, 1fr) 84px 56px; gap: 8px; padding: 8px 16px; font-size: 12px; color: #8BA3A8; font-weight: 500"><span>Owner</span><span>Tier</span><span style="text-align: right">Roll</span></div>
+<sc-for list="{{tape}}" as="r" hint-placeholder-count="6">
+<div style="display: grid; grid-template-columns: minmax(0, 1fr) 84px 56px; gap: 8px; padding: 6px 16px; font-family: 'JetBrains Mono', monospace; font-variant-numeric: tabular-nums; font-size: 13px">
+<span style="color: #8BA3A8">{{r.who}}</span><span style="color: {{r.color}}; font-family: Inter, sans-serif; font-weight: 600">{{r.tier}}</span><span style="text-align: right">{{r.roll}}</span>
+</div>
+</sc-for>
+<div style="height: 8px"></div>
+</div>
+</section>
+</main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1280,"height":900}}'>
+const SP = {"common": {"b": "M4 2h4v1h-4zM3 3h6v1h-6zM2 4h8v1h-8zM2 5h8v1h-8zM1 6h10v1h-10zM1 7h10v1h-10zM0 8h12v1h-12zM0 9h12v1h-12zM0 10h12v1h-12z", "e": "M4 5h1v1h-1zM7 5h1v1h-1zM4 6h1v1h-1zM7 6h1v1h-1zM5 8h2v1h-2z", "w": "M4 3h1v1h-1zM3 4h1v1h-1z", "s": "M1 9h1v1h-1zM10 9h1v1h-1zM0 10h12v1h-12z"}, "rare": {"b": "M1 0h1v1h-1zM10 0h1v1h-1zM1 1h2v1h-2zM9 1h2v1h-2zM1 2h3v1h-3zM8 2h3v1h-3zM1 3h10v1h-10zM0 4h12v1h-12zM0 5h12v1h-12zM0 6h12v1h-12zM1 7h10v1h-10zM2 8h8v1h-8zM2 9h8v1h-8zM2 10h2v1h-2zM8 10h2v1h-2zM2 11h2v1h-2zM8 11h2v1h-2z", "e": "M3 5h1v1h-1zM8 5h1v1h-1zM3 6h1v1h-1zM8 6h1v1h-1zM5 7h2v1h-2z", "w": "M2 2h1v1h-1zM2 4h1v1h-1z", "s": "M3 9h1v1h-1zM8 9h1v1h-1zM3 10h1v1h-1zM8 10h1v1h-1zM2 11h2v1h-2zM8 11h2v1h-2z"}, "epic": {"b": "M0 0h1v1h-1zM11 0h1v1h-1zM0 1h2v1h-2zM10 1h2v1h-2zM1 2h2v1h-2zM4 2h4v1h-4zM9 2h2v1h-2zM2 3h8v1h-8zM1 4h10v1h-10zM1 5h10v1h-10zM1 6h10v1h-10zM1 7h10v1h-10zM2 8h8v1h-8zM1 9h10v1h-10zM0 10h2v1h-2zM3 10h6v1h-6zM10 10h2v1h-2zM0 11h1v1h-1zM4 11h1v1h-1zM7 11h1v1h-1zM11 11h1v1h-1z", "e": "M3 5h2v1h-2zM7 5h2v1h-2zM3 6h2v1h-2zM7 6h2v1h-2zM5 8h2v1h-2z", "w": "M2 4h1v1h-1z", "s": "M4 10h1v1h-1zM7 10h1v1h-1zM4 11h1v1h-1zM7 11h1v1h-1z"}, "legendary": {"b": "M2 0h1v1h-1zM9 0h1v1h-1zM2 1h2v1h-2zM8 1h2v1h-2zM3 2h6v1h-6zM2 3h9v1h-9zM1 4h11v1h-11zM1 5h11v1h-11zM1 6h11v1h-11zM0 7h12v1h-12zM0 8h12v1h-12zM1 9h10v1h-10zM2 10h8v1h-8zM3 11h2v1h-2zM7 11h2v1h-2z", "e": "M4 5h1v1h-1zM9 5h1v1h-1zM4 6h1v1h-1zM9 6h1v1h-1zM2 8h1v1h-1zM9 8h1v1h-1zM3 9h6v1h-6z", "w": "M3 3h1v1h-1zM2 4h1v1h-1z", "s": "M3 11h2v1h-2zM7 11h2v1h-2z"}, "golem": {"b": "M3 0h6v1h-6zM2 1h8v1h-8zM2 2h8v1h-8zM2 3h8v1h-8zM0 4h12v1h-12zM0 5h12v1h-12zM0 6h12v1h-12zM0 7h12v1h-12zM1 8h10v1h-10zM1 9h3v1h-3zM8 9h3v1h-3zM1 10h3v1h-3zM8 10h3v1h-3zM0 11h4v1h-4zM8 11h4v1h-4z", "e": "M3 2h2v1h-2zM7 2h2v1h-2zM4 6h4v1h-4z", "w": "", "s": "M1 5h1v1h-1zM10 5h1v1h-1zM1 6h1v1h-1zM10 6h1v1h-1zM0 11h4v1h-4zM8 11h4v1h-4z"}, "mystery": {"b": "M4 0h4v1h-4zM3 1h6v1h-6zM2 2h2v1h-2zM8 2h2v1h-2zM2 3h2v1h-2zM8 3h2v1h-2zM8 4h2v1h-2zM7 5h2v1h-2zM6 6h2v1h-2zM5 7h2v1h-2zM5 8h2v1h-2zM5 10h2v1h-2zM5 11h2v1h-2z", "e": "", "w": "", "s": ""}};
+const TIER = { Common: ['#B7C4C8', 'common'], Rare: ['#5AB8FF', 'rare'], Epic: ['#B98CFF', 'epic'], Legendary: ['#F5B94A', 'legendary'] };
+class Component extends DCLogic {
+  constructor(props) { super(props); this.state = { phase: 'idle', balance: 100 }; }
+  renderVals() {
+    const phase = this.state.phase;
+    const revealed = phase === 'revealed';
+    const tiers = [['Common', '70%', 471, 700], ['Rare', '20%', 128, 200], ['Epic', '8%', 37, 80], ['Legendary', '2%', 6, 20]]
+      .map(([n, odds, minted, supply]) => ({ name: n, odds, minted, supply, color: TIER[n][0], sp: SP[TIER[n][1]], pct: Math.round((minted / supply) * 100) + '%' }));
+    const stats = [['HP', 104, 150], ['ATK', 15, 24], ['DEF', 12, 19], ['SPD', 11, 19]]
+      .map(([k, v, max]) => ({ k, v: revealed ? v : '–', pct: revealed ? Math.round((v / max) * 100) + '%' : '0%', color: '#5AB8FF' }));
+    const tape = [['9pLm…c2Vt', 'Common', '3,410'], ['Bq7r…x9Lm', 'Epic', '9,212'], ['4sWe…Pp0A', 'Common', '1,087'], ['Zt4e…0fNa', 'Rare', '7,754'], ['Hk3a…2mQe', 'Legendary', '9,903'], ['9pLm…c2Vt', 'Common', '5,561']]
+      .map(([who, t, roll]) => ({ who, tier: t, roll, color: TIER[t][0] }));
+    const bal = this.state.balance;
+    return {
+      tiers, stats, tape,
+      pending: [{ pull: '3Fq8…a1Rz', state: 'Oracle ready', color: '#3DD68C', wait: false }, { pull: 'Hn2d…77Kq', state: 'Waiting for oracle', color: '#8BA3A8', wait: true }],
+      balance: bal.toFixed(2),
+      after: (phase === 'idle' ? bal - 10 : bal).toFixed(2),
+      isIdle: phase === 'idle', isPending: phase === 'pending', isRevealed: revealed, notRevealed: !revealed,
+      phaseLabel: { idle: 'Ready', pending: 'Pending · seed slot 318,442,019', revealed: 'Revealed' }[phase],
+      cardText: phase === 'idle' ? 'Pull to reserve a character. The oracle decides its tier.' : '10 MONO burned. Waiting for the oracle to reveal.',
+      cardRing: revealed ? '#5AB8FF' : phase === 'pending' ? '#6EF0D2' : '#1C333B',
+      mystery: SP.mystery, mysteryColor: phase === 'pending' ? '#6EF0D2' : '#1C333B',
+      rare: SP.rare, rareColor: '#5AB8FF',
+      pull: () => this.setState({ phase: 'pending', balance: Math.max(0, bal - 10) }),
+      reveal: () => this.setState({ phase: 'revealed' }),
+    };
+  }
+}
+</script>
+</body>
+</html>

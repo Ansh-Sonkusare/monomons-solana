@@ -1,0 +1,9 @@
+{"v":3,"createdOnFiles":{"v":1,"at":"2026-12-11T15:20:00Z"},"title":"Monomons UI","launch":{"view":"canvas"},"pages":[],
+"boards":{
+"Main.dc.html":{"x":0,"y":0,"w":1280,"h":980,"title":"Banner: pull and reveal","expand":"fill","is_interactive":true},
+"Collection.dc.html":{"x":1360,"y":0,"w":1280,"h":980,"title":"Collection and marketplace","expand":"fill","is_interactive":true},
+"Arena.dc.html":{"x":2720,"y":0,"w":1280,"h":980,"title":"Battle arena","expand":"fill","is_interactive":true},
+"Wallet.dc.html":{"x":4080,"y":0,"w":1280,"h":980,"title":"Wallet and MONO shop","expand":"fill","is_interactive":true}},
+"order":["Main.dc.html","Collection.dc.html","Arena.dc.html","Wallet.dc.html"],
+"notes":{"flows":{"x":0,"y":-300,"text":"Monomons: own what you pull","kind":"title1","maxW":5360}},
+"designSystems":[]}

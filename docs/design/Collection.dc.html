@@ -1,0 +1,165 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Collection and marketplace</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;500&amp;display=swap">
+<style>
+body{margin:0;background:#071116}
+a{color:#6EF0D2}a:hover{color:#A8F7E6}
+button,input{font:inherit}
+button{cursor:pointer;transition:filter .12s,background .12s}
+button:hover:not(:disabled){filter:brightness(1.12)}
+button:disabled{opacity:.45;cursor:not-allowed}
+:focus-visible{outline:2px solid #6EF0D2;outline-offset:2px}
+</style>
+</helmet>
+<div style="min-height: 900px; background: #071116; color: #E6F2F0; font-family: Inter, system-ui, sans-serif; font-size: 14px; line-height: 1.45">
+<header style="display: flex; flex-wrap: wrap; align-items: center; gap: 8px 28px; padding: 0 24px; border-bottom: 1px solid #1C333B; background: #071116">
+<div style="display: flex; align-items: center; gap: 10px; padding: 14px 0; font-weight: 700; font-size: 17px; letter-spacing: -0.01em"><svg width="22" height="22" viewBox="0 0 12 12" shape-rendering="crispEdges" aria-hidden="true"><path d="M4 2h4v1h-4zM3 3h6v1h-6zM2 4h8v1h-8zM2 5h8v1h-8zM1 6h10v1h-10zM1 7h10v1h-10zM0 8h12v1h-12zM0 9h12v1h-12zM0 10h12v1h-12z" fill="#6EF0D2"></path><path d="M4 5h1v1h-1zM7 5h1v1h-1zM4 6h1v1h-1zM7 6h1v1h-1zM5 8h2v1h-2z" fill="#071116"></path></svg>Monomons</div>
+<nav aria-label="Main" style="display: flex; gap: 22px; flex: 1 1 auto"><a href="Main.dc.html" style="padding: 18px 2px; color: #8BA3A8; text-decoration: none; font-weight: 500; font-size: 14px; border-bottom: 2px solid transparent">Banner</a><a href="Collection.dc.html" aria-current="page" style="padding: 18px 2px; color: #E6F2F0; text-decoration: none; font-weight: 600; font-size: 14px; border-bottom: 2px solid #6EF0D2">Market</a><a href="Arena.dc.html" style="padding: 18px 2px; color: #8BA3A8; text-decoration: none; font-weight: 500; font-size: 14px; border-bottom: 2px solid transparent">Arena</a><a href="Wallet.dc.html" style="padding: 18px 2px; color: #8BA3A8; text-decoration: none; font-weight: 500; font-size: 14px; border-bottom: 2px solid transparent">Wallet</a></nav>
+<div style="display: flex; align-items: center; gap: 10px; padding: 10px 0">
+<span style="display: flex; flex-direction: column; align-items: flex-end; gap: 2px"><span style="font-size: 12px; color: #8BA3A8; font-weight: 500">MONO balance</span><span style="font-family: 'JetBrains Mono', monospace; font-variant-numeric: tabular-nums; font-size: 14px">{{balance}}</span></span>
+<span style="height: 32px; width: 1px; background: #1C333B"></span>
+<span style="display: flex; align-items: center; gap: 8px; padding: 8px 12px; border: 1px solid #1C333B; border-radius: 6px; font-family: 'JetBrains Mono', monospace; font-variant-numeric: tabular-nums; font-size: 13px; color: #E6F2F0"><span style="width: 8px; height: 8px; border-radius: 99px; background: #3DD68C"></span>7xKX…9fQ2</span>
+</div>
+</header>
+<div style="display: flex; flex-wrap: wrap; align-items: center; gap: 14px 0; padding: 14px 24px; border-bottom: 1px solid #1C333B">
+<h1 style="margin: 0; padding-right: 20px; font-size: 20px; font-weight: 700; letter-spacing: -0.01em">Market</h1>
+<div style="display: flex; flex-direction: column; gap: 2px; padding: 0 20px; border-left: 1px solid #1C333B"><span style="font-size: 12px; color: #8BA3A8; font-weight: 500">Listed</span><span style="font-family: 'JetBrains Mono', monospace; font-variant-numeric: tabular-nums; font-size: 15px; color: #E6F2F0">4</span></div><div style="display: flex; flex-direction: column; gap: 2px; padding: 0 20px; border-left: 1px solid #1C333B"><span style="font-size: 12px; color: #8BA3A8; font-weight: 500">Floor</span><span style="font-family: 'JetBrains Mono', monospace; font-variant-numeric: tabular-nums; font-size: 15px; color: #E6F2F0">$6.00</span></div><div style="display: flex; flex-direction: column; gap: 2px; padding: 0 20px; border-left: 1px solid #1C333B"><span style="font-size: 12px; color: #8BA3A8; font-weight: 500">Resale fee</span><span style="font-family: 'JetBrains Mono', monospace; font-variant-numeric: tabular-nums; font-size: 15px; color: #E6F2F0">5% to treasury</span></div><div style="display: flex; flex-direction: column; gap: 2px; padding: 0 20px; border-left: 1px solid #1C333B"><span style="font-size: 12px; color: #8BA3A8; font-weight: 500">Settles in</span><span style="font-family: 'JetBrains Mono', monospace; font-variant-numeric: tabular-nums; font-size: 15px; color: #E6F2F0">USDC</span></div>
+</div>
+
+<main style="display: flex; flex-wrap: wrap; gap: 16px; padding: 16px 24px 32px">
+<div style="flex: 999 1 640px; min-width: 0; display: flex; flex-direction: column; gap: 16px">
+<section style="background: #0C1B21; border: 1px solid #1C333B; border-radius: 8px">
+<div style="display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 10px; padding: 12px 16px; border-bottom: 1px solid #1C333B">
+<h2 style="margin: 0; font-size: 14px; font-weight: 600; color: #E6F2F0">Listings</h2>
+<div style="display: flex; gap: 6px; flex-wrap: wrap">
+<sc-for list="{{filters}}" as="f" hint-placeholder-count="5"><button type="button" onClick="{{f.pick}}" style="min-height: 32px; padding: 0 10px; border-radius: 4px; border: 1px solid {{f.ring}}; background: {{f.bg}}; color: {{f.ink}}; font-size: 12px; font-weight: 500">{{f.label}}</button></sc-for>
+</div>
+</div>
+<div style="overflow-x: auto">
+<table style="width: 100%; min-width: 600px; border-collapse: collapse; font-size: 14px">
+<thead><tr><th style="padding: 10px 16px; font-weight: 500; font-size: 12px; color: #8BA3A8; text-align: left">Character</th><th style="padding: 10px 16px; font-weight: 500; font-size: 12px; color: #8BA3A8; text-align: left">HP · ATK · DEF · SPD</th><th style="padding: 10px 16px; font-weight: 500; font-size: 12px; color: #8BA3A8; text-align: left">Seller</th><th style="padding: 10px 16px; font-weight: 500; font-size: 12px; color: #8BA3A8; text-align: left; text-align: right">Price</th><th style="padding: 10px 16px; font-weight: 500; font-size: 12px; color: #8BA3A8; text-align: left"></th></tr></thead>
+<tbody>
+<sc-for list="{{listings}}" as="l" hint-placeholder-count="4">
+<tr style="background: {{l.rowBg}}">
+<td style="padding: 10px 16px; border-top: 1px solid #1C333B"><span style="display: flex; align-items: center; gap: 10px; font-weight: 600; color: {{l.color}}"><svg width="24" height="24" viewBox="0 0 12 12" shape-rendering="crispEdges" aria-hidden="true"><path d="{{l.sp.b}}" fill="{{l.color}}"></path><path d="{{l.sp.s}}" fill="#000000" fill-opacity="0.3"></path><path d="{{l.sp.w}}" fill="#FFFFFF" fill-opacity="0.8"></path><path d="{{l.sp.e}}" fill="#071116"></path></svg>{{l.tier}}</span></td>
+<td style="padding: 10px 16px; border-top: 1px solid #1C333B; font-family: 'JetBrains Mono', monospace; font-variant-numeric: tabular-nums; font-size: 13px">{{l.stats}}</td>
+<td style="padding: 10px 16px; border-top: 1px solid #1C333B; font-family: 'JetBrains Mono', monospace; font-variant-numeric: tabular-nums; font-size: 13px; color: #8BA3A8">{{l.seller}}</td>
+<td style="padding: 10px 16px; border-top: 1px solid #1C333B; font-family: 'JetBrains Mono', monospace; font-variant-numeric: tabular-nums; text-align: right">{{l.price}}</td>
+<td style="padding: 10px 16px; border-top: 1px solid #1C333B; text-align: right"><button type="button" onClick="{{l.pick}}" style="min-height: 40px; padding: 0 14px; border: 1px solid #1C333B; border-radius: 6px; background: transparent; color: #E6F2F0; font-weight: 500; font-size: 13px; min-height: 32px">Select</button></td>
+</tr>
+</sc-for>
+</tbody>
+</table>
+</div>
+</section>
+
+<section style="background: #0C1B21; border: 1px solid #1C333B; border-radius: 8px">
+<div style="display: flex; justify-content: space-between; align-items: center; padding: 12px 16px; border-bottom: 1px solid #1C333B"><h2 style="margin: 0; font-size: 14px; font-weight: 600; color: #E6F2F0">Your characters</h2><span style="font-size: 12px; color: #8BA3A8; font-weight: 500">4 owned</span></div>
+<div style="overflow-x: auto">
+<table style="width: 100%; min-width: 600px; border-collapse: collapse; font-size: 14px">
+<thead><tr><th style="padding: 10px 16px; font-weight: 500; font-size: 12px; color: #8BA3A8; text-align: left">Character</th><th style="padding: 10px 16px; font-weight: 500; font-size: 12px; color: #8BA3A8; text-align: left">HP · ATK · DEF · SPD</th><th style="padding: 10px 16px; font-weight: 500; font-size: 12px; color: #8BA3A8; text-align: left">Status</th><th style="padding: 10px 16px; font-weight: 500; font-size: 12px; color: #8BA3A8; text-align: left"></th></tr></thead>
+<tbody>
+<sc-for list="{{mine}}" as="c" hint-placeholder-count="4">
+<tr style="background: {{c.rowBg}}">
+<td style="padding: 10px 16px; border-top: 1px solid #1C333B"><span style="display: flex; align-items: center; gap: 10px; font-weight: 600; color: {{c.color}}"><svg width="24" height="24" viewBox="0 0 12 12" shape-rendering="crispEdges" aria-hidden="true"><path d="{{c.sp.b}}" fill="{{c.color}}"></path><path d="{{c.sp.s}}" fill="#000000" fill-opacity="0.3"></path><path d="{{c.sp.w}}" fill="#FFFFFF" fill-opacity="0.8"></path><path d="{{c.sp.e}}" fill="#071116"></path></svg>{{c.tier}} <span style="font-family: 'JetBrains Mono', monospace; font-variant-numeric: tabular-nums; font-weight: 400; font-size: 12px; color: #8BA3A8">{{c.no}}</span></span></td>
+<td style="padding: 10px 16px; border-top: 1px solid #1C333B; font-family: 'JetBrains Mono', monospace; font-variant-numeric: tabular-nums; font-size: 13px">{{c.stats}}</td>
+<td style="padding: 10px 16px; border-top: 1px solid #1C333B"><span style="padding: 3px 8px; border-radius: 4px; background: #10242B; font-size: 12px; font-weight: 600; color: {{c.statusColor}}">{{c.status}}</span></td>
+<td style="padding: 10px 16px; border-top: 1px solid #1C333B; text-align: right"><button type="button" onClick="{{c.pick}}" style="min-height: 40px; padding: 0 14px; border: 1px solid #1C333B; border-radius: 6px; background: transparent; color: #E6F2F0; font-weight: 500; font-size: 13px; min-height: 32px">{{c.action}}</button></td>
+</tr>
+</sc-for>
+</tbody>
+</table>
+</div>
+</section>
+</div>
+
+<aside style="flex: 1 1 320px; min-width: 0; background: #0C1B21; border: 1px solid #1C333B; border-radius: 8px; align-self: flex-start; display: flex; flex-direction: column">
+<div role="tablist" aria-label="Order" style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); border-bottom: 1px solid #1C333B">
+<button type="button" role="tab" aria-selected="{{showBuy}}" onClick="{{toBuy}}" style="min-height: 46px; border: 0; background: transparent; color: {{buyInk}}; font-weight: 600; border-bottom: 2px solid {{buyLine}}">Buy</button>
+<button type="button" role="tab" aria-selected="{{showSell}}" onClick="{{toSell}}" style="min-height: 46px; border: 0; background: transparent; color: {{sellInk}}; font-weight: 600; border-bottom: 2px solid {{sellLine}}">List</button>
+</div>
+<div style="padding: 16px; display: flex; flex-direction: column; gap: 14px">
+<div style="display: flex; align-items: center; gap: 12px; padding: 12px; border-radius: 6px; background: #071116"><svg width="40" height="40" viewBox="0 0 12 12" shape-rendering="crispEdges" aria-hidden="true"><path d="{{sel.sp.b}}" fill="{{sel.color}}"></path><path d="{{sel.sp.s}}" fill="#000000" fill-opacity="0.3"></path><path d="{{sel.sp.w}}" fill="#FFFFFF" fill-opacity="0.8"></path><path d="{{sel.sp.e}}" fill="#071116"></path></svg><span style="display: flex; flex-direction: column; gap: 2px"><span style="font-weight: 600; color: {{sel.color}}">{{sel.tier}}</span><span style="font-family: 'JetBrains Mono', monospace; font-variant-numeric: tabular-nums; font-size: 12px; color: #8BA3A8">{{sel.stats}}</span></span></div>
+<sc-if value="{{showBuy}}" hint-placeholder-val="{{ true }}">
+<div style="display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px 12px; font-family: 'JetBrains Mono', monospace; font-variant-numeric: tabular-nums; font-size: 13px">
+<span style="color: #8BA3A8">Price</span><span>{{sel.price}} USDC</span>
+<span style="color: #8BA3A8">Seller receives</span><span>{{sel.toSeller}} USDC</span>
+<span style="color: #8BA3A8">Treasury fee (5%)</span><span>{{sel.fee}} USDC</span>
+</div>
+<button type="button" style="min-height: 44px; padding: 0 16px; border: 0; border-radius: 6px; background: #6EF0D2; color: #04221C; font-weight: 600; font-size: 14px; min-height: 48px">Buy for {{sel.price}} USDC</button>
+<p style="margin: 0; font-size: 12px; color: #8BA3A8">The buy names this exact price. If the seller relists at another price first, it is refused and no USDC moves.</p>
+</sc-if>
+<sc-if value="{{showSell}}" hint-placeholder-val="{{ false }}">
+<sc-if value="{{locked}}" hint-placeholder-val="{{ false }}">
+<p style="margin: 0; padding: 12px; border-radius: 6px; background: #2A1418; color: #F0616D; font-size: 13px">This character is in a battle and can't be listed until it settles.</p>
+<a href="Arena.dc.html" style="min-height: 40px; padding: 0 14px; border: 1px solid #1C333B; border-radius: 6px; background: transparent; color: #E6F2F0; font-weight: 500; font-size: 13px; display: flex; align-items: center; justify-content: center; text-decoration: none">Go to arena</a>
+</sc-if>
+<sc-if value="{{canList}}" hint-placeholder-val="{{ true }}">
+<label for="price" style="font-size: 12px; color: #8BA3A8; font-weight: 500">Price</label>
+<div style="display: flex; align-items: center; border: 1px solid #1C333B; border-radius: 6px; background: #071116; padding: 0 12px"><input id="price" value="40.00" inputmode="decimal" style="flex: 1; min-width: 0; min-height: 44px; border: 0; background: transparent; color: #E6F2F0; font-family: 'JetBrains Mono', monospace; font-variant-numeric: tabular-nums; font-size: 15px; outline: none"><span style="color: #8BA3A8; font-size: 13px">USDC</span></div>
+<div style="display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px 12px; font-family: 'JetBrains Mono', monospace; font-variant-numeric: tabular-nums; font-size: 13px"><span style="color: #8BA3A8">You receive</span><span style="color: #3DD68C">38.00 USDC</span><span style="color: #8BA3A8">Fee</span><span>2.00 USDC</span></div>
+<button type="button" style="min-height: 44px; padding: 0 16px; border: 0; border-radius: 6px; background: #6EF0D2; color: #04221C; font-weight: 600; font-size: 14px; min-height: 48px">List for sale</button>
+<p style="margin: 0; font-size: 12px; color: #8BA3A8">To change the price later, cancel and relist.</p>
+</sc-if>
+</sc-if>
+</div>
+</aside>
+</main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1280,"height":900}}'>
+const SP = {"common": {"b": "M4 2h4v1h-4zM3 3h6v1h-6zM2 4h8v1h-8zM2 5h8v1h-8zM1 6h10v1h-10zM1 7h10v1h-10zM0 8h12v1h-12zM0 9h12v1h-12zM0 10h12v1h-12z", "e": "M4 5h1v1h-1zM7 5h1v1h-1zM4 6h1v1h-1zM7 6h1v1h-1zM5 8h2v1h-2z", "w": "M4 3h1v1h-1zM3 4h1v1h-1z", "s": "M1 9h1v1h-1zM10 9h1v1h-1zM0 10h12v1h-12z"}, "rare": {"b": "M1 0h1v1h-1zM10 0h1v1h-1zM1 1h2v1h-2zM9 1h2v1h-2zM1 2h3v1h-3zM8 2h3v1h-3zM1 3h10v1h-10zM0 4h12v1h-12zM0 5h12v1h-12zM0 6h12v1h-12zM1 7h10v1h-10zM2 8h8v1h-8zM2 9h8v1h-8zM2 10h2v1h-2zM8 10h2v1h-2zM2 11h2v1h-2zM8 11h2v1h-2z", "e": "M3 5h1v1h-1zM8 5h1v1h-1zM3 6h1v1h-1zM8 6h1v1h-1zM5 7h2v1h-2z", "w": "M2 2h1v1h-1zM2 4h1v1h-1z", "s": "M3 9h1v1h-1zM8 9h1v1h-1zM3 10h1v1h-1zM8 10h1v1h-1zM2 11h2v1h-2zM8 11h2v1h-2z"}, "epic": {"b": "M0 0h1v1h-1zM11 0h1v1h-1zM0 1h2v1h-2zM10 1h2v1h-2zM1 2h2v1h-2zM4 2h4v1h-4zM9 2h2v1h-2zM2 3h8v1h-8zM1 4h10v1h-10zM1 5h10v1h-10zM1 6h10v1h-10zM1 7h10v1h-10zM2 8h8v1h-8zM1 9h10v1h-10zM0 10h2v1h-2zM3 10h6v1h-6zM10 10h2v1h-2zM0 11h1v1h-1zM4 11h1v1h-1zM7 11h1v1h-1zM11 11h1v1h-1z", "e": "M3 5h2v1h-2zM7 5h2v1h-2zM3 6h2v1h-2zM7 6h2v1h-2zM5 8h2v1h-2z", "w": "M2 4h1v1h-1z", "s": "M4 10h1v1h-1zM7 10h1v1h-1zM4 11h1v1h-1zM7 11h1v1h-1z"}, "legendary": {"b": "M2 0h1v1h-1zM9 0h1v1h-1zM2 1h2v1h-2zM8 1h2v1h-2zM3 2h6v1h-6zM2 3h9v1h-9zM1 4h11v1h-11zM1 5h11v1h-11zM1 6h11v1h-11zM0 7h12v1h-12zM0 8h12v1h-12zM1 9h10v1h-10zM2 10h8v1h-8zM3 11h2v1h-2zM7 11h2v1h-2z", "e": "M4 5h1v1h-1zM9 5h1v1h-1zM4 6h1v1h-1zM9 6h1v1h-1zM2 8h1v1h-1zM9 8h1v1h-1zM3 9h6v1h-6z", "w": "M3 3h1v1h-1zM2 4h1v1h-1z", "s": "M3 11h2v1h-2zM7 11h2v1h-2z"}, "golem": {"b": "M3 0h6v1h-6zM2 1h8v1h-8zM2 2h8v1h-8zM2 3h8v1h-8zM0 4h12v1h-12zM0 5h12v1h-12zM0 6h12v1h-12zM0 7h12v1h-12zM1 8h10v1h-10zM1 9h3v1h-3zM8 9h3v1h-3zM1 10h3v1h-3zM8 10h3v1h-3zM0 11h4v1h-4zM8 11h4v1h-4z", "e": "M3 2h2v1h-2zM7 2h2v1h-2zM4 6h4v1h-4z", "w": "", "s": "M1 5h1v1h-1zM10 5h1v1h-1zM1 6h1v1h-1zM10 6h1v1h-1zM0 11h4v1h-4zM8 11h4v1h-4z"}, "mystery": {"b": "M4 0h4v1h-4zM3 1h6v1h-6zM2 2h2v1h-2zM8 2h2v1h-2zM2 3h2v1h-2zM8 3h2v1h-2zM8 4h2v1h-2zM7 5h2v1h-2zM6 6h2v1h-2zM5 7h2v1h-2zM5 8h2v1h-2zM5 10h2v1h-2zM5 11h2v1h-2z", "e": "", "w": "", "s": ""}};
+const TIER = { Common: ['#B7C4C8', 'common'], Rare: ['#5AB8FF', 'rare'], Epic: ['#B98CFF', 'epic'], Legendary: ['#F5B94A', 'legendary'] };
+class Component extends DCLogic {
+  constructor(props) { super(props); this.state = { tab: 'buy', listing: 1, mine: 0, filter: 'All' }; }
+  renderVals() {
+    const S = this.state;
+    const STATUS = { Free: ['Ready', '#3DD68C', 'List'], Listed: ['Listed · 6.00', '#6EF0D2', 'Cancel'], Battle: ['In battle', '#F0616D', 'View'] };
+    const mineAll = [['Rare', '104 · 15 · 12 · 11', 'Free', '#0412'], ['Common', '91 · 12 · 9 · 10', 'Listed', '#0388'], ['Epic', '122 · 18 · 14 · 15', 'Battle', '#0097'], ['Common', '86 · 11 · 11 · 8', 'Free', '#0501']];
+    const mine = mineAll.map(([t, stats, st, no], i) => ({
+      tier: t, no, stats, color: TIER[t][0], sp: SP[TIER[t][1]], status: STATUS[st][0], statusColor: STATUS[st][1], action: STATUS[st][2],
+      rowBg: S.tab === 'sell' && S.mine === i ? '#10242B' : 'transparent',
+      pick: () => this.setState({ mine: i, tab: 'sell' }),
+    }));
+    const all = [['Legendary', '141 · 23 · 17 · 18', 'Bq7r…x9Lm', 420], ['Rare', '108 · 16 · 13 · 12', '9pLm…c2Vt', 40], ['Epic', '117 · 19 · 15 · 13', 'Zt4e…0fNa', 95], ['Common', '97 · 13 · 10 · 12', '4sWe…Pp0A', 6]];
+    const listings = all.map(([t, stats, seller, price], i) => ({ i, t, stats, seller, raw: price }))
+      .filter((l) => S.filter === 'All' || l.t === S.filter)
+      .map((l) => ({ tier: l.t, stats: l.stats, seller: l.seller, price: l.raw.toFixed(2), color: TIER[l.t][0], sp: SP[TIER[l.t][1]],
+        rowBg: S.tab === 'buy' && S.listing === l.i ? '#10242B' : 'transparent',
+        pick: () => this.setState({ listing: l.i, tab: 'buy' }) }));
+    const filters = ['All', 'Common', 'Rare', 'Epic', 'Legendary'].map((f) => {
+      const on = S.filter === f;
+      return { label: f, ring: on ? '#6EF0D2' : '#1C333B', bg: on ? '#10242B' : 'transparent', ink: on ? '#6EF0D2' : '#8BA3A8', pick: () => this.setState({ filter: f }) };
+    });
+    const buy = S.tab === 'buy';
+    let sel;
+    if (buy) {
+      const [t, stats, , price] = all[S.listing];
+      const fee = Math.floor(price * 500) / 10000;
+      sel = { tier: t, stats, color: TIER[t][0], sp: SP[TIER[t][1]], price: price.toFixed(2), fee: fee.toFixed(2), toSeller: (price - fee).toFixed(2) };
+    } else {
+      const [t, stats] = mineAll[S.mine];
+      sel = { tier: t, stats, color: TIER[t][0], sp: SP[TIER[t][1]] };
+    }
+    const lockedNow = !buy && mineAll[S.mine][2] === 'Battle';
+    return {
+      filters, listings, mine, sel,
+      showBuy: buy, showSell: !buy, locked: lockedNow, canList: !lockedNow,
+      buyInk: buy ? '#E6F2F0' : '#8BA3A8', buyLine: buy ? '#6EF0D2' : 'transparent',
+      sellInk: buy ? '#8BA3A8' : '#E6F2F0', sellLine: buy ? 'transparent' : '#6EF0D2',
+      toBuy: () => this.setState({ tab: 'buy' }), toSell: () => this.setState({ tab: 'sell' }),
+      balance: '100.00',
+    };
+  }
+}
+</script>
+</body>
+</html>

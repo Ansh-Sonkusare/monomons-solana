@@ -1,0 +1,191 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Battle arena</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;500&amp;display=swap">
+<style>
+body{margin:0;background:#071116}
+a{color:#6EF0D2}a:hover{color:#A8F7E6}
+button,input{font:inherit}
+button{cursor:pointer;transition:filter .12s,background .12s}
+button:hover:not(:disabled){filter:brightness(1.12)}
+button:disabled{opacity:.45;cursor:not-allowed}
+:focus-visible{outline:2px solid #6EF0D2;outline-offset:2px}
+</style>
+</helmet>
+<div style="min-height: 900px; background: #071116; color: #E6F2F0; font-family: Inter, system-ui, sans-serif; font-size: 14px; line-height: 1.45">
+<header style="display: flex; flex-wrap: wrap; align-items: center; gap: 8px 28px; padding: 0 24px; border-bottom: 1px solid #1C333B; background: #071116">
+<div style="display: flex; align-items: center; gap: 10px; padding: 14px 0; font-weight: 700; font-size: 17px; letter-spacing: -0.01em"><svg width="22" height="22" viewBox="0 0 12 12" shape-rendering="crispEdges" aria-hidden="true"><path d="M4 2h4v1h-4zM3 3h6v1h-6zM2 4h8v1h-8zM2 5h8v1h-8zM1 6h10v1h-10zM1 7h10v1h-10zM0 8h12v1h-12zM0 9h12v1h-12zM0 10h12v1h-12z" fill="#6EF0D2"></path><path d="M4 5h1v1h-1zM7 5h1v1h-1zM4 6h1v1h-1zM7 6h1v1h-1zM5 8h2v1h-2z" fill="#071116"></path></svg>Monomons</div>
+<nav aria-label="Main" style="display: flex; gap: 22px; flex: 1 1 auto"><a href="Main.dc.html" style="padding: 18px 2px; color: #8BA3A8; text-decoration: none; font-weight: 500; font-size: 14px; border-bottom: 2px solid transparent">Banner</a><a href="Collection.dc.html" style="padding: 18px 2px; color: #8BA3A8; text-decoration: none; font-weight: 500; font-size: 14px; border-bottom: 2px solid transparent">Market</a><a href="Arena.dc.html" aria-current="page" style="padding: 18px 2px; color: #E6F2F0; text-decoration: none; font-weight: 600; font-size: 14px; border-bottom: 2px solid #6EF0D2">Arena</a><a href="Wallet.dc.html" style="padding: 18px 2px; color: #8BA3A8; text-decoration: none; font-weight: 500; font-size: 14px; border-bottom: 2px solid transparent">Wallet</a></nav>
+<div style="display: flex; align-items: center; gap: 10px; padding: 10px 0">
+<span style="display: flex; flex-direction: column; align-items: flex-end; gap: 2px"><span style="font-size: 12px; color: #8BA3A8; font-weight: 500">MONO balance</span><span style="font-family: 'JetBrains Mono', monospace; font-variant-numeric: tabular-nums; font-size: 14px">{{balance}}</span></span>
+<span style="height: 32px; width: 1px; background: #1C333B"></span>
+<span style="display: flex; align-items: center; gap: 8px; padding: 8px 12px; border: 1px solid #1C333B; border-radius: 6px; font-family: 'JetBrains Mono', monospace; font-variant-numeric: tabular-nums; font-size: 13px; color: #E6F2F0"><span style="width: 8px; height: 8px; border-radius: 99px; background: #3DD68C"></span>7xKX…9fQ2</span>
+</div>
+</header>
+<div style="display: flex; flex-wrap: wrap; align-items: center; gap: 14px 0; padding: 14px 24px; border-bottom: 1px solid #1C333B">
+<div style="display: flex; align-items: center; gap: 12px; padding-right: 20px">
+<h1 style="margin: 0; font-size: 20px; font-weight: 700; letter-spacing: -0.01em">Arena</h1>
+<div role="tablist" aria-label="Mode" style="display: flex; padding: 3px; border-radius: 6px; background: #10242B">
+<button type="button" role="tab" aria-selected="{{isPvp}}" onClick="{{toPvp}}" style="min-height: 32px; padding: 0 14px; border: 0; border-radius: 4px; background: {{pvpBg}}; color: {{pvpInk}}; font-size: 13px; font-weight: 600">PvP</button>
+<button type="button" role="tab" aria-selected="{{isPve}}" onClick="{{toPve}}" style="min-height: 32px; padding: 0 14px; border: 0; border-radius: 4px; background: {{pveBg}}; color: {{pveInk}}; font-size: 13px; font-weight: 600">PvE</button>
+</div>
+</div>
+<div style="display: flex; flex-direction: column; gap: 2px; padding: 0 20px; border-left: 1px solid #1C333B"><span style="font-size: 12px; color: #8BA3A8; font-weight: 500">Wager</span><span style="font-family: 'JetBrains Mono', monospace; font-variant-numeric: tabular-nums; font-size: 15px">20 MONO / side</span></div>
+<div style="display: flex; flex-direction: column; gap: 2px; padding: 0 20px; border-left: 1px solid #1C333B"><span style="font-size: 12px; color: #8BA3A8; font-weight: 500">{{potLabel}}</span><span style="font-family: 'JetBrains Mono', monospace; font-variant-numeric: tabular-nums; font-size: 15px; color: #3DD68C">{{potValue}}</span></div>
+<div style="display: flex; flex-direction: column; gap: 2px; padding: 0 20px; border-left: 1px solid #1C333B"><span style="font-size: 12px; color: #8BA3A8; font-weight: 500">Turn</span><span style="font-family: 'JetBrains Mono', monospace; font-variant-numeric: tabular-nums; font-size: 15px">{{turn}}</span></div>
+<div style="display: flex; flex-direction: column; gap: 2px; padding: 0 20px; border-left: 1px solid #1C333B"><span style="font-size: 12px; color: #8BA3A8; font-weight: 500">Deadline</span><span style="font-family: 'JetBrains Mono', monospace; font-variant-numeric: tabular-nums; font-size: 15px; color: #F5B94A">{{deadline}}</span></div>
+</div>
+
+<main style="display: flex; flex-wrap: wrap; gap: 16px; padding: 16px 24px 32px">
+<div style="flex: 999 1 620px; min-width: 0; display: flex; flex-direction: column; gap: 16px">
+<section style="background: #0C1B21; border: 1px solid #1C333B; border-radius: 8px; padding: 16px; display: flex; flex-direction: column; gap: 14px">
+<div style="display: flex; justify-content: space-between; align-items: center"><h2 style="margin: 0; font-size: 14px; font-weight: 600; color: #E6F2F0">{{title}}</h2><span style="padding: 3px 8px; border-radius: 4px; background: {{statusBg}}; color: {{statusInk}}; font-size: 12px; font-weight: 600">{{status}}</span></div>
+<div style="display: flex; flex-wrap: wrap; gap: 12px; align-items: stretch">
+<div style="flex: 1 1 240px; min-width: 0; display: flex; align-items: center; gap: 16px; padding: 16px; border-radius: 8px; background: #071116; border: 1px solid {{me.ring}}">
+<svg width="72" height="72" viewBox="0 0 12 12" shape-rendering="crispEdges" aria-hidden="true"><path d="{{me.sp.b}}" fill="{{me.color}}"></path><path d="{{me.sp.s}}" fill="#000000" fill-opacity="0.3"></path><path d="{{me.sp.w}}" fill="#FFFFFF" fill-opacity="0.8"></path><path d="{{me.sp.e}}" fill="#071116"></path></svg>
+<div style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 8px">
+<div style="display: flex; justify-content: space-between; align-items: baseline; gap: 8px"><span style="font-weight: 600">{{me.name}}</span><span style="font-size: 12px; font-weight: 600; color: {{me.color}}">{{me.tier}}</span></div>
+<div style="height: 8px; border-radius: 99px; background: #10242B; overflow: hidden"><div style="height: 100%; width: {{me.pct}}; background: {{me.bar}}; border-radius: 99px"></div></div>
+<div style="display: flex; justify-content: space-between; font-family: 'JetBrains Mono', monospace; font-variant-numeric: tabular-nums; font-size: 12px; color: #8BA3A8"><span>HP {{me.hp}} / {{me.max}}</span><span>{{me.flags}}</span></div>
+<div style="font-family: 'JetBrains Mono', monospace; font-variant-numeric: tabular-nums; font-size: 12px; color: #8BA3A8">{{me.stats}}</div>
+</div>
+</div>
+<div style="flex: 1 1 240px; min-width: 0; display: flex; align-items: center; gap: 16px; padding: 16px; border-radius: 8px; background: #071116; border: 1px solid {{foe.ring}}">
+<svg width="72" height="72" viewBox="0 0 12 12" shape-rendering="crispEdges" aria-hidden="true"><path d="{{foe.sp.b}}" fill="{{foe.color}}"></path><path d="{{foe.sp.s}}" fill="#000000" fill-opacity="0.3"></path><path d="{{foe.sp.w}}" fill="#FFFFFF" fill-opacity="0.8"></path><path d="{{foe.sp.e}}" fill="#071116"></path></svg>
+<div style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 8px">
+<div style="display: flex; justify-content: space-between; align-items: baseline; gap: 8px"><span style="font-weight: 600">{{foe.name}}</span><span style="font-size: 12px; font-weight: 600; color: {{foe.color}}">{{foe.tier}}</span></div>
+<div style="height: 8px; border-radius: 99px; background: #10242B; overflow: hidden"><div style="height: 100%; width: {{foe.pct}}; background: {{foe.bar}}; border-radius: 99px"></div></div>
+<div style="display: flex; justify-content: space-between; font-family: 'JetBrains Mono', monospace; font-variant-numeric: tabular-nums; font-size: 12px; color: #8BA3A8"><span>HP {{foe.hp}} / {{foe.max}}</span><span>{{foe.flags}}</span></div>
+<div style="font-family: 'JetBrains Mono', monospace; font-variant-numeric: tabular-nums; font-size: 12px; color: #8BA3A8">{{foe.stats}}</div>
+</div>
+</div>
+</div>
+</section>
+
+<section style="background: #0C1B21; border: 1px solid #1C333B; border-radius: 8px">
+<div style="display: flex; justify-content: space-between; align-items: center; padding: 12px 16px; border-bottom: 1px solid #1C333B"><h2 style="margin: 0; font-size: 14px; font-weight: 600; color: #E6F2F0">Battle log</h2><span style="font-size: 12px; color: #8BA3A8; font-weight: 500">On-chain, one row per move</span></div>
+<div style="overflow-x: auto">
+<table style="width: 100%; min-width: 520px; border-collapse: collapse; font-size: 13px">
+<thead><tr><th style="padding: 10px 16px; font-weight: 500; font-size: 12px; color: #8BA3A8; text-align: left">Turn</th><th style="padding: 10px 16px; font-weight: 500; font-size: 12px; color: #8BA3A8; text-align: left">Side</th><th style="padding: 10px 16px; font-weight: 500; font-size: 12px; color: #8BA3A8; text-align: left">Move</th><th style="padding: 10px 16px; font-weight: 500; font-size: 12px; color: #8BA3A8; text-align: left; text-align: right">Damage</th><th style="padding: 10px 16px; font-weight: 500; font-size: 12px; color: #8BA3A8; text-align: left; text-align: right">Target HP</th></tr></thead>
+<tbody>
+<sc-for list="{{log}}" as="r" hint-placeholder-count="4">
+<tr><td style="padding: 10px 16px; border-top: 1px solid #1C333B; font-family: 'JetBrains Mono', monospace; font-variant-numeric: tabular-nums">{{r.turn}}</td><td style="padding: 10px 16px; border-top: 1px solid #1C333B">{{r.side}}</td><td style="padding: 10px 16px; border-top: 1px solid #1C333B">{{r.move}}</td><td style="padding: 10px 16px; border-top: 1px solid #1C333B; font-family: 'JetBrains Mono', monospace; font-variant-numeric: tabular-nums; text-align: right; color: {{r.color}}">{{r.dmg}}</td><td style="padding: 10px 16px; border-top: 1px solid #1C333B; font-family: 'JetBrains Mono', monospace; font-variant-numeric: tabular-nums; text-align: right; color: #8BA3A8">{{r.hp}}</td></tr>
+</sc-for>
+</tbody>
+</table>
+</div>
+</section>
+
+<section style="background: #0C1B21; border: 1px solid #1C333B; border-radius: 8px">
+<div style="display: flex; justify-content: space-between; align-items: center; padding: 12px 16px; border-bottom: 1px solid #1C333B"><h2 style="margin: 0; font-size: 14px; font-weight: 600; color: #E6F2F0">{{lobbyTitle}}</h2><button type="button" style="min-height: 40px; padding: 0 14px; border: 1px solid #1C333B; border-radius: 6px; background: transparent; color: #E6F2F0; font-weight: 500; font-size: 13px; min-height: 32px">{{lobbyAction}}</button></div>
+<div style="overflow-x: auto">
+<table style="width: 100%; min-width: 520px; border-collapse: collapse; font-size: 13px">
+<thead><tr><th style="padding: 10px 16px; font-weight: 500; font-size: 12px; color: #8BA3A8; text-align: left">{{colA}}</th><th style="padding: 10px 16px; font-weight: 500; font-size: 12px; color: #8BA3A8; text-align: left">HP · ATK · DEF · SPD</th><th style="padding: 10px 16px; font-weight: 500; font-size: 12px; color: #8BA3A8; text-align: left">{{colC}}</th><th style="padding: 10px 16px; font-weight: 500; font-size: 12px; color: #8BA3A8; text-align: left; text-align: right">{{colD}}</th><th style="padding: 10px 16px; font-weight: 500; font-size: 12px; color: #8BA3A8; text-align: left"></th></tr></thead>
+<tbody>
+<sc-for list="{{lobby}}" as="c" hint-placeholder-count="3">
+<tr>
+<td style="padding: 10px 16px; border-top: 1px solid #1C333B"><span style="display: flex; align-items: center; gap: 10px; font-weight: 600; color: {{c.color}}"><svg width="22" height="22" viewBox="0 0 12 12" shape-rendering="crispEdges" aria-hidden="true"><path d="{{c.sp.b}}" fill="{{c.color}}"></path><path d="{{c.sp.s}}" fill="#000000" fill-opacity="0.3"></path><path d="{{c.sp.w}}" fill="#FFFFFF" fill-opacity="0.8"></path><path d="{{c.sp.e}}" fill="#071116"></path></svg>{{c.name}}</span></td>
+<td style="padding: 10px 16px; border-top: 1px solid #1C333B; font-family: 'JetBrains Mono', monospace; font-variant-numeric: tabular-nums">{{c.stats}}</td>
+<td style="padding: 10px 16px; border-top: 1px solid #1C333B; font-family: 'JetBrains Mono', monospace; font-variant-numeric: tabular-nums; color: #8BA3A8">{{c.who}}</td>
+<td style="padding: 10px 16px; border-top: 1px solid #1C333B; font-family: 'JetBrains Mono', monospace; font-variant-numeric: tabular-nums; text-align: right">{{c.wager}}</td>
+<td style="padding: 10px 16px; border-top: 1px solid #1C333B; text-align: right"><button type="button" style="min-height: 40px; padding: 0 14px; border: 1px solid #1C333B; border-radius: 6px; background: transparent; color: #E6F2F0; font-weight: 500; font-size: 13px; min-height: 32px">{{c.cta}}</button></td>
+</tr>
+</sc-for>
+</tbody>
+</table>
+</div>
+</section>
+</div>
+
+<aside style="flex: 1 1 300px; min-width: 0; background: #0C1B21; border: 1px solid #1C333B; border-radius: 8px; align-self: flex-start; display: flex; flex-direction: column">
+<div style="padding: 14px 16px; border-bottom: 1px solid #1C333B; display: flex; justify-content: space-between"><h2 style="margin: 0; font-size: 14px; font-weight: 600; color: #E6F2F0">Your move</h2><span style="font-family: 'JetBrains Mono', monospace; font-variant-numeric: tabular-nums; font-size: 12px; color: #8BA3A8">{{moveHint}}</span></div>
+<div style="padding: 16px; display: flex; flex-direction: column; gap: 14px">
+<div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px">
+<button type="button" onClick="{{pickAttack}}" disabled="{{aOff}}" style="min-height: 56px; border-radius: 6px; border: 1px solid {{aRing}}; background: {{aBg}}; color: #E6F2F0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px"><span style="font-weight: 600; font-size: 14px">Attack</span><span style="font-family: 'JetBrains Mono', monospace; font-variant-numeric: tabular-nums; font-size: 11px; color: #8BA3A8">9 dmg</span></button><button type="button" onClick="{{pickSpecial}}" disabled="{{spOff}}" style="min-height: 56px; border-radius: 6px; border: 1px solid {{spRing}}; background: {{spBg}}; color: #E6F2F0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px"><span style="font-weight: 600; font-size: 14px">Special</span><span style="font-family: 'JetBrains Mono', monospace; font-variant-numeric: tabular-nums; font-size: 11px; color: #8BA3A8">{{specialSub}}</span></button><button type="button" onClick="{{pickGuard}}" disabled="{{gOff}}" style="min-height: 56px; border-radius: 6px; border: 1px solid {{gRing}}; background: {{gBg}}; color: #E6F2F0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px"><span style="font-weight: 600; font-size: 14px">Guard</span><span style="font-family: 'JetBrains Mono', monospace; font-variant-numeric: tabular-nums; font-size: 11px; color: #8BA3A8">halve next</span></button>
+</div>
+<div style="display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px 12px; padding: 12px; border-radius: 6px; background: #071116; font-family: 'JetBrains Mono', monospace; font-variant-numeric: tabular-nums; font-size: 13px">
+<span style="color: #8BA3A8">Damage</span><span>{{preview.dmg}}</span>
+<span style="color: #8BA3A8">{{preview.foeLabel}} HP after</span><span>{{preview.hp}}</span>
+<span style="color: #8BA3A8">Fee on win</span><span>{{preview.fee}}</span>
+</div>
+<sc-if value="{{ko}}" hint-placeholder-val="{{ false }}">
+<div style="padding: 12px; border-radius: 6px; background: #0E2A1E; color: #3DD68C; font-weight: 600">{{koText}}</div>
+<button type="button" onClick="{{rematch}}" style="min-height: 40px; padding: 0 14px; border: 1px solid #1C333B; border-radius: 6px; background: transparent; color: #E6F2F0; font-weight: 500; font-size: 13px; min-height: 44px">Rematch</button>
+</sc-if>
+<sc-if value="{{live}}" hint-placeholder-val="{{ true }}">
+<button type="button" onClick="{{submit}}" style="min-height: 44px; padding: 0 16px; border: 0; border-radius: 6px; background: #6EF0D2; color: #04221C; font-weight: 600; font-size: 14px; min-height: 48px">{{submitLabel}}</button>
+</sc-if>
+<p style="margin: 0; font-size: 12px; color: #8BA3A8">{{rule}}</p>
+</div>
+</aside>
+</main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1280,"height":900}}'>
+const SP = {"common": {"b": "M4 2h4v1h-4zM3 3h6v1h-6zM2 4h8v1h-8zM2 5h8v1h-8zM1 6h10v1h-10zM1 7h10v1h-10zM0 8h12v1h-12zM0 9h12v1h-12zM0 10h12v1h-12z", "e": "M4 5h1v1h-1zM7 5h1v1h-1zM4 6h1v1h-1zM7 6h1v1h-1zM5 8h2v1h-2z", "w": "M4 3h1v1h-1zM3 4h1v1h-1z", "s": "M1 9h1v1h-1zM10 9h1v1h-1zM0 10h12v1h-12z"}, "rare": {"b": "M1 0h1v1h-1zM10 0h1v1h-1zM1 1h2v1h-2zM9 1h2v1h-2zM1 2h3v1h-3zM8 2h3v1h-3zM1 3h10v1h-10zM0 4h12v1h-12zM0 5h12v1h-12zM0 6h12v1h-12zM1 7h10v1h-10zM2 8h8v1h-8zM2 9h8v1h-8zM2 10h2v1h-2zM8 10h2v1h-2zM2 11h2v1h-2zM8 11h2v1h-2z", "e": "M3 5h1v1h-1zM8 5h1v1h-1zM3 6h1v1h-1zM8 6h1v1h-1zM5 7h2v1h-2z", "w": "M2 2h1v1h-1zM2 4h1v1h-1z", "s": "M3 9h1v1h-1zM8 9h1v1h-1zM3 10h1v1h-1zM8 10h1v1h-1zM2 11h2v1h-2zM8 11h2v1h-2z"}, "epic": {"b": "M0 0h1v1h-1zM11 0h1v1h-1zM0 1h2v1h-2zM10 1h2v1h-2zM1 2h2v1h-2zM4 2h4v1h-4zM9 2h2v1h-2zM2 3h8v1h-8zM1 4h10v1h-10zM1 5h10v1h-10zM1 6h10v1h-10zM1 7h10v1h-10zM2 8h8v1h-8zM1 9h10v1h-10zM0 10h2v1h-2zM3 10h6v1h-6zM10 10h2v1h-2zM0 11h1v1h-1zM4 11h1v1h-1zM7 11h1v1h-1zM11 11h1v1h-1z", "e": "M3 5h2v1h-2zM7 5h2v1h-2zM3 6h2v1h-2zM7 6h2v1h-2zM5 8h2v1h-2z", "w": "M2 4h1v1h-1z", "s": "M4 10h1v1h-1zM7 10h1v1h-1zM4 11h1v1h-1zM7 11h1v1h-1z"}, "legendary": {"b": "M2 0h1v1h-1zM9 0h1v1h-1zM2 1h2v1h-2zM8 1h2v1h-2zM3 2h6v1h-6zM2 3h9v1h-9zM1 4h11v1h-11zM1 5h11v1h-11zM1 6h11v1h-11zM0 7h12v1h-12zM0 8h12v1h-12zM1 9h10v1h-10zM2 10h8v1h-8zM3 11h2v1h-2zM7 11h2v1h-2z", "e": "M4 5h1v1h-1zM9 5h1v1h-1zM4 6h1v1h-1zM9 6h1v1h-1zM2 8h1v1h-1zM9 8h1v1h-1zM3 9h6v1h-6z", "w": "M3 3h1v1h-1zM2 4h1v1h-1z", "s": "M3 11h2v1h-2zM7 11h2v1h-2z"}, "golem": {"b": "M3 0h6v1h-6zM2 1h8v1h-8zM2 2h8v1h-8zM2 3h8v1h-8zM0 4h12v1h-12zM0 5h12v1h-12zM0 6h12v1h-12zM0 7h12v1h-12zM1 8h10v1h-10zM1 9h3v1h-3zM8 9h3v1h-3zM1 10h3v1h-3zM8 10h3v1h-3zM0 11h4v1h-4zM8 11h4v1h-4z", "e": "M3 2h2v1h-2zM7 2h2v1h-2zM4 6h4v1h-4z", "w": "", "s": "M1 5h1v1h-1zM10 5h1v1h-1zM1 6h1v1h-1zM10 6h1v1h-1zM0 11h4v1h-4zM8 11h4v1h-4z"}, "mystery": {"b": "M4 0h4v1h-4zM3 1h6v1h-6zM2 2h2v1h-2zM8 2h2v1h-2zM2 3h2v1h-2zM8 3h2v1h-2zM8 4h2v1h-2zM7 5h2v1h-2zM6 6h2v1h-2zM5 7h2v1h-2zM5 8h2v1h-2zM5 10h2v1h-2zM5 11h2v1h-2z", "e": "", "w": "", "s": ""}};
+const TIER = { Common: ['#B7C4C8', 'common'], Rare: ['#5AB8FF', 'rare'], Epic: ['#B98CFF', 'epic'], Legendary: ['#F5B94A', 'legendary'] };
+class Component extends DCLogic {
+  constructor(props) { super(props); this.state = this.fresh('pvp'); }
+  fresh(mode) {
+    return { mode, pick: 'attack', foeHp: mode === 'pvp' ? 122 : 130, special: false, turn: 4,
+      log: [{ turn: 3, side: mode === 'pvp' ? 'Ember' : 'Stone Golem', move: 'Guard', dmg: '–', hp: '61' }, { turn: 2, side: 'You', move: 'Attack', dmg: '9', hp: mode === 'pvp' ? '122' : '130' }, { turn: 1, side: mode === 'pvp' ? 'Ember' : 'Stone Golem', move: 'Special', dmg: '43', hp: '61' }] };
+  }
+  renderVals() {
+    const S = this.state, pvp = S.mode === 'pvp';
+    const hpColor = (p) => (p > 50 ? '#3DD68C' : p > 25 ? '#F5B94A' : '#F0616D');
+    const side = (o) => { const p = Math.round((o.hp / o.max) * 100); return { ...o, pct: p + '%', bar: hpColor(p) }; };
+    const foeMax = pvp ? 122 : 130;
+    const me = side({ name: 'Bluefin (you)', tier: 'Rare', color: '#5AB8FF', sp: SP.rare, hp: 61, max: 104, flags: S.special ? 'special used' : 'special ready', stats: 'ATK 15 · DEF 12 · SPD 11', ring: '#6EF0D2' });
+    const foe = side(pvp ? { name: 'Ember', tier: 'Epic', color: '#B98CFF', sp: SP.epic, hp: S.foeHp, max: foeMax, flags: 'guarding', stats: 'ATK 18 · DEF 14 · SPD 15', ring: '#1C333B' }
+                         : { name: 'Stone Golem', tier: 'Enemy', color: '#B7C4C8', sp: SP.golem, hp: S.foeHp, max: foeMax, flags: '', stats: 'ATK 17 · DEF 15 · SPD 11', ring: '#1C333B' });
+    const dmg = { attack: 9, special: 24, guard: 0 }[S.pick];
+    const ko = S.foeHp === 0;
+    const sel = (k) => ({ Ring: S.pick === k ? '#6EF0D2' : '#1C333B', Bg: S.pick === k ? '#10242B' : 'transparent' });
+    const a = sel('attack'), sp = sel('special'), g = sel('guard');
+    const tab = (on) => ({ bg: on ? '#1C333B' : 'transparent', ink: on ? '#E6F2F0' : '#8BA3A8' });
+    return {
+      isPvp: pvp, isPve: !pvp,
+      pvpBg: tab(pvp).bg, pvpInk: tab(pvp).ink, pveBg: tab(!pvp).bg, pveInk: tab(!pvp).ink,
+      toPvp: () => this.setState(this.fresh('pvp')), toPve: () => this.setState(this.fresh('pve')),
+      potLabel: pvp ? 'Pot' : 'Win pays', potValue: pvp ? '40 MONO' : '20 + [REWARD]',
+      turn: String(S.turn), deadline: pvp ? '112 slots · ~45s' : 'after resolve',
+      title: pvp ? 'Ranked duel' : 'PvE · Stone Golem',
+      status: ko ? 'Settled' : pvp ? 'Your turn' : 'Commit a move', statusBg: ko ? '#0E2A1E' : '#10242B', statusInk: ko ? '#3DD68C' : '#6EF0D2',
+      me, foe,
+      log: S.log.map((r) => ({ ...r, color: r.dmg === '–' ? '#8BA3A8' : r.side === 'You' ? '#3DD68C' : '#F0616D' })),
+      lobbyTitle: pvp ? 'Open challenges' : 'Enemies', lobbyAction: pvp ? 'New challenge' : 'Arena vault',
+      colA: pvp ? 'Challenger' : 'Enemy', colC: pvp ? 'Wallet' : 'Reward', colD: pvp ? 'Wager' : 'Wager range',
+      lobby: pvp
+        ? [['Legendary', '141 · 23 · 17 · 18', 'Bq7r…x9Lm', '50'], ['Common', '97 · 13 · 10 · 12', '4sWe…Pp0A', '5'], ['Rare', '108 · 16 · 13 · 12', 'Zt4e…0fNa · for you', '20']]
+            .map(([t, stats, who, wager]) => ({ name: t, stats, who, wager, cta: 'Accept', color: TIER[t][0], sp: SP[TIER[t][1]] }))
+        : [['Slime', '90 · 12 · 10 · 10', SP.common, '1–10'], ['Stone Golem', '130 · 17 · 15 · 11', SP.golem, '5–50'], ['Wyrm', '150 · 22 · 18 · 17', SP.legendary, '10–100']]
+            .map(([name, stats, s, range]) => ({ name, stats, who: '[REWARD BPS]', wager: range, cta: 'Fight', color: '#B7C4C8', sp: s })),
+      aOff: ko, aRing: a.Ring, aBg: a.Bg, spOff: ko || S.special, spRing: sp.Ring, spBg: sp.Bg, gOff: ko, gRing: g.Ring, gBg: g.Bg,
+      specialSub: S.special ? 'used' : '24 dmg · once',
+      pickAttack: () => this.setState({ pick: 'attack' }), pickSpecial: () => this.setState({ pick: 'special' }), pickGuard: () => this.setState({ pick: 'guard' }),
+      moveHint: pvp ? 'faster side moves first' : 'commit, then resolve',
+      preview: { dmg: dmg ? String(dmg) : '0', hp: String(Math.max(0, S.foeHp - dmg)), fee: pvp ? '2 MONO to vault' : 'none', foeLabel: pvp ? 'Ember' : 'Golem' },
+      ko, live: !ko, koText: pvp ? 'K.O. You won 38 MONO.' : 'K.O. You won 20 MONO plus the reward.',
+      rematch: () => this.setState(this.fresh(S.mode)),
+      submitLabel: pvp ? 'Submit move' : 'Commit move',
+      submit: () => {
+        const foeHp = Math.max(0, S.foeHp - dmg);
+        const label = { attack: 'Attack', special: 'Special', guard: 'Guard' }[S.pick];
+        this.setState({ foeHp, turn: S.turn + 1, special: S.special || S.pick === 'special', pick: S.pick === 'special' ? 'attack' : S.pick,
+          log: [{ turn: S.turn, side: 'You', move: label, dmg: dmg ? String(dmg) : '–', hp: String(foeHp) }, ...S.log].slice(0, 5) });
+      },
+      rule: pvp ? 'Miss the deadline and anyone can claim the timeout. The side that had to move loses.' : 'Your move locks with fresh Switchboard randomness. Anyone resolves it, and the enemy move comes from that roll.',
+      balance: '100.00',
+    };
+  }
+}
+</script>
+</body>
+</html>

@@ -1,5 +1,7 @@
 # Monomons — Turbin3 Capstone (Solana / Anchor)
 
+> Current status, decisions and next steps: see `docs/STATUS.md`. Devnet keys: `keys/devnet/`.
+
 ## What this is
 Monomons is a gacha game on Solana where players **own what they pull**. Characters drop from banners that have a **fixed supply per rarity tier**. Switchboard VRF decides each pull. A character can only change hands through **our own marketplace**.
 
