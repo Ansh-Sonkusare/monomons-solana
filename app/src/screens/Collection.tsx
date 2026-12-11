@@ -57,7 +57,7 @@ export default function CollectionScreen() {
           shown.length ? (
             <div className="mk-grid">{shown.map((c) => card(c, <div className="mk-tray"><ListControl c={c} /></div>))}</div>
           ) : <div className="gx-empty">No {filter} heroes.</div>
-        ) : <div className="gx-empty">No heroes yet. Summon some on the Summon tab.</div>}
+        ) : <div className="gx-empty">No heroes yet. Head to Summon to pull your first.</div>}
       </section>
       <section className="gx-panel panel">
         <div className="gx-head"><h2>Marketplace</h2><span className="rule" /><span className="meta">{fee}% resale fee to the treasury</span></div>
@@ -67,7 +67,7 @@ export default function CollectionScreen() {
               const dear = snap.usdc < l.price;
               return card(l.character, (
                 <div className="mk-tray">
-                  <div className="mk-price"><b>{l.price.toFixed(2)}</b><span>USDC · by <span className="num">{short(l.seller)}</span></span></div>
+                  <div className="mk-price"><b>{l.price.toFixed(2)}</b><span>USDC · seller <span className="num">{short(l.seller)}</span></span></div>
                   {w && <button className="gx-btn" disabled={busy || dear} onClick={() => run("Buy", () => buy(w, snap, l))}>{dear ? "Not enough USDC" : "Buy"}</button>}
                 </div>
               ));

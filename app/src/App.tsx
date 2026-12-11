@@ -108,7 +108,7 @@ export default function App() {
       <main>
         {snap && !snap.config && <div className="notice">The program is not initialized on <span className="num">{RPC}</span>. Run <span className="num">scripts/localnet/seed-v4.mjs</span> first.</div>}
         {w && snap?.config && !snap.registered && tab !== "Wallet" && (
-          <div className="notice">New here? <a href="#Wallet" onClick={() => setTab("Wallet")}>Register in Wallet</a> to get your starter MONO.</div>
+          <div className="notice">New here? <a href="#Wallet" onClick={() => setTab("Wallet")}>Register in Wallet</a> to claim your free starter MONO.</div>
         )}
         <Screen />
       </main>

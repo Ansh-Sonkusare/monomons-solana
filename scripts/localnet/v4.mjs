@@ -47,29 +47,29 @@ const en = (target, amount) => ({ energy: { target, amount } });
 const CLEANSE = { cleanse: {} }, EXTRA = { extraTurn: {} };
 const fill = (e) => [...e, N, N, N].slice(0, 3);
 const ability = (cooldown, cost, e) => ({ cooldown, cost, effects: fill(e) });
-const kit = (skill, burst, basic = [dmg(100)]) => ({ basic: ability(0, 0, basic), skill: ability(skill[0], 0, skill[1]), burst: ability(0, burst[0], burst[1]) });
+const kit = (skill, burst, basic) => ({ basic: ability(0, 0, basic), skill: ability(skill[0], 0, skill[1]), burst: ability(0, burst[0], burst[1]) });
 const st = (hp, atk, def, spd) => ({ hp, atk, def, spd });
 
 const R = { 5: { five: {} }, 4: { four: {} }, 3: { three: {} } };
 const hero = (id, stars, stats, k) => ({ id, stars, rarity: R[stars], stats, kit: k });
 
 export const ROSTER = [
-  hero(101, 5, st(130, 24, 14, 16), kit([2, [dmg(80), dot(40, 3)]], [80, [dmg(150), dot(80, 3)]])),
+  hero(101, 5, st(130, 24, 14, 16), kit([2, [dmg(80), dot(40, 3)]], [80, [dmg(150), dot(80, 3)]], [dmg(70), dot(15, 2)])),
   hero(102, 5, st(175, 17, 26, 9), kit([3, [shield(25), mod(ME, "def", 40, 2)]], [100, [dmg(120), STUN, shield(20)]], [dmg(90), shield(5)])),
-  hero(103, 5, st(112, 28, 10, 24), kit([2, [dmg(70), EXTRA]], [70, [dmg(220, 50)]])),
+  hero(103, 5, st(112, 28, 10, 24), kit([2, [dmg(70), EXTRA]], [70, [dmg(220, 50)]], [dmg(90, 20)])),
   hero(104, 5, st(145, 19, 17, 15), kit([3, [heal(25), CLEANSE]], [80, [dmg(110), en(FOE, -50), mod(FOE, "atk", -30, 2)]], [dmg(90, 0, 30)])),
-  hero(201, 4, st(140, 22, 9, 12), kit([2, [dmg(160), mod(ME, "def", -30, 2)]], [60, [dmg(120, 0, 50)]])),
-  hero(202, 4, st(118, 18, 12, 16), kit([2, [mod(FOE, "def", -35, 2), dmg(60)]], [80, [dmg(130, 30), mod(FOE, "atk", -25, 2)]])),
-  hero(203, 4, st(115, 20, 11, 19), kit([3, [dmg(90, 100)]], [70, [dmg(80), dot(50, 3)]])),
-  hero(204, 4, st(135, 16, 14, 14), kit([2, [dot(60, 2), heal(10)]], [80, [heal(30), CLEANSE, shield(15)]])),
-  hero(205, 4, st(150, 17, 16, 11), kit([3, [shield(20), mod(ME, "atk", 30, 2)]], [90, [dmg(130), STUN]])),
-  hero(206, 4, st(112, 19, 11, 20), kit([2, [dmg(80), en(FOE, -30), en(ME, 30)]], [60, [dmg(100), EXTRA]])),
-  hero(301, 3, st(92, 14, 9, 13), kit([2, [dot(50, 2), dmg(50)]], [100, [dmg(150)]])),
-  hero(302, 3, st(120, 9, 16, 5), kit([3, [shield(20)]], [100, [dmg(100), shield(20)]])),
-  hero(303, 3, st(88, 11, 9, 16), kit([3, [mod(FOE, "atk", -20, 2)]], [100, [dmg(60), STUN]])),
-  hero(304, 3, st(100, 16, 10, 8), kit([2, [dmg(140), mod(ME, "def", -20, 1)]], [100, [dmg(180)]])),
-  hero(305, 3, st(96, 10, 10, 14), kit([3, [heal(15)]], [100, [heal(20), CLEANSE]])),
-  hero(306, 3, st(90, 12, 9, 17), kit([3, [dmg(60), mod(ME, "atk", 20, 2)]], [100, [dmg(90), en(FOE, -40)]])),
+  hero(201, 4, st(140, 22, 9, 12), kit([2, [dmg(160), mod(ME, "def", -30, 2)]], [60, [dmg(120, 0, 50)]], [dmg(95, 0, 15)])),
+  hero(202, 4, st(118, 18, 12, 16), kit([2, [mod(FOE, "def", -35, 2), dmg(60)]], [80, [dmg(130, 30), mod(FOE, "atk", -25, 2)]], [dmg(80), mod(FOE, "def", -10, 1)])),
+  hero(203, 4, st(115, 20, 11, 19), kit([3, [dmg(90, 100)]], [70, [dmg(80), dot(50, 3)]], [dmg(85, 30)])),
+  hero(204, 4, st(135, 16, 14, 14), kit([2, [dot(60, 2), heal(10)]], [80, [heal(30), CLEANSE, shield(15)]], [dmg(60), dot(15, 2)])),
+  hero(205, 4, st(150, 17, 16, 11), kit([3, [shield(20), mod(ME, "atk", 30, 2)]], [90, [dmg(130), STUN]], [dmg(85), shield(5)])),
+  hero(206, 4, st(112, 19, 11, 20), kit([2, [dmg(80), en(FOE, -30), en(ME, 30)]], [60, [dmg(100), EXTRA]], [dmg(85), en(FOE, -10)])),
+  hero(301, 3, st(92, 14, 9, 13), kit([2, [dot(50, 2), dmg(50)]], [100, [dmg(150)]], [dmg(80), dot(10, 1)])),
+  hero(302, 3, st(120, 9, 16, 5), kit([3, [shield(20)]], [100, [dmg(100), shield(20)]], [dmg(80), shield(5)])),
+  hero(303, 3, st(88, 11, 9, 16), kit([3, [mod(FOE, "atk", -20, 2)]], [100, [dmg(60), STUN]], [dmg(85), mod(FOE, "atk", -10, 1)])),
+  hero(304, 3, st(100, 16, 10, 8), kit([2, [dmg(140), mod(ME, "def", -20, 1)]], [100, [dmg(180)]], [dmg(110), mod(ME, "def", -10, 1)])),
+  hero(305, 3, st(96, 10, 10, 14), kit([3, [heal(15)]], [100, [heal(20), CLEANSE]], [dmg(80), heal(3)])),
+  hero(306, 3, st(90, 12, 9, 17), kit([3, [dmg(60), mod(ME, "atk", 20, 2)]], [100, [dmg(90), en(FOE, -40)]], [dmg(85), en(ME, 10)])),
 ];
 
 /** Deck stock per hero on banner 1. 5★ 101 is the featured hero. */

@@ -27,6 +27,7 @@ export const artUrl = (id: number) => `/${heroMeta(id).art}.png`;
 /** Card rarity palette (cards.css .r1 blue, .r2 violet, .r3 gold). */
 export const rarityClass = (stars: Stars) => `r${stars - 2}`;
 
+const turns = (n: number) => `${n} turn${n === 1 ? "" : "s"}`;
 const sign = (n: number) => (n > 0 ? `+${n}` : `${n}`);
 
 /** One effect as a short phrase: "Damage 80%", "DoT 40% x3", "Foe ATK -30% 2t". */
@@ -36,11 +37,11 @@ export function describeEffect(e: Effect): string {
   switch (k) {
     case "none": return "";
     case "damage": return `Damage ${a.pctAtk}%${a.pierceBps ? `, pierce ${a.pierceBps / 100}%` : ""}${a.lifestealBps ? `, lifesteal ${a.lifestealBps / 100}%` : ""}`;
-    case "dot": return `DoT ${a.pctAtk}% x${a.turns}`;
+    case "dot": return `Burn ${a.pctAtk}% (${turns(a.turns)})`;
     case "heal": return `Heal ${a.pctMaxHp}% HP`;
     case "shield": return `Shield ${a.pctMaxHp}% HP`;
-    case "stun": return `Stun ${a.turns} turn`;
-    case "modify": return `${variant(a.target) === "me" ? "Self" : "Foe"} ${variant(a.stat).toUpperCase()} ${sign(a.bps / 100)}% ${a.turns}t`;
+    case "stun": return `Stun ${turns(a.turns)}`;
+    case "modify": return `${variant(a.target) === "me" ? "Self" : "Foe"} ${variant(a.stat).toUpperCase()} ${sign(a.bps / 100)}% (${turns(a.turns)})`;
     case "energy": return `${variant(a.target) === "me" ? "Self" : "Foe"} energy ${sign(a.amount)}`;
     case "cleanse": return "Cleanse";
     case "extraTurn": return "Extra turn";
@@ -49,7 +50,8 @@ export function describeEffect(e: Effect): string {
   }
 }
 
-export const abilityText = (a: Ability): string => a.effects.map(describeEffect).filter(Boolean).join(" · ");
+// Non-breaking spaces keep each effect on one line; lines break only between effects.
+export const abilityText = (a: Ability): string => a.effects.map(describeEffect).filter(Boolean).map((t) => t.replace(/ /g, "\u00a0")).join(" · ");
 
 export type Slot = { key: "basic" | "skill" | "burst"; name: string; meta: string; text: string };
 /** The three ability rows of a kit, with their cooldown or energy cost. */

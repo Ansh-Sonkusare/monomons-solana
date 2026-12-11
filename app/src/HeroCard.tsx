@@ -1,7 +1,7 @@
 import type { CSSProperties, ReactNode } from "react";
 import "./cards.css";
 import { artUrl, heroMeta, kitRows, rarityClass } from "./heroes";
-import { short, TIER_COLOR } from "./ui";
+import { TIER_COLOR } from "./ui";
 import type { Character, Hero } from "./v4";
 
 const Star = () => (
@@ -17,11 +17,17 @@ const ICON = {
   spd: <path d="M7 1L2.5 7H6l-1 4 4.5-6H6z" fill="#7fe0b0" />,
 };
 
+const STAT_MAX = { hp: 180, atk: 30, def: 30, spd: 30 };
+const STAT_COLOR = { hp: "#d8473b", atk: "#f3a24a", def: "#6fa0ff", spd: "#7fe0b0" };
+
+/** One labelled stat with a bar scaled to the roster's ceiling for that stat. */
 export const Stat = ({ k, v }: { k: keyof typeof ICON; v: number }) => (
-  <span title={k.toUpperCase()} aria-label={`${k.toUpperCase()} ${v}`}>
+  <div className="tcg-stat" aria-label={`${k.toUpperCase()} ${v}`}>
     <svg width="10" height="10" viewBox="0 0 12 12" aria-hidden="true">{ICON[k]}</svg>
-    {v}
-  </span>
+    <span className="sk">{k}</span>
+    <span className="sb"><i style={{ width: `${Math.min(100, (v / STAT_MAX[k]) * 100)}%`, background: STAT_COLOR[k] }} /></span>
+    <b className="num">{v}</b>
+  </div>
 );
 
 export const HeroArt = ({ id, size, stars }: { id: number; size: number; stars: Hero["stars"] }) => (
@@ -32,7 +38,7 @@ export const HeroArt = ({ id, size, stars }: { id: number; size: number; stars: 
  * One hero as a trading card: art, stars, base stats and the three ability slots.
  * `c` is the owned copy (adds the serial and its tags); `children` render in a tray under the card.
  */
-export function HeroCard({ hero, c, supply, art = 150, kit = true, children }: { hero: Hero; c?: Character; supply?: number; art?: number; kit?: boolean; children?: ReactNode }) {
+export function HeroCard({ hero, c, supply, art = 150, kit = true, children }: { hero: Hero; c?: Pick<Character, "serial" | "listed" | "inBattle">; supply?: number; art?: number; kit?: boolean; children?: ReactNode }) {
   const meta = heroMeta(hero.id);
   return (
     <div className={`gx card tcg ${rarityClass(hero.stars)}`} style={{ "--art": `${art}px` } as CSSProperties} data-hero={hero.id}>
@@ -62,7 +68,7 @@ export function HeroCard({ hero, c, supply, art = 150, kit = true, children }: {
             </ul>
           )}
           <div className="tcg-foot">
-            <span className="num">{c ? `#${c.serial}${supply ? ` of ${supply}` : ""}` : short(hero.id.toString())}</span>
+            <span className="num">{c ? `#${c.serial}${supply ? ` of ${supply}` : ""}` : `${hero.stars}★ hero`}</span>
             <span style={{ display: "flex", gap: 4 }}>
               {c?.listed && <span className="tcg-tag">Listed</span>}
               {c?.inBattle && <span className="tcg-tag bat">In battle</span>}

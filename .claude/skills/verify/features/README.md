@@ -6,5 +6,5 @@ One file per user-facing feature of the web app (`app/`, v4). Each says how a pl
 |---|---|---|
 | Wallet: buy MONO | [wallet.md](wallet.md) | yes |
 | Collection (hero cards with kits) and marketplace | [marketplace.md](marketplace.md) | yes |
-| Summon: deck stock, pity, pull, reveal | [banner.md](banner.md) | deck only; pull and reveal need SlotHashes in v4 |
+| Summon: banner stock, pity, summon, reveal | [banner.md](banner.md) | stock, pity and pending yes; summon and reveal need SlotHashes in v4 |
 | Battle: PvP duel, PvE | [pvp.md](pvp.md), [pve.md](pve.md) | not built yet (v3 notes, rewritten with step 3) |

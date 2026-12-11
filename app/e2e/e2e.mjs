@@ -13,7 +13,7 @@ async function open(name, who) {
   await ctx.addInitScript((w) => localStorage.setItem("monomons-wallet", w), who);
   const page = await ctx.newPage();
   page.on("pageerror", (e) => errors.push(`${name} pageerror: ${e.message}`));
-  page.on("console", (m) => m.type() === "error" && errors.push(`${name} console: ${m.text().slice(0, 300)}`));
+  page.on("console", (m) => m.type() === "error" && !/no Switchboard oracle/.test(m.text()) && errors.push(`${name} console: ${m.text().slice(0, 300)}`));
   await page.goto(URL);
   return page;
 }
@@ -35,11 +35,18 @@ const a = await open("demo", "demo"), b = await open("rival", "rival");
 
 await tab(a, "Summon");
 await expectCount(a.locator(".sm-row"), 16, "Summon deck lists 16 heroes");
+await a.locator('[data-meter="5★"]').getByText("58 / 90").waitFor();
+await a.locator('[data-guaranteed="true"]').waitFor();
+passed.push("Summon shows demo pity 58/90 and the 50/50 guarantee");
 await shot(a, "01-summon");
+await a.getByRole("button", { name: /^Summon ×1 for/ }).click();
+await a.locator(".status").filter({ hasText: /no Switchboard oracle/ }).waitFor({ timeout: 15_000 });
+passed.push("Pull on a chain without an oracle fails with the oracle message");
+await a.getByRole("button", { name: "Dismiss" }).last().click();
 
 await tab(a, "Collection");
 await expectCount(a.locator(".mk .gx-panel").first().locator(".tcg"), 6, "Collection shows 6 owned heroes");
-await hero(a, 101).getByText("DoT 40% x3").first().waitFor();
+await hero(a, 101).getByText("Burn 40% (3 turns)").first().waitFor();
 await shot(a, "02-collection");
 
 await tab(a, "Wallet");
@@ -55,6 +62,10 @@ await hero(a, 103).getByLabel("Price in USDC").fill("5");
 await act(a, hero(a, 103).getByRole("button", { name: "List" }), "List");
 await shot(a, "04-listed");
 
+await tab(b, "Summon");
+await b.locator("[data-pending]").waitFor({ timeout: 15_000 });
+passed.push("Rival's in-flight 10-pull shows as pending");
+await shot(b, "05a-pending");
 await tab(b, "Collection");
 const listing = hero(b, 103, 1);
 await listing.waitFor({ timeout: 15_000 });

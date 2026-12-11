@@ -20,12 +20,12 @@ export default function WalletScreen() {
               <tr><td>SOL <span className="dim">(fees)</span></td><td className="r num">{snap?.sol.toFixed(4)}</td>
                 <td className="r"><button className="btn2" disabled={busy} onClick={() => run("Airdrop 1 SOL", () => airdrop(w))}>Airdrop</button></td></tr>
               <tr><td>MONO <span className="dim">(game token)</span></td><td className="r num">{snap?.mono.toFixed(2)}</td><td /></tr>
-              <tr><td>USDC <span className="dim">(market, MONO shop)</span></td><td className="r num">{snap?.usdc.toFixed(2)}</td>
+              <tr><td>USDC <span className="dim">(marketplace and MONO shop)</span></td><td className="r num">{snap?.usdc.toFixed(2)}</td>
                 <td className="r"><a href="https://faucet.circle.com" target="_blank" rel="noreferrer">Faucet</a></td></tr>
             </tbody>
           </table>
           <div className="label">Address <span className="num">{w.publicKey.toBase58()}</span></div>
-          {w.kind === "burner" && <div className="label">Burner keys live in this browser only. Use them for play on test networks, nothing else.</div>}
+          {w.kind === "burner" && <div className="label">This burner wallet's key is stored only in this browser. Use it on test networks only.</div>}
         </Panel>
         <Panel title="Player">
           {snap?.registered ? (

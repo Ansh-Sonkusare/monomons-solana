@@ -19,6 +19,8 @@ export const PDA = {
   arenaVault: pda(s("arena_vault")),
   hero: (id: number) => pda(s("hero"), u16(id)),
   banner: (id: number) => pda(s("banner"), u64(id)),
+  pull: (randomness: PublicKey) => pda(s("pull"), randomness.toBuffer()),
+  character: (pull: PublicKey, i: number) => pda(s("character"), pull.toBuffer(), Buffer.from([i])),
   pity: (banner: PublicKey, w: PublicKey) => pda(s("pity"), banner.toBuffer(), w.toBuffer()),
   player: (w: PublicKey) => pda(s("player"), w.toBuffer()),
   listing: (c: PublicKey) => pda(s("listing"), c.toBuffer()),
@@ -39,12 +41,27 @@ export type Hero = { id: number; stars: Stars; stats: Stats; kit: Kit };
 export type Slot = { heroId: number; stars: Stars; supply: number; minted: number };
 export type Banner = { pk: PublicKey; id: number; price: number; startTs: number; endTs: number; featured: number | null; slots: Slot[]; pending: number };
 export type Pity = { sinceFive: number; sinceFour: number; guaranteed: boolean; inFlight: PublicKey | null };
+/** A pull committed but not revealed: the randomness account it waits on and how long it has waited. */
+export type PendingPull = { pull: PublicKey; randomness: PublicKey; count: number; pulledSlot: number };
 export type Character = { pk: PublicKey; owner: PublicKey; banner: PublicKey; heroId: number; serial: number; listed: boolean; inBattle: boolean };
 export type Listing = { pk: PublicKey; seller: PublicKey; price: number; character: Character };
 export type Config = { admin: PublicKey; treasury: PublicKey; usdcMint: PublicKey; monoPrice: number; starterGrant: number; resaleFeeBps: number; battleFeeBps: number; turnTimeoutSlots: number };
 
 export const HARD_FIVE = 90;
 export const HARD_FOUR = 10;
+export const SOFT_FIVE = 74;
+export const SOFT_FOUR = 9;
+/** A pull nobody revealed can be abandoned after this many slots. */
+export const ABANDON_SLOTS = 216_000;
+
+/** The program's `rate()`: bps chance at counter `n` (pulls since the last hit, this pull included). */
+const rate = (n: number, base: number, soft: number, step: number, hard: number) => (n >= hard ? 10_000 : n >= soft ? Math.min(10_000, base + step * (n - soft + 1)) : base);
+/** Chance, in percent, that the next single pull is a 5★ and that it is a 4★ or better. */
+export const nextRates = (p: Pity | null) => {
+  const five = rate((p?.sinceFive ?? 0) + 1, 60, SOFT_FIVE, 600, HARD_FIVE);
+  const four = rate((p?.sinceFour ?? 0) + 1, 510, SOFT_FOUR, 5_100, HARD_FOUR);
+  return { five: five / 100, fourUp: Math.min(100, (five + four) / 100) };
+};
 
 const toHero = ({ heroId, rarity, stats, kit }: any): Hero => ({ id: heroId, stars: STARS[variant(rarity)], stats, kit });
 const toBanner = (pk: PublicKey, a: any): Banner => ({
@@ -55,7 +72,7 @@ const toBanner = (pk: PublicKey, a: any): Banner => ({
 const toChar = ({ publicKey, account }: any): Character => ({ ...account, pk: publicKey });
 
 export type Snapshot = {
-  slot: number; config: Config | null; heroes: Map<number, Hero>; banner: Banner | null; pity: Pity | null;
+  slot: number; config: Config | null; heroes: Map<number, Hero>; banner: Banner | null; pity: Pity | null; pending: PendingPull | null;
   characters: Map<string, Character>; mine: Character[]; listings: Listing[];
   registered: boolean; sol: number; mono: number; usdc: number;
 };
@@ -78,13 +95,16 @@ export async function load(me: PublicKey | null): Promise<Snapshot> {
     const character = [...characters.values()].find((c) => PDA.listing(c.pk).equals(publicKey));
     return character ? [{ pk: publicKey, seller: account.seller, price: Number(account.price) / UNIT, character }] : [];
   });
+  const pity: Pity | null = pityRaw && { ...pityRaw.track, inFlight: pityRaw.inFlight };
+  const pullRaw = pity?.inFlight ? await acc.pull.fetchNullable(pity.inFlight) : null;
   const config: Config | null = configRaw && {
     ...configRaw, monoPrice: Number(configRaw.monoPrice) / UNIT, starterGrant: Number(configRaw.starterGrant) / UNIT, turnTimeoutSlots: Number(configRaw.turnTimeoutSlots),
   };
   const snap: Snapshot = {
     slot, config, heroes: new Map(heroesRaw.map(({ account }: any) => [account.heroId, toHero(account)])),
     banner: bannerRaw && toBanner(bannerPk, bannerRaw),
-    pity: pityRaw && { ...pityRaw.track, inFlight: pityRaw.inFlight },
+    pity,
+    pending: pullRaw && pity?.inFlight ? { pull: pity.inFlight, randomness: pullRaw.randomness, count: pullRaw.count, pulledSlot: Number(pullRaw.pulledSlot) } : null,
     characters, listings,
     mine: me ? [...characters.values()].filter((c) => c.owner.equals(me)) : [],
     registered: false, sol: 0, mono: 0, usdc: 0,

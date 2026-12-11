@@ -1,14 +1,17 @@
 # Summon (banner 1)
 
 ## Sub-features
-- Deck: every hero on the banner with its remaining stock ("30 / 30"), featured hero marked.
-- Pity counters, x1/x10 pull and reveal land in the next step.
+- Banner stock: every hero with its remaining copies, grouped by rarity, featured hero marked.
+- Pity: 5★ and 4★ counters against the soft and hard thresholds, next-summon chance, the 50/50 guarantee flag.
+- `Summon ×1` / `Summon ×10`, then the card-flip reveal overlay (`[role=dialog][aria-label="Summon result"]`, cards `.flip`, `data-flipped`).
+- A pending summon (`[data-pending]`) with Reveal and Give up; the summon buttons hide while one is pending.
 
 ## How to get to it (user POV)
 **Summon** tab.
 
 ## Driving it with Playwright
-`.sm-row` has one row per banner slot (16 after seeding), `data-hero` is the hero id. Screenshot `01-summon.png`.
+Demo has pity 5★ 58/90 and `data-guaranteed="true"`. Rival has an in-flight 10-summon (`[data-pending]`). `.sm-row[data-hero]` is one row per deck slot (16). Buttons are named `Summon ×1 for 10 MONO` and `Summon ×10 for 100 MONO`; match `/^Summon ×1 for/` (a bare `/^Summon ×1/` also matches ×10).
 
 ## Gotchas
-- Pull and reveal need a Switchboard randomness account (the v4 program only accepts Switchboard-owned accounts) or the SlotHashes source being ported on branch `devnet-rng`. Neither exists on a local validator, so locally pull is blocked by design, not a regression.
+- Summon and Reveal need randomness the v4 program only reads from a Switchboard-owned account. A plain local validator has none, so clicking Summon fails with "This chain has no Switchboard oracle" (asserted in the journey; the app logs it with console.error, which e2e.mjs ignores for that message). The flip overlay is therefore not exercised locally; check it on devnet or after the SlotHashes source lands.
+- Rival's pending summon is a fixture: a Pull account, a Pity with `in_flight`, and an unrevealed Switchboard-owned randomness account (`fixtures-v4.mjs`). Banner `pending` is not bumped for it.
