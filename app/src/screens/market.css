@@ -1,0 +1,18 @@
+.mk { display: grid; gap: 20px; }
+.mk-tabs { display: flex; gap: 6px; flex-wrap: wrap; }
+.mk-tab { height: 30px; padding: 0 12px; background: transparent; border: 1px solid rgba(168, 128, 62, .35); border-radius: 2px; color: #a89c86; font: 600 12px/1 Inter, sans-serif; }
+.mk-tab:hover { border-color: #a8803e; color: #f0cf8e; }
+.mk-tab[aria-pressed="true"] { background: rgba(168, 128, 62, .18); border-color: #f0cf8e; color: #f0cf8e; }
+.mk-grid { display: grid; gap: 22px 16px; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); padding: 6px 2px 4px; }
+.mk-floors:not(:has(span)) { display: none; }
+.mk-floors { display: flex; gap: 18px; flex-wrap: wrap; font-size: 12px; color: #a89c86; padding-top: 10px; border-top: 1px solid rgba(168, 128, 62, .25); }
+.mk-floors b { font-variant-numeric: tabular-nums; }
+.mk-list { display: flex; gap: 8px; align-items: stretch; }
+.mk-field { flex: 1; min-width: 0; display: flex; align-items: center; gap: 6px; padding: 0 10px; background: #050403; border: 1px solid rgba(168, 128, 62, .4); border-radius: 2px; }
+.mk-field:focus-within { border-color: #f0cf8e; }
+.mk-field input { flex: 1; width: 100%; min-width: 0; padding: 7px 0; background: none; border: 0; outline: none; color: #ece3d0; font-size: 13px; }
+.mk-field span { font-size: 11px; color: #a89c86; }
+.mk-price { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; padding: 6px 10px; background: #0e0a09; border: 1px solid rgba(168, 128, 62, .3); }
+.mk-price b { font: 700 16px/1 Inter, sans-serif; font-variant-numeric: tabular-nums; color: #f0cf8e; }
+.mk-price span { font-size: 11px; color: #a89c86; }
+.mk-tray > .gx-btn { width: 100%; }

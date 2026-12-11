@@ -62,11 +62,11 @@ await shot(b, "05-bought");
 // PvP: a challenge aimed at B, cancelled; then an open one that B accepts.
 await tab(a, "Arena");
 await a.getByLabel("Opponent address").fill(W.b);
-await act(a, a.getByRole("button", { name: /Challenge with Common/ }), "Create challenge");
+await act(a, a.getByRole("button", { name: /Challenge with .*\(Common\)/ }), "Create challenge");
 await a.getByRole("button", { name: "Cancel", exact: true }).waitFor({ timeout: 15_000 });
 await act(a, a.getByRole("button", { name: "Cancel", exact: true }), "Cancel challenge");
 await a.getByLabel("Opponent address").fill("");
-await act(a, a.getByRole("button", { name: /Challenge with Common/ }), "Create challenge");
+await act(a, a.getByRole("button", { name: /Challenge with .*\(Common\)/ }), "Create challenge");
 await tab(b, "Arena");
 await card(b, "Common").click();
 await b.getByRole("button", { name: "Accept" }).waitFor({ timeout: 15_000 });

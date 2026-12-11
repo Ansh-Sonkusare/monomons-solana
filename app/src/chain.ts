@@ -11,7 +11,6 @@ export const RPC: string = import.meta.env.VITE_RPC_URL ?? "https://api.devnet.s
 export const connection = new Connection(RPC, "confirmed");
 export const UNIT = 1_000_000;
 export const TIERS = ["Common", "Rare", "Epic", "Legendary"] as const;
-export const SPRITE_OF = ["common", "rare", "epic", "legendary"] as const;
 export const CLUSTER = RPC.includes("devnet") ? "devnet" : `custom&customUrl=${encodeURIComponent(RPC)}`;
 export const explorer = (sig: string) => `https://explorer.solana.com/tx/${sig}?cluster=${CLUSTER}`;
 

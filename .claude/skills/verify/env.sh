@@ -1,0 +1,12 @@
+# Shared settings for the verify helpers. Sourced, not run.
+HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+REPO="$(cd "$HERE/../../.." && pwd)"
+export PATH="$HOME/.local/share/solana/install/active_release/bin:$PATH"
+STATE="${VERIFY_STATE:-${TMPDIR:-/tmp}/monomons-verify}"
+RPC_PORT="${VERIFY_RPC_PORT:-8999}"
+APP_PORT="${VERIFY_APP_PORT:-5183}"
+RPC="http://127.0.0.1:$RPC_PORT"
+APP_URL="http://localhost:$APP_PORT/"
+PROGRAM_ID="$(node -p "require('$REPO/idl/monomons.json').address")"
+CHROME="${CHROME:-/Applications/Google Chrome.app/Contents/MacOS/Google Chrome}"
+EVIDENCE="${VERIFY_EVIDENCE:-$REPO/.verify-evidence}"
