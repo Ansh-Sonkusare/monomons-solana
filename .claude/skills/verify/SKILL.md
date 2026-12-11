@@ -43,7 +43,7 @@ For a single feature, write a short Playwright script in the same style. Wallet 
 
 - Tabs: `getByRole("navigation").getByRole("button", { name: "Summon" | "Collection" | "Arena" | "Wallet" })`
 - Actions finish in `.status` with `"<label>: done"` or `"<label>: failed"`; dismiss with the `Dismiss` button.
-- Hero cards: `.tcg[data-hero="<id>"]`; price input label `Price in USDC`; buttons `List`, `Cancel listing`, `Buy`. Summon deck rows: `.sm-row`.
+- Hero cards: `.tcg[data-hero="<id>"]`; price input label `Price in MONO`; buttons `List`, `Cancel listing`, `Buy`. Summon deck rows: `.sm-row`.
 
 See `features/` for each journey.
 

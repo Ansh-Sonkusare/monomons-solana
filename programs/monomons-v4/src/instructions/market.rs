@@ -1,5 +1,6 @@
 use anchor_lang::prelude::*;
-use anchor_spl::token::{self, Token, TokenAccount, Transfer};
+use anchor_spl::associated_token::get_associated_token_address;
+use anchor_spl::token::{self, Mint, Token, TokenAccount, Transfer};
 
 use super::bps_of;
 use crate::errors::MonomonsError;
@@ -23,7 +24,7 @@ pub struct List<'info> {
     pub system_program: Program<'info, System>,
 }
 
-/// `price` is in USDC base units.
+/// `price` is in MONO base units.
 pub fn list(mut ctx: Context<List>, price: u64) -> Result<()> {
     let a = &mut ctx.accounts;
     require!(!a.character.loaner, MonomonsError::LoanerLocked);
@@ -74,13 +75,20 @@ pub struct Buy<'info> {
     /// CHECK: must equal `listing.seller`; receives the listing's rent.
     #[account(mut)]
     pub seller: UncheckedAccount<'info>,
-    #[account(mut, token::mint = config.usdc_mint, token::authority = buyer)]
-    pub buyer_usdc: Box<Account<'info, TokenAccount>>,
-    /// `dup`: when buyer and seller are the same wallet this is `buyer_usdc`, and the handler refuses with `BuyingOwnListing`.
-    #[account(mut, dup, token::mint = config.usdc_mint, token::authority = seller)]
-    pub seller_usdc: Box<Account<'info, TokenAccount>>,
-    #[account(mut, address = config.treasury @ MonomonsError::WrongTreasury)]
-    pub treasury: Box<Account<'info, TokenAccount>>,
+    #[account(seeds = [b"mono_mint"], bump)]
+    pub mono_mint: Box<Account<'info, Mint>>,
+    #[account(mut, token::mint = mono_mint, token::authority = buyer)]
+    pub buyer_mono: Box<Account<'info, TokenAccount>>,
+    /// `dup`: when buyer and seller are the same wallet this is `buyer_mono`, and the handler refuses with `BuyingOwnListing`.
+    #[account(mut, dup, token::mint = mono_mint, token::authority = seller)]
+    pub seller_mono: Box<Account<'info, TokenAccount>>,
+    /// The admin's MONO ATA. `dup`: the admin may be the buyer or the seller.
+    #[account(
+        mut,
+        dup,
+        address = get_associated_token_address(&config.admin, &mono_mint.key()) @ MonomonsError::WrongTreasury
+    )]
+    pub treasury_mono: Box<Account<'info, TokenAccount>>,
     pub token_program: Program<'info, Token>,
 }
 
@@ -91,16 +99,16 @@ pub fn buy(mut ctx: Context<Buy>, expected_price: u64) -> Result<()> {
     require_keys_eq!(listing.seller, a.seller.key(), MonomonsError::NotSeller);
     require_keys_neq!(a.buyer.key(), listing.seller, MonomonsError::BuyingOwnListing);
     require!(listing.price == expected_price, MonomonsError::PriceChanged);
-    require!(a.buyer_usdc.amount >= listing.price, MonomonsError::NotEnoughUsdc);
+    require!(a.buyer_mono.amount >= listing.price, MonomonsError::NotEnoughMono);
 
     let fee = bps_of(listing.price, a.config.resale_fee_bps)?;
     let to_seller = listing.price.checked_sub(fee).ok_or(ProgramError::ArithmeticOverflow)?;
-    for (to, amount) in [(a.seller_usdc.to_account_info(), to_seller), (a.treasury.to_account_info(), fee)] {
+    for (to, amount) in [(a.seller_mono.to_account_info(), to_seller), (a.treasury_mono.to_account_info(), fee)] {
         if amount == 0 {
             continue;
         }
         let accounts = Transfer {
-            from: a.buyer_usdc.to_account_info(),
+            from: a.buyer_mono.to_account_info(),
             to,
             authority: a.buyer.to_account_info(),
         };

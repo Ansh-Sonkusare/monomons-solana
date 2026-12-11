@@ -331,58 +331,52 @@ Each side stakes 200 MONO. The pot is 400. The fee is 400 · 500 / 10,000 = 20. 
 |---|---|---|
 | Genesis Crystals (paid) → Primogems | MONO bought with USDC at 0.10 (`buy_mono`, exists) | Unchanged |
 | Wishes, 50/50, 90 pity | Pulls burn 10 MONO; DESIGN-v4 pity (soft 74, hard 90, 50/50 with guarantee) | Built (`v4/gacha.rs`) |
-| Welkin Moon ($5, 300 + 90/day × 30 = 3,000 primos) | **Moon Card**, 5 USDC: 50 MONO now + 5 MONO per claimed day × 30 = **200 MONO** (0.025 USDC/MONO, 4× the top-up rate) | New `["card", player] { expires_ts, last_claim_day }`. `buy_card` sends USDC to the treasury and mints 50. `claim_card` mints 5 once per UTC day. Counted in `minted_paid`. |
-| Battle Pass Gnostic Hymn ($10) | **Arena Pass**, 10 USDC per 8-week season: 40 levels × 1,000 XP. Premium track: 400 MONO total + 1 skin + frames. Free track: cosmetics only | New `["pass", season, player] { premium, xp, claimed: u64 bitmap }`. XP is written by the ranked settle: 100 per win, 50 per loss, PvE win 50, max 1,000 per day. Wagers give 0. |
-| Outfits | **Skins** (per hero_id) and card frames, USDC-priced, non-transferable | `["skin", skin_id, player]`. Art stays off-chain (DESIGN-v4 §8). |
-| No player market | **Marketplace** 5% fee in USDC (exists, `instructions/market.rs`) | Unchanged |
+| Welkin Moon, Battle Pass | **Dropped.** Both sold MONO below the top-up rate for USDC, which would be a second USDC path. `buy_mono` is the only one. Season rewards stay free (section 2.3) | n/a |
+| Outfits | **Skins** (per hero_id) and card frames, priced in MONO, non-transferable | `["skin", skin_id, player]`. Art stays off-chain (DESIGN-v4 §8). The price is burned. |
+| No player market | **Marketplace**, priced in MONO with a 5% fee in MONO (`resale_fee_bps = 500`, cap 2,000; `instructions/market.rs`) | The seller gets 95%. The fee is transferred to the admin's MONO account, not burned, so a sale never changes MONO supply. |
 | n/a | **Wager rake** 5% of the pot, in MONO | Section 3 |
 | n/a | **Tournament entry**, MONO, 10% rake | Section 2 |
 
-**Invariant 4, amended.** MONO supply = `minted_grants + minted_paid − burned`. Card and pass mints are paid mints at a contracted price, so the invariant still means "no MONO without USDC or a grant". The new Config counters make it checkable on chain, not just in the fuzz harness.
+**Invariant 4.** MONO supply = `minted_grants + minted_bought − burned`. The marketplace only moves MONO, and nothing else mints it. USDC moves in exactly one place: `buy_mono`, player to treasury. No other instruction takes or pays USDC.
 
-**Count revenue once.** The only USDC that reaches the treasury comes from MONO top-ups, the card, the pass, skins and marketplace fees. Pull burns, rake and entry fees are **MONO sinks**: they're why players top up, not extra money. Adding them to the USDC lines would double-count.
+**Count revenue once.** The only income is the USDC that `buy_mono` sends to the treasury. Pull burns, skin burns, rake, entry fees and the marketplace fee are **MONO sinks**: they are why players top up, not extra money. Adding them to the USDC line would double-count. The marketplace fee also leaves the treasury with MONO, which is a reserve for season rewards, not income.
 
 ### Worked monthly estimate, 1,000 MAU
 
 Assumptions (stated, not measured):
-- Spend per month: 80% non-payers; 12% minnows at 10 USDC; 6% dolphins at 60; 2% whales at 400. Gross player spend = 120·10 + 60·60 + 20·400 = **12,800 USDC** (ARPPU 64, ARPU 12.8).
-- Within that spend: 15% of MAU buy the card, 10% buy the pass, 4% buy a skin averaging 8 USDC.
-- Marketplace: 600 trades a month at 15 USDC average.
+- Spend per month: 80% non-payers; 12% minnows at 10 USDC; 6% dolphins at 60; 2% whales at 400. Gross player spend = 120·10 + 60·60 + 20·400 = **12,800 USDC** (ARPPU 64, ARPU 12.8). All of it is `buy_mono`.
+- Marketplace: 600 trades a month at 150 MONO average (≈ 15 USDC).
 - Wagers: 150 active wager players × 30 matches / 2 = 2,250 matches at 80 MONO per side.
 - Tournaments: 4 per month × 32 players × 20 MONO.
 - New players: 150 a month × 100 MONO starter grant.
 
 | Line | Calculation | USDC / month |
 |---|---|---|
-| Moon Card | 150 × 5 | 750 |
-| Arena Pass | 100 × 10 × 30/56 | 536 |
-| Skins | 40 × 8 | 320 |
-| MONO top-ups | 12,800 − 750 − 536 − 320 | 11,194 |
-| Marketplace fee | 600 × 15 × 5% | 450 |
-| **Treasury USDC** | | **≈ 13,250** |
+| MONO top-ups | 12,800 / 0.10 = 128,000 MONO | 12,800 |
+| Marketplace fee | none in USDC (paid in MONO, see the next table) | 0 |
+| **Treasury USDC** | | **≈ 12,800** |
 
 MONO balance check (sinks, not revenue):
 
 | MONO in | per month | MONO out | per month |
 |---|---|---|---|
-| Top-ups 11,194 / 0.10 | 111,940 | Pull burns (≈ 16,000 pulls) | 160,000 |
-| Card 150 × 200 | 30,000 | Wager rake 2,250 × 160 × 5% | 18,000 |
-| Pass 100 × 400 × 30/56 | 21,429 | Tournament rake 4 × 640 × 10% | 256 |
-| Grants 150 × 100 | 15,000 | | |
-| **Total** | **178,369** | **Total** | **178,256** |
+| Top-ups | 128,000 | Pull burns (≈ 16,000 pulls) | 160,000 |
+| Grants 150 × 100 | 15,000 | Wager rake 2,250 × 160 × 5% | 18,000 |
+| | | Tournament rake 4 × 640 × 10% | 256 |
+| | | Marketplace fee to treasury MONO 600 × 150 × 5% (transferred, not burned) | 4,500 |
+| **Total** | **143,000** | **Total (burned + moved)** | **182,756** |
 
-**Conservative case** (candidate B's assumptions, mapped onto these products): 6% of MAU pay anything (40 light at 6 USDC, 15 mid at 60, 5 high at 400), 30 cards, 35 passes, 1,800 USDC of marketplace volume.
+The out side exceeds the in side because players also spend MONO they held from earlier months. The table shows flows, not a closed balance.
+
+**Conservative case**: 6% of MAU pay anything (40 light at 6 USDC, 15 mid at 60, 5 high at 400) and 1,800 USDC of marketplace volume.
 
 | Line | Calculation | USDC / month |
 |---|---|---|
 | MONO top-ups | 240 + 900 + 2,000 | 3,140 |
-| Moon Card | 30 × 5 | 150 |
-| Arena Pass | 35 × 10 × 30/56 | 188 |
-| Marketplace fee | 1,800 × 5% | 90 |
-| **Treasury USDC** | | **≈ 3,570** |
+| **Treasury USDC** | | **≈ 3,140** |
 
 - Plan on the conservative case. The optimistic table above needs 20% of MAU paying, which is high for a new title.
-- **Concentration.** In the conservative case 5 high spenders are 56% of cash. Losing them halves revenue.
+- **Concentration.** In the conservative case 5 high spenders are 64% of cash. Losing them cuts revenue by about two thirds.
 - **Sensitivity.** 3% paying gives about 1,800; 10% gives about 6,000.
 - **Banner supply caps revenue.** About 2,000 pulls a month at this scale sell 20% of a 10,000-card banner over 21 days. Size banner supply to the population, or the cap binds before conversion does.
 - **Revenue is not profit.** Not counted: Switchboard fees, SOL rent and fees, on-ramp processor fees, hosting, art.
@@ -480,7 +474,7 @@ New invariants, fuzzed like B1 to B7: **R1** the transcript is reproducible from
 
 Exposure, from the code as it stands:
 - MONO is bought with USDC and is a **plain transferable SPL token**, so it can get an off-platform price.
-- Characters sell for **USDC** on the marketplace. MONO → pull → character → USDC is a cash-out path.
+- Characters sell for **MONO** on the marketplace, so there is no in-game route from MONO to USDC. MONO can still get an off-platform price because it is a plain SPL token.
 - So a MONO wager is a wager of money's worth. Wager PvP and paid-entry tournaments have prize + consideration. Whether it's "chance" depends on the jurisdiction's skill test. The battle is deterministic and skill-heavy, which helps.
 - **PvE wagers are the worst**: a staked bet against the house whose result depends on VRF enemy moves (CLAUDE.md "PvE: needs randomness every turn"). That's chance + consideration + prize.
 - Paid gacha with a cash-out market is a loot-box issue in some places (Belgium treats paid loot boxes as gambling, for example) regardless of the arena.
@@ -491,7 +485,7 @@ Exposure, from the code as it stands:
 3. Season rewards become cosmetic only (no MONO).
 4. Deploy MONO for v4 as a **Token-2022 mint with the NonTransferable extension**. v4 uses a new program id and new mint anyway (DESIGN-v4 §6 Migration). Mint and burn still work, and no escrow is needed once wagers are gone. This removes MONO's off-platform price.
 
-Revenue cost (from the section 4 model): it removes 18,256 MONO a month of rake sinks, which is ≈ 1,826 USDC of top-up demand if those players don't redirect the spend. Assume also that 20% of whale spend is driven by wager competition (1,600 USDC). The cost is **≈ 1.8k–3.4k USDC a month, 14–26% of 13,250**. The marketplace fee (450) stays. What doesn't go away is the gacha-plus-USDC-market loot-box exposure. Removing that means bound (non-tradable) characters, which costs the 450 USDC fee and the scarcity premium that is the project's premise ("players own what they pull"). I don't recommend that.
+Revenue cost (from the section 4 model): it removes 18,256 MONO a month of rake sinks, which is ≈ 1,826 USDC of top-up demand if those players don't redirect the spend. Assume also that 20% of whale spend is driven by wager competition (1,600 USDC). The cost is **≈ 1.8k–3.4k USDC a month, 14–27% of 12,800**. The marketplace fee is paid in MONO, so it is not part of this number. What doesn't go away is the gacha-plus-market loot-box exposure, since MONO is bought with USDC. Removing that means bound (non-tradable) characters, which costs the MONO fee and the scarcity premium that is the project's premise ("players own what they pull"). I don't recommend that.
 
 ### Open decision
 6.1 Ship No Stakes first (recommended for any public launch before counsel signs off). `Config.wagers_enabled` defaults to **false**, so wagers are off until you turn them on for jurisdictions where counsel clears it.

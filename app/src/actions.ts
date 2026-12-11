@@ -1,6 +1,5 @@
 import { EventParser } from "@coral-xyz/anchor";
 import { Keypair, LAMPORTS_PER_SOL, type PublicKey } from "@solana/web3.js";
-import { createAssociatedTokenAccountIdempotentInstruction } from "@solana/spl-token";
 import { TOKEN, UNIT, ata, bn, connection, describeError, send, type Wallet } from "./chain";
 import { BANNER_ID, PDA, SLOT_HASHES, program, type Battle, type Character, type Enemy, type Listing, type Snapshot } from "./v4";
 
@@ -71,8 +70,8 @@ export async function buyMono(w: Wallet, s: Snapshot, amount: number) {
   return send(w, [ix]);
 }
 
-export async function list(w: Wallet, c: Character, priceUsdc: number) {
-  const ix = await m.list(bn(priceUsdc * UNIT)).accountsStrict({ owner: w.publicKey, character: c.pk, listing: PDA.listing(c.pk), systemProgram: TOKEN.systemProgram }).instruction();
+export async function list(w: Wallet, c: Character, priceMono: number) {
+  const ix = await m.list(bn(priceMono * UNIT)).accountsStrict({ owner: w.publicKey, character: c.pk, listing: PDA.listing(c.pk), systemProgram: TOKEN.systemProgram }).instruction();
   return send(w, [ix]);
 }
 
@@ -81,14 +80,11 @@ export async function cancelListing(w: Wallet, c: Character) {
   return send(w, [ix]);
 }
 
+/** The fee lands in the admin's MONO ATA; the seller's MONO ATA exists because every player registers. */
 export async function buy(w: Wallet, s: Snapshot, l: Listing) {
   const c = cfg(s);
-  const sellerUsdc = ata(l.seller, c.usdcMint);
-  const ixs = [
-    createAssociatedTokenAccountIdempotentInstruction(w.publicKey, sellerUsdc, l.seller, c.usdcMint),
-    await m.buy(bn(l.price * UNIT)).accountsStrict({ buyer: w.publicKey, config: PDA.config, character: l.character.pk, listing: l.pk, seller: l.seller, buyerUsdc: ata(w.publicKey, c.usdcMint), sellerUsdc, treasury: c.treasury, tokenProgram: TOKEN.tokenProgram }).instruction(),
-  ];
-  return send(w, ixs);
+  const ix = await m.buy(bn(l.price * UNIT)).accountsStrict({ buyer: w.publicKey, config: PDA.config, character: l.character.pk, listing: l.pk, seller: l.seller, monoMint: PDA.monoMint, buyerMono: monoOf(w.publicKey), sellerMono: monoOf(l.seller), treasuryMono: monoOf(c.admin), tokenProgram: TOKEN.tokenProgram }).instruction();
+  return send(w, [ix]);
 }
 
 export type PullResult = { pull: PublicKey; heroes: number[]; serials: number[] };

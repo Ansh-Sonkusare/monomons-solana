@@ -4,7 +4,7 @@ import { createMint, getOrCreateAssociatedTokenAccount } from "@solana/spl-token
 import { existsSync } from "node:fs";
 import * as anchor from "@coral-xyz/anchor";
 import BN from "bn.js";
-import { PDA, UNIT, admin, connection, loadDeployment, program, programs, saveDeployment, send } from "./lib.ts";
+import { PDA, UNIT, admin, ata, connection, loadDeployment, program, programs, saveDeployment, send } from "./lib.ts";
 
 const exists = async (k: anchor.web3.PublicKey) => (await connection.getAccountInfo(k)) !== null;
 const bn = (n: bigint | number) => new BN(n.toString());
@@ -36,7 +36,7 @@ saveDeployment({ usdcMint: usdcMint.toBase58(), treasury: treasury.toBase58(), p
 if (!(await exists(PDA.config))) {
   const ix = await program.methods
     .initialize(bn(100_000), bn(100n * UNIT), 500, 500, bn(150))
-    .accountsStrict({ admin: admin.publicKey, config: PDA.config, monoMint: PDA.monoMint, arenaVault: PDA.arenaVault, usdcMint, treasury, tokenProgram: programs.tokenProgram, systemProgram: programs.systemProgram })
+    .accountsStrict({ admin: admin.publicKey, config: PDA.config, monoMint: PDA.monoMint, arenaVault: PDA.arenaVault, adminMono: ata(admin.publicKey, PDA.monoMint), usdcMint, treasury, tokenProgram: programs.tokenProgram, associatedTokenProgram: programs.associatedTokenProgram, systemProgram: programs.systemProgram })
     .instruction();
   await send([ix], [admin], "initialize");
 }

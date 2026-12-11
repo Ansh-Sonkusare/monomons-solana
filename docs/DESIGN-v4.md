@@ -530,7 +530,7 @@ The client must show live per-rarity stock next to the pity counter, so nobody p
 2. **`minted + pending ≤ total`.** `pull` reserves `count` against the derived `total_supply()`, and `reveal` / `abandon` release exactly `count`.
 3. **Owner changes only via buy.** Reveal writes `owner = pull.player`. Battles and abandon never touch `owner`.
 4. **B1, MONO supply.** Pulls burn `price·count`. Abandon mints nothing. Battles are as in v3.
-5. **USDC.** Unchanged, because the marketplace is untouched.
+5. **USDC.** `buy_mono` is the only instruction that moves USDC, and only from player to treasury. The marketplace trades in MONO: `list(price)` is in MONO base units, `buy` pays the seller `price − fee` and the admin's MONO account `fee = price · resale_fee_bps / 10,000` (5%, cap 20%). A sale transfers MONO and never mints or burns it, so supply = grants + bought − burned still holds.
 6. **B2–B5 and B7.** Escrow and settlement code is untouched, and only the `combat` internals changed.
 7. **B6.** Every state has a legal move: Basic and Guard are always legal, and stun skipping is bounded. The deadline is reset on every `to_move` change, including extra turns.
 8. **New P1.** `since_five ≤ 90` and `since_four ≤ 10`.
@@ -545,7 +545,7 @@ All of these should be added to the fuzz harness, with a 5★ stock below 1.6% t
 - An in-place upgrade would leave undeserializable v3 accounts under the same id, plus a Config/mint pair that a fresh start doesn't need.
 - **Deploy v4 under a new program id.** Keep the v3 deployment untouched as the defended Assignment-2 artifact, and re-run `setup.ts` with the roster script.
 - Code moves in place: `gacha.rs` gets the rewritten `draw` (`award` and `roll_stats` are deleted, and so are `STAT_RANGES`), `combat.rs` is rewritten around `Duel`, and `battle.rs` changes only where it gathers stats (from HeroDef) and calls `act`.
-- The marketplace and wallet instructions are byte-for-byte unchanged.
+- The wallet instructions are unchanged. The marketplace now prices and pays in MONO (`buy` takes MONO accounts and the admin's MONO ATA, not USDC and the treasury). `Config` keeps `resale_fee_bps`, and `initialize` also creates the admin's MONO ATA.
 - The app swaps the tier sprites for hero portraits at `/heroes/{hero_id}.png` (see section 8).
 
 **Spec note.** This is v4 scope, beyond Assignment 2 and v3. Per CLAUDE.md, the owner signs off before code starts. The binding decisions in the brief count as that sign-off for the shape above, but not for the specific roster numbers, which are `sim/`-gated.

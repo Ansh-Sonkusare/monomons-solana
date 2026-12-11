@@ -14,7 +14,7 @@ function ListControl({ c }: { c: Character }) {
   return (
     <div className="mk-list">
       <div className="mk-field">
-        <input className="num" type="number" min={0.01} step={0.01} value={price} onChange={(e) => setPrice(Number(e.target.value))} aria-label="Price in USDC" /><span>USDC</span>
+        <input className="num" type="number" min={0.01} step={0.01} value={price} onChange={(e) => setPrice(Number(e.target.value))} aria-label="Price in MONO" /><span>MONO</span>
       </div>
       <button className="gx-btn ghost sm" disabled={busy || price <= 0} onClick={() => run("List", () => list(w!, c, price))}>List</button>
     </div>
@@ -60,15 +60,15 @@ export default function CollectionScreen() {
         ) : <div className="gx-empty">No heroes yet. Head to Summon to pull your first.</div>}
       </section>
       <section className="gx-panel panel">
-        <div className="gx-head"><h2>Marketplace</h2><span className="rule" /><span className="meta">{fee}% resale fee to the treasury</span></div>
+        <div className="gx-head"><h2>Marketplace</h2><span className="rule" /><span className="meta">{fee}% fee, paid in MONO</span></div>
         {others.length ? (
           <div className="mk-grid">
             {others.map((l) => {
-              const dear = snap.usdc < l.price;
+              const dear = snap.mono < l.price;
               return card(l.character, (
                 <div className="mk-tray">
-                  <div className="mk-price"><b>{l.price.toFixed(2)}</b><span>USDC · seller <span className="num">{short(l.seller)}</span></span></div>
-                  {w && <button className="gx-btn" disabled={busy || dear} onClick={() => run("Buy", () => buy(w, snap, l))}>{dear ? "Not enough USDC" : "Buy"}</button>}
+                  <div className="mk-price"><b>{l.price.toFixed(2)}</b><span>MONO · by <span className="num">{short(l.seller)}</span></span></div>
+                  {w && <button className="gx-btn" disabled={busy || dear} onClick={() => run("Buy", () => buy(w, snap, l))}>{dear ? "Not enough MONO" : "Buy"}</button>}
                 </div>
               ));
             })}
