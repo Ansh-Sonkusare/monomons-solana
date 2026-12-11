@@ -174,6 +174,16 @@ pub const CHART: [[u16; 6]; 6] = [
 ];
 
 pub const TEAM: usize = 3;
+/// A bring is 3 to 6 owned characters; a team is 3 of them.
+pub const BRING_MIN: usize = 3;
+pub const BRING_MAX: usize = 6;
+/// Team cost cap: 5★ = 3, 4★ = 2, 3★ = 1.
+pub const COST_CAP: u8 = 7;
+/// Chess clock (docs/DESIGN-v4-arena.md section 3): free slots per commit, then the bank.
+pub const FREE_SLOTS: u64 = 25;
+pub const BANK_SLOTS: u32 = 750;
+/// A reveal phase is a fixed window.
+pub const REVEAL_SLOTS: u64 = 75;
 
 /// Frozen hero data copied into a match at team lock. HeroDef is frozen, so the copy can't drift.
 #[derive(AnchorSerialize, AnchorDeserialize, Clone, Copy, PartialEq, Eq, Debug, InitSpace)]
@@ -208,4 +218,15 @@ pub enum Outcome {
     Replace([bool; 2]),
     Win(u8),
     Draw,
+}
+
+/// A team choice from the player's own bring, committed blind. `picks[0]` leads.
+#[derive(AnchorSerialize, AnchorDeserialize, Clone, Copy, PartialEq, Eq, Debug, InitSpace)]
+pub struct Pick {
+    /// The opponent's hero id to ban: if it is one of their picks, their reserve takes its slot.
+    pub ban: u16,
+    /// Indices into the player's own bring.
+    pub picks: [u8; TEAM],
+    /// Required when the bring has a fourth hero, absent otherwise.
+    pub reserve: Option<u8>,
 }

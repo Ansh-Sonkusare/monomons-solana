@@ -2,11 +2,13 @@ use anchor_lang::prelude::*;
 
 pub mod arena;
 pub mod combat;
+pub mod commit;
 pub mod constants;
 pub mod errors;
 pub mod gacha;
 pub mod instructions;
 pub mod randomness;
+pub mod rating;
 pub mod state;
 pub mod types;
 pub mod validate;
