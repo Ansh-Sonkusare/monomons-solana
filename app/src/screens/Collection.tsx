@@ -4,9 +4,8 @@ import { buy, cancelListing, fuse, list } from "../actions";
 import { ascend } from "../arena3";
 import { HeroArt, HeroCard } from "../HeroCard";
 import { describeBonus, heroMeta, rarityClass } from "../heroes";
-import { short } from "../chain";
 import { ElementSigil, MonoIcon } from "../ui";
-import { bannerOf, type Character, type Snapshot } from "../v4";
+import { bannerOf, who, type Character, type Snapshot } from "../v4";
 import "./market.css";
 
 function ListControl({ c }: { c: Character }) {
@@ -113,7 +112,7 @@ export default function CollectionScreen() {
               const dear = snap.mono < l.price;
               return card(l.character, (
                 <div className="mk-tray">
-                  <div className="mk-price"><b><MonoIcon /> {l.price.toFixed(2)}</b><span>MONO · by <span className="num">{short(l.seller)}</span></span></div>
+                  <div className="mk-price"><b><MonoIcon /> {l.price.toFixed(2)}</b><span>MONO · by <span className="num">{who(snap, l.seller)}</span></span></div>
                   {w && <button className="gx-btn" disabled={busy || dear} onClick={() => run("Buy", () => buy(w, l))}>{dear ? "Not enough MONO" : "Buy"}</button>}
                 </div>
               ));

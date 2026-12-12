@@ -463,3 +463,17 @@ pub struct Leaderboard {
     pub rows: Vec<Row>,
     pub bump: u8,
 }
+
+/// A claimed name. The same record lives at two PDAs: `["username", lowercase name]` makes the name
+/// unique and resolves it to its wallet; `["name_of", wallet]` caps a wallet at one name and lets the
+/// app show a player's name with one fetch. Only `claim_username` and `release_username` touch either.
+#[account]
+#[derive(InitSpace)]
+pub struct Username {
+    pub owner: Pubkey,
+    /// As the owner typed it; the PDA seed is its lowercase form.
+    #[max_len(16)]
+    pub name: String,
+    pub claimed_at: i64,
+    pub bump: u8,
+}

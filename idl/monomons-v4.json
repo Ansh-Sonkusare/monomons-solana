@@ -2070,6 +2070,75 @@
         }
       ],
       "args": []
+    },
+    {
+      "name": "claim_username",
+      "discriminator": [
+        161,
+        41,
+        99,
+        255,
+        196,
+        83,
+        221,
+        148
+      ],
+      "accounts": [
+        {
+          "name": "owner",
+          "writable": true,
+          "signer": true
+        },
+        {
+          "name": "player_record"
+        },
+        {
+          "name": "username",
+          "writable": true
+        },
+        {
+          "name": "name_of",
+          "writable": true
+        },
+        {
+          "name": "system_program"
+        }
+      ],
+      "args": [
+        {
+          "name": "name",
+          "type": "string"
+        }
+      ]
+    },
+    {
+      "name": "release_username",
+      "discriminator": [
+        216,
+        163,
+        188,
+        29,
+        37,
+        50,
+        178,
+        65
+      ],
+      "accounts": [
+        {
+          "name": "owner",
+          "writable": true,
+          "signer": true
+        },
+        {
+          "name": "name_of",
+          "writable": true
+        },
+        {
+          "name": "username",
+          "writable": true
+        }
+      ],
+      "args": []
     }
   ],
   "accounts": [
@@ -2279,6 +2348,19 @@
         157,
         248,
         47
+      ]
+    },
+    {
+      "name": "Username",
+      "discriminator": [
+        149,
+        84,
+        41,
+        80,
+        177,
+        203,
+        232,
+        168
       ]
     },
     {
@@ -3761,6 +3843,38 @@
       }
     },
     {
+      "name": "Username",
+      "docs": [
+        "A claimed name. The same record lives at two PDAs: `[\"username\", lowercase name]` makes the name",
+        "unique and resolves it to its wallet; `[\"name_of\", wallet]` caps a wallet at one name and lets the",
+        "app show a player's name with one fetch. Only `claim_username` and `release_username` touch either."
+      ],
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "owner",
+            "type": "pubkey"
+          },
+          {
+            "name": "name",
+            "docs": [
+              "As the owner typed it; the PDA seed is its lowercase form."
+            ],
+            "type": "string"
+          },
+          {
+            "name": "claimed_at",
+            "type": "i64"
+          },
+          {
+            "name": "bump",
+            "type": "u8"
+          }
+        ]
+      }
+    },
+    {
       "name": "Wardrobe",
       "docs": [
         "[\"cosmetics\", player]. Bit `id` set = owned."
@@ -4564,41 +4678,6 @@
       }
     },
     {
-      "name": "BattleFinished",
-      "type": {
-        "fields": [
-          {
-            "name": "battle",
-            "type": "pubkey"
-          },
-          {
-            "name": "mode",
-            "type": {
-              "defined": {
-                "name": "Mode"
-              }
-            }
-          },
-          {
-            "name": "winner",
-            "type": "u8"
-          },
-          {
-            "name": "turns",
-            "type": "u16"
-          },
-          {
-            "docs": [
-              "PvP: MONO paid to the winner. PvE: Stardust granted to the player (0 on a loss)."
-            ],
-            "name": "payout",
-            "type": "u64"
-          }
-        ],
-        "kind": "struct"
-      }
-    },
-    {
       "name": "MatchRated",
       "type": {
         "fields": [
@@ -4667,6 +4746,41 @@
             ],
             "name": "repeat",
             "type": "bool"
+          }
+        ],
+        "kind": "struct"
+      }
+    },
+    {
+      "name": "BattleFinished",
+      "type": {
+        "fields": [
+          {
+            "name": "battle",
+            "type": "pubkey"
+          },
+          {
+            "name": "mode",
+            "type": {
+              "defined": {
+                "name": "Mode"
+              }
+            }
+          },
+          {
+            "name": "winner",
+            "type": "u8"
+          },
+          {
+            "name": "turns",
+            "type": "u16"
+          },
+          {
+            "docs": [
+              "PvP: MONO paid to the winner. PvE: Stardust granted to the player (0 on a loss)."
+            ],
+            "name": "payout",
+            "type": "u64"
           }
         ],
         "kind": "struct"
@@ -5089,6 +5203,22 @@
     {
       "code": 6090,
       "name": "SeasonExpired"
+    },
+    {
+      "code": 6091,
+      "name": "NameTaken"
+    },
+    {
+      "code": 6092,
+      "name": "BadName"
+    },
+    {
+      "code": 6093,
+      "name": "NameReserved"
+    },
+    {
+      "code": 6094,
+      "name": "AlreadyNamed"
     }
   ],
   "events": [
@@ -5107,19 +5237,6 @@
     },
     {
       "discriminator": [
-        216,
-        198,
-        118,
-        186,
-        252,
-        198,
-        15,
-        109
-      ],
-      "name": "BattleFinished"
-    },
-    {
-      "discriminator": [
         144,
         145,
         192,
@@ -5130,6 +5247,19 @@
         61
       ],
       "name": "MatchRated"
+    },
+    {
+      "discriminator": [
+        216,
+        198,
+        118,
+        186,
+        252,
+        198,
+        15,
+        109
+      ],
+      "name": "BattleFinished"
     },
     {
       "discriminator": [

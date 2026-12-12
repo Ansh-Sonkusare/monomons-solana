@@ -226,4 +226,12 @@ pub mod monomons_v4 {
     pub fn rate_match(ctx: Context<RateMatch>) -> Result<()> {
         instructions::ranked::rate_match(ctx)
     }
+
+    pub fn claim_username(ctx: Context<ClaimUsername>, name: String) -> Result<()> {
+        instructions::username::claim_username(ctx, name)
+    }
+
+    pub fn release_username(ctx: Context<ReleaseUsername>) -> Result<()> {
+        instructions::username::release_username(ctx)
+    }
 }

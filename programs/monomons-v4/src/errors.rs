@@ -137,4 +137,11 @@ pub enum MonomonsError {
     SeasonFinal,
     /// A later season has ended, so this one can no longer pay.
     SeasonExpired,
+    /// Another wallet holds this name, compared case-insensitively.
+    NameTaken,
+    /// A name is 3 to 16 of `[A-Za-z0-9_]` and does not start or end with `_`.
+    BadName,
+    NameReserved,
+    /// The wallet already holds a name; release it first.
+    AlreadyNamed,
 }

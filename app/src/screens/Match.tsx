@@ -6,7 +6,7 @@ import { short } from "../chain";
 import { HeroArt } from "../HeroCard";
 import { abilityText, cap, heroMeta } from "../heroes";
 import { ElementSigil } from "../ui";
-import { FREE_SLOTS, REVEAL_SLOTS, matchup, type Arena, type Element, type Side, type Snap, type Snapshot } from "../v4";
+import { FREE_SLOTS, REVEAL_SLOTS, matchup, who, type Arena, type Element, type Side, type Snap, type Snapshot } from "../v4";
 import { EMBERS, Sigil } from "./stage";
 import { StakePicker } from "./Arena";
 import { BringPicker, PickPanel, emptyDraft, useBring, type PickDraft } from "./bring";
@@ -59,7 +59,7 @@ export default function MatchScreen() {
             </button>
             {waiting.map((a) => (
               <div className="ar-line" key={a.pk.toBase58()} data-open-match>
-                <span>Waiting for <span className="num">{short(a.players[1])}</span> to join · {a.stake ? `${a.stake} MONO a side` : "friendly"}</span>
+                <span>Waiting for <span className="num">{who(snap, a.players[1])}</span> to join · {a.stake ? `${a.stake} MONO a side` : "friendly"}</span>
                 <button className="gx-btn danger sm" disabled={busy} onClick={() => run("Cancel match", () => cancelMatch(w, a))}>Cancel</button>
               </div>
             ))}
@@ -68,7 +68,7 @@ export default function MatchScreen() {
             <div className="gx-head"><h2>Invitations</h2><span className="rule" /><span className="meta">{invites.length}</span></div>
             {invites.length ? invites.map((a) => (
               <div className="ar-line" key={a.pk.toBase58()} data-invite>
-                <span>Challenge from <span className="num">{short(a.players[0])}</span> · they bring {a.bring[0].length} · <span data-stake={a.stake}>{a.stake ? `${a.stake} MONO a side` : "friendly, free"}</span></span>
+                <span>Challenge from <span className="num">{who(snap, a.players[0])}</span> · they bring {a.bring[0].length} · <span data-stake={a.stake}>{a.stake ? `${a.stake} MONO a side` : "friendly, free"}</span></span>
                 <button className="gx-btn ghost sm" disabled={busy || !bring.ok || a.stake > snap.mono} onClick={() => run("Join match", () => joinMatch(w, a, bring.chosen))}>Join with my bring</button>
               </div>
             )) : <div className="gx-empty">No one has challenged you. Share your address: <span className="num">{short(me)}</span></div>}
@@ -128,7 +128,7 @@ function PlaqueBar({ a, s, mySide }: { a: Arena; s: Snapshot; mySide: number }) 
   const left = a.phaseStart + (a.phase === "pickReveal" ? REVEAL_SLOTS : FREE_SLOTS + a.bank[mySide]) - s.slot;
   return (
     <div className="ar-result" data-match-phase={a.phase}>
-      <span>{a.ranked ? "Ranked match" : "Direct match"} vs <span className="num">{short(a.players[1 - mySide])}</span> · {a.phase === "pickReveal" ? "Both locked in. Revealing teams…" : "Team selection"} · <span className="num">{secs(left)}</span> left</span>
+      <span>{a.ranked ? "Ranked match" : "Direct match"} vs <span className="num">{who(s, a.players[1 - mySide])}</span> · {a.phase === "pickReveal" ? "Both locked in. Revealing teams…" : "Team selection"} · <span className="num">{secs(left)}</span> left</span>
       {lateSides(a, s.slot).some(Boolean) && <button className="gx-btn danger sm" disabled={busy} onClick={() => run("Claim timeout", () => claimMatchTimeout(w!, a))}>Claim timeout</button>}
     </div>
   );
@@ -268,7 +268,7 @@ function Stage({ a, s, mySide, settle }: { a: Arena; s: Snapshot; mySide: 0 | 1;
         </div>
       </div>
       <div className="boss">
-        <div className="boss-name"><ElementSigil element={foeSnap.element} size={20} /> {name(foeSnap)} <span className="boss-tag num">{short(a.players[foeSide])}</span></div>
+        <div className="boss-name"><ElementSigil element={foeSnap.element} size={20} /> {name(foeSnap)} <span className="boss-tag num">{who(s, a.players[foeSide])}</span></div>
         <div className="bossbar"><div style={{ width: pct(foe.hp, foeSnap.stats.hp) }} />{foe.shield > 0 && <i className="shield" style={{ width: pct(foe.shield, foeSnap.stats.hp) }} />}<span className="num">{foe.hp} / {foeSnap.stats.hp}</span></div>
         <div className="energy foe"><div style={{ width: `${foe.energy}%` }} /></div>
         <Chips s={foe} />
