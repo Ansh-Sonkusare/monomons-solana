@@ -24,7 +24,7 @@ export default function WalletScreen() {
               <tr><td>USDC <span className="dim">(test, buys MONO)</span></td><td className="r num">{snap?.usdc.toFixed(2)}</td><td className="r"><FaucetButton /></td></tr>
               <tr><td><MonoIcon /> MONO <span className="dim">(game token)</span></td><td className="r num">{snap?.mono.toFixed(2)}</td><td /></tr>
               {snap?.player && <tr><td>✧ Stardust <span className="dim">(free, summons on the main banner)</span></td><td className="r num">{snap.player.stardust.toFixed(0)}</td><td /></tr>}
-              {snap?.player && <tr><td>Shards <span className="dim">(from fusing, for cosmetics)</span></td><td className="r num">{snap.player.shards}</td><td /></tr>}
+              {snap?.player && <tr><td>Shards <span className="dim">(from fusing, <a href="#Shop">spend in the Shop</a>)</span></td><td className="r num">{snap.player.shards}</td><td /></tr>}
             </tbody>
           </table>
           <div className="label">Address <span className="num">{w.publicKey.toBase58()}</span></div>

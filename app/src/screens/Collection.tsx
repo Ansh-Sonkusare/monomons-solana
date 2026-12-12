@@ -5,7 +5,9 @@ import { ascend } from "../arena3";
 import { HeroArt, HeroCard } from "../HeroCard";
 import { describeBonus, heroMeta, rarityClass } from "../heroes";
 import { ElementSigil, MonoIcon } from "../ui";
-import { bannerOf, who, type Character, type Snapshot } from "../v4";
+import { bannerOf, program, who, type Character, type Snapshot } from "../v4";
+import { explorerAddress } from "../chain";
+import "./shop.css";
 import "./market.css";
 
 function ListControl({ c }: { c: Character }) {
@@ -40,7 +42,7 @@ function Ascension({ snap }: { snap: Snapshot }) {
   const rows = [...owned.entries()].sort(([a], [b]) => (snap.heroes.get(b)?.stars ?? 0) - (snap.heroes.get(a)?.stars ?? 0) || a - b);
   return (
     <section className="gx-panel panel" data-ascension>
-      <div className="gx-head"><h2>Ascension</h2><span className="rule" /><span className="meta">burn a duplicate to raise a constellation, or fuse it for shards · <b className="num" data-shards={snap.player?.shards ?? 0}>{snap.player?.shards ?? 0}</b> shards</span></div>
+      <div className="gx-head"><h2>Ascension</h2><span className="rule" /><span className="meta">burn a duplicate to raise a constellation, or fuse it for shards · <b className="num" data-shards={snap.player?.shards ?? 0}>{snap.player?.shards ?? 0}</b> shards · <a href="#Shop">spend them in the Shop</a></span></div>
       {rows.length ? rows.map(([heroId, copies]) => {
         const hero = snap.heroes.get(heroId);
         if (!hero) return null;
@@ -62,7 +64,7 @@ function Ascension({ snap }: { snap: Snapshot }) {
             <div className="asc-acts">
               <button className="gx-btn ghost sm" disabled={busy || !main || !dup || level >= 6 || main.constellation >= 6 || noMint} title={noMint ? "The banner has no minted copy of this hero left to burn" : !dup ? "You need a second copy to burn" : level >= 6 ? "Already at C6" : `Burn copy #${dup.serial}`}
                 onClick={() => run(`Ascend ${heroMeta(heroId).name.split(" ")[0]}`, () => ascend(w!, main, dup))}>{level >= 6 ? "Max C6" : dup ? `Ascend to C${main.constellation + 1}` : "Need a duplicate"}</button>
-              {dup && <button className="gx-btn ghost sm" disabled={busy || noMint} title={`Burn copy #${dup.serial} for ${shards} shards, spent on cosmetics`}
+              {dup && <button className="gx-btn ghost sm" disabled={busy || noMint} title={`Burn copy #${dup.serial} for ${shards} shards, spent in the Shop`}
                 onClick={() => run(`Fuse ${heroMeta(heroId).name.split(" ")[0]}`, () => fuse(w!, main, dup))}>Fuse for {shards} shards</button>}
             </div>
           </div>
@@ -72,14 +74,30 @@ function Ascension({ snap }: { snap: Snapshot }) {
   );
 }
 
+/** How a player proves a hero is theirs without trusting this app. */
+function Verify({ owner }: { owner: string }) {
+  const [copied, setCopied] = useState(false);
+  return (
+    <section className="gx-panel panel" data-verify-block>
+      <div className="gx-head"><h2>Verify ownership</h2><span className="rule" /><span className="meta">no need to trust this page</span></div>
+      <div className="dim">
+        Each hero is an account owned by the Monomons program <a className="num" href={explorerAddress(program.programId)} target="_blank" rel="noreferrer">{program.programId.toBase58()}</a>.
+        It stores its owner (your wallet), hero id, serial and constellation. Its owner changes only through a market buy. Use Verify on-chain on any card to read the account yourself.
+      </div>
+      <div className="vf-addr"><span className="dim">Your wallet</span><span className="num">{owner}</span>
+        <button className="gx-btn ghost sm" onClick={async () => { await navigator.clipboard.writeText(owner); setCopied(true); setTimeout(() => setCopied(false), 1500); }}>{copied ? "Copied" : "Copy"}</button></div>
+    </section>
+  );
+}
+
 export default function CollectionScreen() {
   const { w, snap, busy, run } = useApp();
   const [filter, setFilter] = useState<Filter>("All");
   if (!snap) return <div className="gx-empty">Loading…</div>;
   const supply = (c: Character) => bannerOf(snap, c)?.slots.find((s) => s.heroId === c.heroId)?.supply;
-  const card = (c: Character, tray: React.ReactNode) => {
+  const card = (c: Character, tray: React.ReactNode, theirs = false) => {
     const hero = snap.heroes.get(c.heroId);
-    return hero ? <HeroCard key={c.pk.toBase58()} hero={hero} c={c} supply={supply(c)}>{tray}</HeroCard> : null;
+    return hero ? <HeroCard key={c.pk.toBase58()} hero={hero} c={c} supply={supply(c)} frame={theirs ? null : undefined}>{tray}</HeroCard> : null;
   };
   const mine = [...snap.mine].sort(byRank(snap));
   const shown = mine.filter(keep(snap, filter));
@@ -115,11 +133,12 @@ export default function CollectionScreen() {
                   <div className="mk-price"><b><MonoIcon /> {l.price.toFixed(2)}</b><span>MONO · by <span className="num">{who(snap, l.seller)}</span></span></div>
                   {w && <button className="gx-btn" disabled={busy || dear} onClick={() => run("Buy", () => buy(w, l))}>{dear ? "Not enough MONO" : "Buy"}</button>}
                 </div>
-              ));
+              ), true);
             })}
           </div>
         ) : <div className="gx-empty">Nothing listed by other players.</div>}
       </section>
+      {w && mine.length > 0 && <Verify owner={w.publicKey.toBase58()} />}
     </div>
   );
 }

@@ -34,6 +34,8 @@ export const PDA = {
   rank: (id: number, w: PublicKey) => pda(s("rank"), u16(id), w.toBuffer()),
   queue: (id: number, bucket: number) => pda(s("queue"), u16(id), Uint8Array.of(bucket)),
   username: (name: string) => pda(s("username"), s(name.toLowerCase())),
+  cosmetic: (id: number) => pda(s("cosmetic"), Uint8Array.of(id)),
+  wardrobe: (w: PublicKey) => pda(s("cosmetics"), w.toBuffer()),
   nameOf: (w: PublicKey) => pda(s("name_of"), w.toBuffer()),
   match: (creator: PublicKey, nonce: BN) => pda(s("match"), creator.toBuffer(), nonce.toArrayLike(Buffer, "le", 8)),
 };
@@ -89,6 +91,8 @@ export type Config = { admin: PublicKey; treasury: PublicKey; usdcMint: PublicKe
   /** Shards a fused duplicate pays, by rarity 3★ / 4★ / 5★. */
   fuseReward: number[];
 };
+/** A cosmetic's price list. A price of 0 means it is not sold for that currency. */
+export type CosmeticRec = { id: number; priceMono: number; priceShards: number };
 /** The player record's soft currencies. Stardust and shards are counters, so they never leave the wallet. */
 export type PlayerRec = { stardust: number; shards: number; pveWon: number; pvePeriod: number; missionsPeriod: number | null };
 /** `claim_missions` and the PvE cap count in these 30-day periods. */
@@ -171,6 +175,8 @@ export type Snapshot = {
   registered: boolean; player: PlayerRec | null; sol: number; mono: number; usdc: number;
   /** Claimed names by wallet (base58). */
   names: Map<string, string>;
+  /** Every cosmetic the admin has created, and the ids this wallet owns (its wardrobe bitset). */
+  cosmetics: CosmeticRec[]; owned: Set<number>;
 };
 /** A player's claimed name, else their short address. */
 export const who = (s: Snapshot | null | undefined, k: PublicKey) => s?.names.get(k.toBase58()) ?? short(k);
@@ -195,9 +201,9 @@ async function loadBanner(id: number, me: PublicKey | null): Promise<Summonable 
 /** Everything the screens read, in one pass. The program's accounts are few enough locally and on devnet to fetch whole. */
 export async function load(me: PublicKey | null): Promise<Snapshot> {
   const configRaw = await acc.config.fetchNullable(PDA.config);
-  const [slot, heroesRaw, banners, charsRaw, listingsRaw, enemiesRaw, battlesRaw, matchesRaw, seasonsRaw, queuesRaw, namesRaw] = await Promise.all([
+  const [slot, heroesRaw, banners, charsRaw, listingsRaw, enemiesRaw, battlesRaw, matchesRaw, seasonsRaw, queuesRaw, namesRaw, cosmeticsRaw] = await Promise.all([
     connection.getSlot(), acc.heroDef.all(), Promise.all([BANNER_ID, PREMIUM_ID].map((id) => loadBanner(id, me))), acc.character.all(), acc.listing.all(), acc.enemy.all(), acc.battle.all(),
-    acc.match.all(), acc.season.all(), acc.queue.all(), acc.username.all(),
+    acc.match.all(), acc.season.all(), acc.queue.all(), acc.username.all(), acc.cosmetic.all(),
   ]);
   const now = Date.now() / 1000;
   const seasons: Season[] = seasonsRaw.map(({ account: a }: any) => ({ id: a.id, startTs: Number(a.startTs), endTs: Number(a.endTs) })).sort((a: Season, b: Season) => b.id - a.id);
@@ -223,15 +229,18 @@ export async function load(me: PublicKey | null): Promise<Snapshot> {
     matches: matchesRaw.map(toArena), season, profile: profileRaw && season && me ? toProfile(PDA.rank(season.id, me), profileRaw) : null,
     board: boardRaw ? boardRaw.rows.map((r: any) => ({ player: r.player, rating: r.rating })) : [], queues: queuesRaw.map(toQueue),
     names: new Map(namesRaw.map(({ account: a }: any) => [a.owner.toBase58(), a.name])),
+    cosmetics: cosmeticsRaw.map(({ account: a }: any) => ({ id: a.id, priceMono: Number(a.priceMono) / UNIT, priceShards: Number(a.priceShards) })).sort((x: CosmeticRec, y: CosmeticRec) => x.id - y.id),
+    owned: new Set<number>(),
   };
   if (me) {
-    const [player, sol, mono, usdc] = await Promise.all([
+    const [player, sol, mono, usdc, wardrobe] = await Promise.all([
       acc.player.fetchNullable(PDA.player(me)), connection.getBalance(me),
-      tokenUi(ata(me, PDA.monoMint)), config ? tokenUi(ata(me, config.usdcMint)) : 0,
+      tokenUi(ata(me, PDA.monoMint)), config ? tokenUi(ata(me, config.usdcMint)) : 0, acc.wardrobe.fetchNullable(PDA.wardrobe(me)),
     ]);
     const rec: PlayerRec | null = player && {
       stardust: Number(player.stardust) / UNIT, shards: Number(player.shards), pveWon: Number(player.pveWon) / UNIT, pvePeriod: player.pvePeriod, missionsPeriod: player.missionsPeriod,
     };
+    snap.owned = new Set<number>(wardrobe ? Array.from({ length: 256 }, (_, i) => i).filter((i) => wardrobe.owned[i >> 3] & (1 << (i & 7))) : []);
     Object.assign(snap, { registered: player !== null, player: rec, sol: sol / LAMPORTS_PER_SOL, mono, usdc });
   }
   return snap;

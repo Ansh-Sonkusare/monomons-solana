@@ -24,6 +24,7 @@ const politeFetch: typeof fetch = async (input, init) => {
 export const connection = new Connection(RPC, { commitment: "confirmed", fetch: politeFetch, disableRetryOnRateLimit: true });
 export const UNIT = 1_000_000;
 export const CLUSTER = RPC.includes("devnet") ? "devnet" : `custom&customUrl=${encodeURIComponent(RPC)}`;
+export const explorerAddress = (k: { toBase58(): string }) => `https://explorer.solana.com/address/${k.toBase58()}?cluster=${CLUSTER}`;
 export const explorer = (sig: string) => `https://explorer.solana.com/tx/${sig}?cluster=${CLUSTER}`;
 
 export const ata = (owner: PublicKey, mint: PublicKey) => getAssociatedTokenAddressSync(mint, owner, true);

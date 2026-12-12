@@ -130,6 +130,11 @@ export async function fuse(w: Wallet, keep: Character, dup: Character) {
   return send(w, [await m.fuse().accountsStrict({ owner: w.publicKey, config: PDA.config, playerRecord: PDA.player(w.publicKey), keep: keep.pk, dup: dup.pk, banner: dup.banner }).instruction()]);
 }
 
+/** Burns the cosmetic's MONO price, or spends its shards, and marks it owned in the wallet's wardrobe. */
+export async function buyCosmetic(w: Wallet, id: number, withShards: boolean) {
+  return send(w, [await m.buyCosmetic(withShards).accountsStrict({ player: w.publicKey, cosmetic: PDA.cosmetic(id), playerRecord: PDA.player(w.publicKey), wardrobe: PDA.wardrobe(w.publicKey), monoMint: PDA.monoMint, playerMono: monoOf(w.publicKey), tokenProgram: TOKEN.tokenProgram, systemProgram: TOKEN.systemProgram }).instruction()]);
+}
+
 export async function list(w: Wallet, c: Character, priceMono: number) {
   const ix = await m.list(bn(priceMono * UNIT)).accountsStrict({ owner: w.publicKey, character: c.pk, listing: PDA.listing(c.pk), systemProgram: TOKEN.systemProgram }).instruction();
   return send(w, [ix]);
