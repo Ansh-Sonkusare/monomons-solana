@@ -386,6 +386,11 @@ impl World {
     }
 
     pub fn buy_with_vault(&mut self, buyer: &Keypair, character: &Pubkey, seller: &Pubkey, expected_price: u64, season_vault: Pubkey) -> TransactionResult {
+        self.buy_paying(buyer, character, seller, expected_price, season_vault, ata(seller, &mono_mint()))
+    }
+
+    /// Like `buy`, but names the token account the seller's share is sent to.
+    pub fn buy_paying(&mut self, buyer: &Keypair, character: &Pubkey, seller: &Pubkey, expected_price: u64, season_vault: Pubkey, seller_mono: Pubkey) -> TransactionResult {
         let accounts = accounts::Buy {
             buyer: buyer.pubkey(),
             config: config_pda(),
@@ -394,7 +399,7 @@ impl World {
             seller: *seller,
             mono_mint: mono_mint(),
             buyer_mono: ata(&buyer.pubkey(), &mono_mint()),
-            seller_mono: ata(seller, &mono_mint()),
+            seller_mono,
             season_vault,
             token_program: token::ID,
         };

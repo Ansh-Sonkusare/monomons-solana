@@ -78,6 +78,13 @@ fn buy_refusals() {
     assert_error(w.buy(&buyer, &c, &other.pubkey(), 10 * UNIT), E::NotSeller);
     let wrong_fee = ata(&buyer.pubkey(), &mono_mint());
     assert!(w.buy_with_vault(&buyer, &c, &seller.pubkey(), 10 * UNIT, wrong_fee).is_err(), "the fee only goes to the season vault");
+    let (b0, s0) = (w.mono(&buyer.pubkey()), w.mono(&seller.pubkey()));
+    let buyers_own = ata(&buyer.pubkey(), &mono_mint());
+    assert!(
+        w.buy_paying(&buyer, &c, &seller.pubkey(), 10 * UNIT, season_vault(), buyers_own).is_err(),
+        "the seller's share only goes to a token account the listing's seller owns"
+    );
+    assert_eq!((w.mono(&buyer.pubkey()), w.mono(&seller.pubkey())), (b0, s0), "a refused buy moves no MONO");
     let poor = w.wallet();
     w.register(&poor).unwrap();
     w.buy(&buyer, &c, &seller.pubkey(), 10 * UNIT).unwrap();
