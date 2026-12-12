@@ -115,3 +115,10 @@ An upgrade keeps the program ID and the accounts. Build, then run `solana progra
 - The ProgramData account holds 2.95 SOL on devnet, well under the local estimate above. The admin went from 17.98 to about 15.03 SOL.
 - The first deploy over the public RPC stopped with `Max retries exceeded` partway through the writes. Resuming with `--buffer <buffer address> --with-compute-unit-price 10000` finished it.
 - The public RPC rate-limits the suite (HTTP 429). Use a dedicated devnet RPC (Helius free tier) through `RPC_URL`. The suite passed 25 of 25 that way.
+
+## Recorded devnet upgrade (Dec 12): usernames and ranked tuning
+
+- Build with `cargo-build-sbf --arch v3`. Devnet rejects the default sBPF v0 build with "Detected sbpf_version required by the executable which are not enabled"; the live program is v3 (ELF `e_flags` 3).
+- The binary grew, so `solana program extend <program id> <bytes> -k <admin>` ran first. Wait a slot after extending: an upgrade in the same slot fails with `invalid account data`.
+- Then `solana program deploy target/deploy/monomons_v4.so --program-id keys/v4/program.json --upgrade-authority <admin> --with-compute-unit-price 10000`.
+- Season 1 stays open. Ranked profiles and queues changed layout (`recent` is now 32 short keys, plus `tier_held`); `rating` sits before the changed fields, so soft resets from old profiles still read correctly.
