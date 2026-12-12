@@ -461,6 +461,8 @@ await shot(a, "28-timeout-won");
 // ---------- cosmetics shop ----------
 await tab(a, "Wallet");
 await act(a, a.getByRole("button", { name: /^Buy 50 MONO$/ }), "Buy 50 MONO");
+// The earlier steps leave ~31 MONO; the frame (60) plus the title (25) need 85, so top up twice.
+await act(a, a.getByRole("button", { name: /^Buy 50 MONO$/ }), "Buy 50 MONO");
 await tab(a, "Shop");
 await expectCount(a.locator("[data-cosmetic]"), 3, "Shop lists the three seeded cosmetics");
 await a.locator('[data-cosmetic="3"] .cs-why').waitFor();
