@@ -47,31 +47,40 @@ struct Ranked {
 
 impl Ranked {
     fn new() -> Self {
-        let mut w = World::with_banner();
-        let admin = w.admin.insecure_clone();
-        let accounts = accounts::CreateSeason {
-            admin: admin.pubkey(),
-            config: config_pda(),
-            season: season_pda(),
-            leaderboard: board_pda(),
-            system_program: system_program::ID,
-        };
-        w.send(&admin, accounts, instruction::CreateSeason { id: SEASON, start_ts: T0 - DAY, end_ts: T0 + 56 * DAY }).unwrap();
-        Ranked { w }
+        let mut r = Ranked { w: World::with_banner() };
+        r.create_season(SEASON);
+        r
     }
 
     /// A wallet with a profile and Characters of `heroes`.
     fn player(&mut self, heroes: [u16; 3]) -> (Keypair, Vec<Pubkey>) {
         let p = self.w.wallet();
-        let accounts = accounts::CreateProfile {
-            player: p.pubkey(),
-            season: season_pda(),
-            profile: profile_pda(&p.pubkey()),
-            system_program: system_program::ID,
-        };
-        self.w.send(&p, accounts, instruction::CreateProfile {}).unwrap();
+        self.create_profile(&p, SEASON).unwrap();
         let chars = heroes.iter().map(|&h| self.w.grant_character(&p.pubkey(), h)).collect();
         (p, chars)
+    }
+
+    fn create_profile(&mut self, p: &Keypair, season: u16) -> TransactionResult {
+        let accounts = accounts::CreateProfile {
+            player: p.pubkey(),
+            season: pda(&[b"season", &season.to_le_bytes()]),
+            profile: pda(&[b"rank", &season.to_le_bytes(), p.pubkey().as_ref()]),
+            previous: pda(&[b"rank", &season.wrapping_sub(1).to_le_bytes(), p.pubkey().as_ref()]),
+            system_program: system_program::ID,
+        };
+        self.w.send(p, accounts, instruction::CreateProfile {})
+    }
+
+    fn create_season(&mut self, id: u16) {
+        let admin = self.w.admin.insecure_clone();
+        let accounts = accounts::CreateSeason {
+            admin: admin.pubkey(),
+            config: config_pda(),
+            season: pda(&[b"season", &id.to_le_bytes()]),
+            leaderboard: pda(&[b"leaderboard", &id.to_le_bytes()]),
+            system_program: system_program::ID,
+        };
+        self.w.send(&admin, accounts, instruction::CreateSeason { id, start_ts: T0 - DAY, end_ts: T0 + 56 * DAY }).unwrap();
     }
 
     fn profile(&self, p: &Pubkey) -> RankedProfile {
@@ -259,6 +268,24 @@ fn a_new_profile_starts_provisional_at_1000_and_the_season_refuses_strangers() {
 
 /// opus L1: pairing ran separately from joining, so a player could read the queue and pick whom to
 /// meet. A joiner now pairs in the same instruction with the entry the rule picks, or waits.
+/// codex M4 / opus L3: the previous season's profile was an optional remaining account, so a player
+/// who finished at 600 could leave it out and start the next season at 1,000 instead of 800.
+#[test]
+fn the_next_season_always_soft_resets_an_existing_profile() {
+    let mut r = Ranked::new();
+    let (a, _) = r.player(BRING);
+    r.edit::<RankedProfile>(&profile_pda(&a.pubkey()), |p| p.rating = 600);
+    r.create_season(SEASON + 1);
+    r.create_profile(&a, SEASON + 1).unwrap();
+    let next: RankedProfile = r.w.fetch(&pda(&[b"rank", &(SEASON + 1).to_le_bytes(), a.pubkey().as_ref()]));
+    assert_eq!(next.rating, 800);
+
+    let fresh = r.w.wallet();
+    r.create_profile(&fresh, SEASON + 1).unwrap();
+    let p: RankedProfile = r.w.fetch(&pda(&[b"rank", &(SEASON + 1).to_le_bytes(), fresh.pubkey().as_ref()]));
+    assert_eq!(p.rating, 1_000, "no previous profile: the default start");
+}
+
 #[test]
 fn a_joiner_pairs_at_once_with_the_oldest_eligible_entry_and_no_other() {
     let mut r = Ranked::new();

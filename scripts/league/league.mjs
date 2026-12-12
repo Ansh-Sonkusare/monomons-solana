@@ -162,7 +162,7 @@ class Bot {
     await send("register", [await m.register().accountsStrict({ player: this.pk, config: PDA.config, playerRecord: PDA.player(this.pk), monoMint: PDA.monoMint, playerMono: mono(this.kp), tokenProgram: spl.TOKEN_PROGRAM_ID, associatedTokenProgram: spl.ASSOCIATED_TOKEN_PROGRAM_ID, systemProgram: web3.SystemProgram.programId })
       .remainingAccounts([0, 1, 2].map((k) => w(PDA.loaner(this.pk, k)))).instruction()], this.kp);
     if (usdc) await send("buy_mono", [await m.buyMono(new BN((this.tenPulls - 1) * 100_000_000)).accountsStrict({ player: this.pk, config: PDA.config, playerUsdc: usdcAta, treasury: cfg.treasury, monoMint: PDA.monoMint, playerMono: mono(this.kp), tokenProgram: spl.TOKEN_PROGRAM_ID }).instruction()], this.kp);
-    await send("create_profile", [await m.createProfile().accountsStrict({ player: this.pk, season: PDA.season(SEASON), profile: PDA.rank(SEASON, this.pk), systemProgram: web3.SystemProgram.programId }).instruction()], this.kp);
+    await send("create_profile", [await m.createProfile().accountsStrict({ player: this.pk, season: PDA.season(SEASON), profile: PDA.rank(SEASON, this.pk), previous: PDA.rank((SEASON + 65535) % 65536, this.pk), systemProgram: web3.SystemProgram.programId }).instruction()], this.kp);
   }
   async summon() {
     const banner = PDA.banner(LEAGUE_BANNER);

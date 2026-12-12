@@ -100,23 +100,21 @@ pub struct CreateProfile<'info> {
         bump
     )]
     pub profile: Box<Account<'info, RankedProfile>>,
+    /// CHECK: the player's profile from the previous season, read if it exists.
+    #[account(seeds = [b"rank", season.id.wrapping_sub(1).to_le_bytes().as_ref(), player.key().as_ref()], bump)]
+    pub previous: UncheckedAccount<'info>,
     pub system_program: Program<'info, System>,
 }
 
-/// Starts at 1,000, or soft-resets from the previous season's profile when it is passed as the one
-/// remaining account.
+/// Soft-resets from the previous season's profile, or starts at 1,000 when the player has none.
 pub fn create_profile(ctx: Context<CreateProfile>) -> Result<()> {
     let player = ctx.accounts.player.key();
     let season = ctx.accounts.season.id;
-    let rating = match ctx.remaining_accounts.first() {
-        None => rating::START,
-        Some(info) => {
-            let prev_id = season.checked_sub(1).ok_or(MonomonsError::WrongProfile)?;
-            let (want, _) = Pubkey::find_program_address(&[b"rank", &prev_id.to_le_bytes(), player.as_ref()], &crate::ID);
-            require_keys_eq!(info.key(), want, MonomonsError::WrongProfile);
-            let prev: Account<RankedProfile> = Account::try_from(info)?;
-            rating::soft_reset(prev.rating)
-        }
+    let prev = &ctx.accounts.previous;
+    let rating = if season > 0 && prev.owner == &crate::ID {
+        rating::soft_reset(RankedProfile::try_deserialize(&mut &prev.try_borrow_data()?[..])?.rating)
+    } else {
+        rating::START
     };
     ctx.accounts.profile.set_inner(RankedProfile {
         player,
