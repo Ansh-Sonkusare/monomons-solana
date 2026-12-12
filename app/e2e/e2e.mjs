@@ -249,13 +249,18 @@ await shot(a, "16b-fused");
 
 // ---------- 3v3 matches ----------
 const rivalKey = Keypair.fromSecretKey(Uint8Array.from(JSON.parse(readFileSync(new globalThis.URL("../public/demo-player.json", import.meta.url), "utf8")).rival)).publicKey.toBase58();
+// Deselects before it selects: the bring holds at most 6, and a big collection's default bring is already full.
 const setBring = async (p, wanted) => {
   const seen = new Set();
+  const plan = [];
   for (const tile of await p.locator(".mt-bring .mt-tile").all()) {
     const key = `${await tile.getAttribute("data-hero")}:${await tile.getAttribute("data-loaner")}`;
     const want = wanted.includes(key) && !seen.has(key);
     if (want) seen.add(key);
-    if ((await tile.getAttribute("aria-pressed")) === "true" !== want) await tile.click();
+    plan.push([tile, want]);
+  }
+  for (const pass of [false, true]) {
+    for (const [tile, want] of plan) if (want === pass && ((await tile.getAttribute("aria-pressed")) === "true") !== want) await tile.click();
   }
 };
 
