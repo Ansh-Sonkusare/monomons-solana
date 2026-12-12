@@ -96,7 +96,8 @@ export const ROSTER = [
   hero(205, 4, st(150, 17, 16, 11), kit([3, [shield(20), mod(ME, "atk", 30, 2)]], [90, [dmg(130), STUN]], [dmg(85), shield(5)]), "light", "tank"),
   hero(206, 4, st(112, 19, 11, 20), kit([2, [dmg(80), en(FOE, -30), en(ME, 30)]], [60, [dmg(100), EXTRA]], [dmg(85), en(FOE, -10)]), "wind", "striker"),
   hero(301, 3, st(92, 14, 9, 13), kit([2, [dot(50, 2), dmg(50)]], [100, [dmg(150)]], [dmg(80), dot(10, 1)]), "fire", "striker"),
-  hero(302, 3, st(120, 9, 16, 5), kit([3, [shield(20)]], [100, [dmg(100), shield(20)]], [dmg(80), shield(5)]), "earth", "tank"),
+  // Buffed (league: 36% vs 41-48% for the other 3★): ATK 9 -> 12, SPD 5 -> 7, burst 100 -> 120% ATK.
+  hero(302, 3, st(120, 12, 16, 7), kit([3, [shield(20)]], [100, [dmg(120), shield(20)]], [dmg(80), shield(5)]), "earth", "tank"),
   hero(303, 3, st(88, 11, 9, 16), kit([3, [mod(FOE, "atk", -20, 2)]], [100, [dmg(60), STUN]], [dmg(85), mod(FOE, "atk", -10, 1)]), "light", "support"),
   hero(304, 3, st(100, 16, 10, 8), kit([2, [dmg(140), mod(ME, "def", -20, 1)]], [100, [dmg(180)]], [dmg(110), mod(ME, "def", -10, 1)]), "earth", "striker"),
   hero(305, 3, st(96, 10, 10, 14), kit([3, [heal(15)]], [100, [heal(20), CLEANSE]], [dmg(80), heal(3)]), "water", "support"),
