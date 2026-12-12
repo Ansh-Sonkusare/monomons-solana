@@ -8,16 +8,16 @@ Nothing in this guide has run against devnet. Steps 1 to 4 and 6 ran against a l
 
 | Item | Amount |
 |---|---|
-| Program size | 1,202,760 bytes (`target/deploy/monomons_v4.so` built from this branch) |
-| SOL kept as rent for the program data account | about 8.37 SOL |
-| SOL held while the deploy runs (a buffer account of the same size, refunded when the deploy lands) | about 16.8 SOL at the peak |
+| Program size | 1,143,624 bytes (`target/deploy/monomons_v4.so` built from this branch with `opt-level = 2`) |
+| SOL kept as rent for the program data account | about 7.96 SOL |
+| SOL held while the deploy runs (a buffer account of the same size, refunded when the deploy lands) | about 15.9 SOL at the peak |
 | Admin SOL for initialize, seeding and test fees | about 1.5 SOL |
-| SOL the admin wallet should hold before step 5 | 18.5 SOL |
+| SOL the admin wallet should hold before step 5 | 17.5 SOL |
 | Test USDC | None if setup creates its own test mint (the default) |
 
-The rent figure is `(1,202,760 + 45 + 128) bytes x 6,960 lamports`. It scales with the binary: rebuild, then recompute with `solana rent <size>`. The earlier estimate of about 4.6 SOL was for a 649 KB build that predates the arena, ranked and economy code.
+The rent figure is `(1,143,624 + 45 + 128) bytes x 6,960 lamports`, the same as `solana rent 1143669`. The workspace release profile builds at `opt-level = 2`, which is 3.7% smaller than the default 3; `"s"` and `"z"` are smaller still but push the ranked join past the compute budget. It scales with the binary: rebuild, then recompute with `solana rent <size>`. The earlier estimate of about 4.6 SOL was for a 649 KB build that predates the arena, ranked and economy code.
 
-Devnet airdrops give 1 to 5 SOL at a time and are rate-limited, so collecting 18.5 SOL takes several requests or the web faucet at https://faucet.solana.com. Release the SOL you do not need afterwards: the buffer refund returns about 8.4 SOL to the admin.
+Devnet airdrops give 1 to 5 SOL at a time and are rate-limited, so collecting 17.5 SOL takes several requests or the web faucet at https://faucet.solana.com. Release the SOL you do not need afterwards: the buffer refund returns about 8 SOL to the admin.
 
 ## Steps
 
@@ -33,7 +33,7 @@ Devnet airdrops give 1 to 5 SOL at a time and are rate-limited, so collecting 18
    ```sh
    solana-keygen new -o ~/.config/solana/monomons-v4-admin.json
    solana config set -u devnet -k ~/.config/solana/monomons-v4-admin.json
-   solana airdrop 5   # repeat until the balance reads 18.5 SOL
+   solana airdrop 5   # repeat until the balance reads 17.5 SOL
    ```
 
 3. Check the program ID. `declare_id!` in `programs/monomons-v4/src/lib.rs` fixes it at build time, and `keys/v4/program.json` is the matching keypair.
@@ -53,7 +53,7 @@ Devnet airdrops give 1 to 5 SOL at a time and are rate-limited, so collecting 18
 5. Deploy.
 
    ```sh
-   solana program deploy target/deploy/monomons_v4.so --program-id keys/v4/program.json --max-len 1202760 -u devnet
+   solana program deploy target/deploy/monomons_v4.so --program-id keys/v4/program.json --max-len 1143624 -u devnet
    ```
 
    Copy the program ID from the output. Put it into `README.md` in place of `<DEVNET_PROGRAM_ID>`.

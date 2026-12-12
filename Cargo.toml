@@ -9,6 +9,8 @@ edition = "2021"
 overflow-checks = true
 lto = "fat"
 codegen-units = 1
+# 2 is 3.7% smaller than 3 and passes every test; "s" and "z" exceed the ranked join's compute budget.
+opt-level = 2
 [profile.release.build-override]
 opt-level = 3
 incremental = false
