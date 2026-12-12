@@ -3,6 +3,7 @@ import { useApp, NeedWallet } from "../App";
 import { buy, cancelListing, list } from "../actions";
 import { HeroCard } from "../HeroCard";
 import { short } from "../chain";
+import { MonoIcon } from "../ui";
 import type { Character, Snapshot } from "../v4";
 import "./market.css";
 
@@ -57,7 +58,7 @@ export default function CollectionScreen() {
           shown.length ? (
             <div className="mk-grid">{shown.map((c) => card(c, <div className="mk-tray"><ListControl c={c} /></div>))}</div>
           ) : <div className="gx-empty">No {filter} heroes.</div>
-        ) : <div className="gx-empty">No heroes yet. Head to Summon to pull your first.</div>}
+        ) : <div className="gx-empty">No heroes yet. Head to Summon to call your first.</div>}
       </section>
       <section className="gx-panel panel">
         <div className="gx-head"><h2>Marketplace</h2><span className="rule" /><span className="meta">{fee}% fee, paid in MONO</span></div>
@@ -67,7 +68,7 @@ export default function CollectionScreen() {
               const dear = snap.mono < l.price;
               return card(l.character, (
                 <div className="mk-tray">
-                  <div className="mk-price"><b>{l.price.toFixed(2)}</b><span>MONO · by <span className="num">{short(l.seller)}</span></span></div>
+                  <div className="mk-price"><b><MonoIcon /> {l.price.toFixed(2)}</b><span>MONO · by <span className="num">{short(l.seller)}</span></span></div>
                   {w && <button className="gx-btn" disabled={busy || dear} onClick={() => run("Buy", () => buy(w, snap, l))}>{dear ? "Not enough MONO" : "Buy"}</button>}
                 </div>
               ));

@@ -2,8 +2,8 @@ import { useEffect, useState } from "react";
 import { useApp, NeedWallet } from "../App";
 import { pull, reveal, type PullResult } from "../actions";
 import { HeroCard } from "../HeroCard";
-import { artUrl, heroMeta, rarityClass } from "../heroes";
-import { Sprite } from "../ui";
+import { artUrl, cap, heroMeta, rarityClass } from "../heroes";
+import { MonoIcon, Sprite } from "../ui";
 import { HARD_FIVE, HARD_FOUR, SOFT_FIVE, SOFT_FOUR, nextRates, type Banner, type Pity, type Snapshot } from "../v4";
 import "./summon.css";
 
@@ -52,7 +52,7 @@ function Reveal({ result, snap, onClose }: { result: PullResult; snap: Snapshot;
   return (
     <div className={`sm-overlay r${best - 2}`} role="dialog" aria-label="Summon result">
       <div className="sm-burst" />
-      <div className="sm-kicker">{result.heroes.length === 1 ? "You summoned" : `${result.heroes.length}-pull`}</div>
+      <div className="sm-kicker">{result.heroes.length === 1 ? "You summoned" : `${result.heroes.length}-summon`}</div>
       <div className={`sm-results${result.heroes.length > 1 ? " multi" : ""}`}>
         {result.heroes.map((id, i) => {
           const hero = snap.heroes.get(id);
@@ -99,10 +99,10 @@ export default function SummonScreen() {
           <div className="sm-title">
             <div className="sm-kicker">Limited banner</div>
             <h1 className="serif">{banner.featured !== null ? heroMeta(banner.featured).name : "Standard banner"}</h1>
-            {feat && <p>{heroMeta(feat.id).role} · {heroMeta(feat.id).element}. Every 5★ has a 50% chance to be {heroMeta(feat.id).name.split(" ")[0]}. Miss once and the next 5★ is guaranteed.</p>}
+            {feat && <p>{heroMeta(feat.id).role} · {cap(feat.element)}. Every 5★ has a 50% chance to be {heroMeta(feat.id).name.split(" ")[0]}. Miss once and the next 5★ is guaranteed.</p>}
           </div>
           <div className="sm-cta">
-            <span className="sm-price"><b>{banner.price}</b> MONO per summon</span>
+            <span className="sm-price"><MonoIcon /><b>{banner.price}</b> MONO per summon</span>
             {!w ? <NeedWallet /> : snap.pending ? null : (
               <div className="row">
                 {([1, 10] as const).map((n) => {

@@ -9,8 +9,7 @@ import { Backdrop, EMBERS, Sigil } from "./stage";
 import { MAX_TURNS, type Battle, type Character, type Duel, type Enemy, type Hero, type Side, type Snapshot } from "../v4";
 import "./arena.css";
 
-const ENEMY_NAMES: Record<number, string> = { 901: "Slime", 902: "Fox Spirit", 903: "Stone Golem", 904: "Wyrm" };
-const nameOf = (id: number) => ENEMY_NAMES[id] ?? heroMeta(id).name;
+const nameOf = (id: number) => heroMeta(id).name;
 const STAR_NAME: Record<number, string> = { 3: "3★", 4: "4★", 5: "5★" };
 type Result = Finished & { mySide: number };
 

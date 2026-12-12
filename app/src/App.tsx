@@ -1,7 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useState } from "react";
 import { RPC, burnerWallet, connectPhantom, demoWallet, describeError, explorer, short, type Wallet } from "./chain";
 import { load, type Snapshot } from "./v4";
-import { Sprite } from "./ui";
+import { MonoIcon, Sprite } from "./ui";
 import SummonScreen from "./screens/Summon";
 import CollectionScreen from "./screens/Collection";
 import ArenaScreen from "./screens/Arena";
@@ -85,7 +85,7 @@ export default function App() {
             </select>
           )}
           {w && snap && <>
-            <span><span className="dim">MONO </span><b className="num">{snap.mono.toFixed(2)}</b></span>
+            <span className="bal"><MonoIcon /><b className="num">{snap.mono.toFixed(2)}</b><span className="dim"> MONO</span></span>
             <span><span className="dim">SOL </span><b className="num">{snap.sol.toFixed(3)}</b></span>
           </>}
           {w ? (
@@ -107,7 +107,7 @@ export default function App() {
       <main>
         {snap && !snap.config && <div className="notice">The program is not initialized on <span className="num">{RPC}</span>. Run <span className="num">scripts/localnet/seed-v4.mjs</span> first.</div>}
         {w && snap?.config && !snap.registered && tab !== "Wallet" && (
-          <div className="notice">New here? <a href="#Wallet" onClick={() => setTab("Wallet")}>Register in Wallet</a> to claim your free starter MONO.</div>
+          <div className="notice">New here? <a href="#Wallet" onClick={() => setTab("Wallet")}>Register in Wallet</a> to get your three loaner heroes, then buy MONO to summon.</div>
         )}
         <Screen />
       </main>

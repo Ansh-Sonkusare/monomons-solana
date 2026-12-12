@@ -66,8 +66,8 @@ export function describeError(e: unknown): string {
   return msg.split("\n")[0].slice(0, 200);
 }
 
-export async function send(w: Wallet, ixs: TransactionInstruction[], extraSigners: Keypair[] = []): Promise<string> {
-  const tx = new Transaction().add(ComputeBudgetProgram.setComputeUnitLimit({ units: 400_000 }), ...ixs);
+export async function send(w: Wallet, ixs: TransactionInstruction[], extraSigners: Keypair[] = [], units = 400_000): Promise<string> {
+  const tx = new Transaction().add(ComputeBudgetProgram.setComputeUnitLimit({ units }), ...ixs);
   const { blockhash, lastValidBlockHeight } = await connection.getLatestBlockhash();
   tx.feePayer = w.publicKey;
   tx.recentBlockhash = blockhash;
