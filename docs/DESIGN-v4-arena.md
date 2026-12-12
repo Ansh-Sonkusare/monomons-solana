@@ -181,12 +181,12 @@ Glicko-2 needs `exp`, `ln`, `sqrt` and an iterative volatility solve. An integer
 pub const ELO_E: [u16; 17] = [5000, 4285, 3599, 2966, 2403, 1917, 1510, 1177, 909, 698, 532, 405, 307, 232, 175, 132, 99];
 pub fn expected_bps(me: u16, opp: u16) -> u16;
 pub fn delta(me: u16, opp: u16, score_bps: u16 /* 10_000 win, 5_000 draw, 0 loss */, k: u16) -> i16;
-//  K = 40 while games < 20 (provisional), else 20. Round half away from zero.
+//  K = 40 while games < 20 (provisional), else 20; a mixed match uses the smaller K for both sides. Round half away from zero.
 ```
 - Start at 1,000. Season soft reset: `1000 + (old − 1000) / 2`.
 - Tiers are derived, never stored: Bronze < 1,100, Silver 1,100–1,299, Gold 1,300–1,499, Platinum 1,500–1,699, Diamond 1,700–1,899, Master ≥ 1,900. Each 200-point tier has 4 divisions of 50 (IV to I). Bronze is split at 950/1,000/1,050.
 - **Repeat-opponent rule.** If the opponent is in either player's `recent[10]` (their last 10 opponents), the game counts but K = 0. This blunts win-trading.
-- **Provisional opponents.** When exactly one side is provisional, a result that would raise the established side's rating is a no-contest (K = 0 for both). The provisional side can still take rating from the established one. Free new accounts can't feed an established account.
+- **Provisional opponents.** When exactly one side is provisional, a result that would raise the established side's rating is a no-contest (K = 0 for both). The provisional side can still take rating from the established one. Free new accounts can't feed an established account. Any other result rates both sides at the established player's K (20), so one zero-sum delta moves both ratings and the established player never risks a provisional K of 40.
 - **Season end.** Matches must form before `end_ts` and finish within a 1-hour grace window. After it, `claim_timeout` settles an unfinished ranked match as a no-contest with no rating change, so nobody can freeze a rating by stalling past the season boundary.
 - **Decay.** At ≥ 1,700, each full idle week after 7 days costs 25, floored at 1,700. It's applied lazily, at the next `join_queue` or by anyone calling `touch_profile` (needed before the leaderboard snapshot and season claims).
 
