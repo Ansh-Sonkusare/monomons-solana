@@ -2796,6 +2796,13 @@
               "Paid the rent; `close_match` and `cancel_match` return it here."
             ],
             "type": "pubkey"
+          },
+          {
+            "name": "finished_ts",
+            "docs": [
+              "Unix time the match finished. Ranked grace is judged by it, not by when `rate_match` runs."
+            ],
+            "type": "i64"
           }
         ]
       }
@@ -3141,7 +3148,7 @@
     {
       "name": "Season",
       "docs": [
-        "[\"season\", id u16 LE]. Matches pair before `end_ts`; ratings settle normally until `end_ts + SEASON_GRACE`."
+        "[\"season\", id u16 LE]. Matches pair before `end_ts`; a match that finishes by `end_ts + SEASON_GRACE` rates normally."
       ],
       "type": {
         "kind": "struct",
@@ -3908,6 +3915,41 @@
       }
     },
     {
+      "name": "BattleFinished",
+      "type": {
+        "fields": [
+          {
+            "name": "battle",
+            "type": "pubkey"
+          },
+          {
+            "name": "mode",
+            "type": {
+              "defined": {
+                "name": "Mode"
+              }
+            }
+          },
+          {
+            "name": "winner",
+            "type": "u8"
+          },
+          {
+            "name": "turns",
+            "type": "u16"
+          },
+          {
+            "docs": [
+              "MONO paid to the winning player (0 when a PvE enemy wins)."
+            ],
+            "name": "payout",
+            "type": "u64"
+          }
+        ],
+        "kind": "struct"
+      }
+    },
+    {
       "name": "PullRevealed",
       "type": {
         "fields": [
@@ -3938,41 +3980,6 @@
           {
             "name": "guaranteed",
             "type": "bool"
-          }
-        ],
-        "kind": "struct"
-      }
-    },
-    {
-      "name": "BattleFinished",
-      "type": {
-        "fields": [
-          {
-            "name": "battle",
-            "type": "pubkey"
-          },
-          {
-            "name": "mode",
-            "type": {
-              "defined": {
-                "name": "Mode"
-              }
-            }
-          },
-          {
-            "name": "winner",
-            "type": "u8"
-          },
-          {
-            "name": "turns",
-            "type": "u16"
-          },
-          {
-            "docs": [
-              "MONO paid to the winning player (0 when a PvE enemy wins)."
-            ],
-            "name": "payout",
-            "type": "u64"
           }
         ],
         "kind": "struct"
@@ -4414,19 +4421,6 @@
   "events": [
     {
       "discriminator": [
-        113,
-        32,
-        147,
-        7,
-        227,
-        175,
-        203,
-        93
-      ],
-      "name": "PullRevealed"
-    },
-    {
-      "discriminator": [
         216,
         198,
         118,
@@ -4437,6 +4431,19 @@
         109
       ],
       "name": "BattleFinished"
+    },
+    {
+      "discriminator": [
+        113,
+        32,
+        147,
+        7,
+        227,
+        175,
+        203,
+        93
+      ],
+      "name": "PullRevealed"
     },
     {
       "discriminator": [

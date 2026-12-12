@@ -10,7 +10,7 @@ pub const BUCKETS: u8 = 25;
 pub const WIDEN_SLOTS: u64 = 600;
 /// A queue entry older than this can't be paired, and anyone may remove it.
 pub const EXPIRE_SLOTS: u64 = 1_500;
-/// After `season.end_ts + SEASON_GRACE`, an unrated match settles as a no-contest (K = 0).
+/// A match that finishes after `season.end_ts + SEASON_GRACE` settles as a no-contest (K = 0).
 pub const SEASON_GRACE: i64 = 3_600;
 /// Ranked match nonces have the top bit set, which `create_match` refuses for direct matches.
 pub const RANKED_NONCE: u64 = 1 << 63;

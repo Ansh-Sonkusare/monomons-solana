@@ -607,18 +607,35 @@ fn leaving_the_queue_unlocks_and_strangers_wait_for_expiry() {
     assert_error(r.leave(&a, &a.pubkey(), &ca, 10), E::NotQueued);
 }
 
+fn set_ts(r: &mut Ranked, ts: i64) {
+    let mut clock = r.w.svm.get_sysvar::<anchor_lang::prelude::Clock>();
+    clock.unix_timestamp = ts;
+    r.w.svm.set_sysvar(&clock);
+}
+
 #[test]
-fn a_match_rated_after_the_season_grace_is_a_no_contest() {
+fn a_match_that_finishes_after_the_season_grace_is_a_no_contest() {
     let mut r = Ranked::new();
     let (p, key) = r.paired();
+    set_ts(&mut r, T0 + 56 * DAY + 3_601);
     r.forfeit(&p, &key, 1);
-    let mut clock = r.w.svm.get_sysvar::<anchor_lang::prelude::Clock>();
-    clock.unix_timestamp = T0 + 56 * DAY + 3_601;
-    r.w.svm.set_sysvar(&clock);
     r.rate(&key).unwrap();
     assert_eq!(r.profile(&p[0].pubkey()).rating, 1_000);
     let (c, cc) = r.player(BRING);
     assert_error(r.join(&c, &cc, 10), E::SeasonClosed);
+}
+
+/// codex M5: grace was judged when `rate_match` ran, so a loss that finished inside the grace window
+/// moved no rating if nobody rated it until the window closed.
+#[test]
+fn a_match_that_finishes_inside_the_grace_rates_normally_whenever_it_is_rated() {
+    let mut r = Ranked::new();
+    let (p, key) = r.paired();
+    set_ts(&mut r, T0 + 56 * DAY + 3_600);
+    r.forfeit(&p, &key, 1);
+    set_ts(&mut r, T0 + 60 * DAY);
+    r.rate(&key).unwrap();
+    assert_eq!((r.profile(&p[0].pubkey()).rating, r.profile(&p[1].pubkey()).rating), (1_020, 980));
 }
 
 /// opus M1: `create_match` accepted the next ranked nonce, so a player could squat their own next

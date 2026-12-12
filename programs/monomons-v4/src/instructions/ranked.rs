@@ -237,6 +237,7 @@ fn start(
         season,
         rated: false,
         payer,
+        finished_ts: 0,
     });
     pa.nonce = pa.nonce.checked_add(1).filter(|n| *n < MATCH_COUNTER_LIMIT).ok_or(ProgramError::ArithmeticOverflow)?;
     let key = m.key();
@@ -440,7 +441,7 @@ pub struct RateMatch<'info> {
 
 /// Anyone, once a ranked match is Finished, exactly once (`rated` guards it and `close_match` waits
 /// for it). Win, loss, draw, forfeit and timeout all arrive here as `winner`. A repeat opponent, or a
-/// match rated after the season's grace window, counts as a game with K = 0.
+/// match that finished after the season's grace window, counts as a game with K = 0.
 pub fn rate_match(ctx: Context<RateMatch>) -> Result<()> {
     let key = ctx.accounts.arena_match.key();
     let a = ctx.accounts;
@@ -450,7 +451,7 @@ pub fn rate_match(ctx: Context<RateMatch>) -> Result<()> {
     require!(!m.rated, MonomonsError::AlreadyRated);
     let ts = now()?.1;
     let repeat = a.profile_0.recent.contains(&m.players[1]) || a.profile_1.recent.contains(&m.players[0]);
-    let late = ts > a.season.end_ts.saturating_add(SEASON_GRACE);
+    let late = m.finished_ts > a.season.end_ts.saturating_add(SEASON_GRACE);
     let p = [&a.profile_0, &a.profile_1];
     let before = p.map(|p| p.rating);
     let r = settle(p.map(|p| Side { rating: p.rating, games: p.games }), m.winner, repeat || late);

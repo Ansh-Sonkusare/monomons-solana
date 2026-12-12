@@ -121,10 +121,12 @@ fn next_round(m: &mut Match, phase: Phase, now: u64) -> Result<()> {
     Ok(())
 }
 
-fn finish(m: &mut Match, key: Pubkey, winner: Option<u8>) {
+fn finish(m: &mut Match, key: Pubkey, winner: Option<u8>) -> Result<()> {
     m.phase = Phase::Finished;
     m.winner = winner;
+    m.finished_ts = Clock::get()?.unix_timestamp;
     emit!(MatchSettled { arena_match: key, winner, turns: m.field.turn, transcript: m.transcript, snaps: m.snaps });
+    Ok(())
 }
 
 fn fold(m: &mut Match) {
@@ -185,6 +187,7 @@ pub fn create_match<'info>(
         season: 0,
         rated: false,
         payer: creator,
+        finished_ts: 0,
     });
     Ok(())
 }
@@ -317,7 +320,7 @@ pub fn reveal_pick<'info>(ctx: Context<'info, Play<'info>>, pick: Pick, salt: [u
     let heroes = bring_heroes(m, ctx.remaining_accounts)?;
     let pool: Vec<(u16, Rarity)> = heroes[side].iter().map(|h| (h.0, h.1)).collect();
     if !pick_valid(&pool, &pick) {
-        finish(m, key, Some(1 - side as u8));
+        finish(m, key, Some(1 - side as u8))?;
         return Ok(());
     }
     m.picks[side] = Some(pick);
@@ -362,14 +365,8 @@ pub fn reveal_turn(ctx: Context<Play>, action: Action, salt: [u8; 32]) -> Result
     match resolve_turn(&mut mm.field, &mm.snaps, [a0, a1], c) {
         Outcome::Continue | Outcome::Replace([true, true]) => next_round(m, Phase::TurnCommit, now),
         Outcome::Replace(_) => next_round(m, Phase::Replace, now),
-        Outcome::Win(w) => {
-            finish(m, key, Some(w));
-            Ok(())
-        }
-        Outcome::Draw => {
-            finish(m, key, None);
-            Ok(())
-        }
+        Outcome::Win(w) => finish(m, key, Some(w)),
+        Outcome::Draw => finish(m, key, None),
     }
 }
 
@@ -405,13 +402,7 @@ pub fn claim_match_timeout(ctx: Context<Play>) -> Result<()> {
     }
     match late {
         [false, false] => err!(MonomonsError::NotExpired),
-        [true, true] => {
-            finish(m, key, None);
-            Ok(())
-        }
-        [l0, _] => {
-            finish(m, key, Some(u8::from(l0)));
-            Ok(())
-        }
+        [true, true] => finish(m, key, None),
+        [l0, _] => finish(m, key, Some(u8::from(l0))),
     }
 }
