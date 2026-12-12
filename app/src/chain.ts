@@ -31,14 +31,24 @@ export const TOKEN = { tokenProgram: TOKEN_PROGRAM_ID, associatedTokenProgram: A
 export const bn = (n: number) => new BN(Math.round(n));
 
 // ---------- wallets ----------
-export type Wallet = { kind: "phantom" | "burner" | "demo"; publicKey: PublicKey; signTransaction: (tx: Transaction) => Promise<Transaction> };
+/** What every signing path needs. A Wallet Standard wallet, the browser burner and the seeded demo players all look like this. */
+export type Wallet = {
+  kind: "adapter" | "burner" | "demo";
+  name: string;
+  icon?: string;
+  publicKey: PublicKey;
+  /** Solana chains the wallet lists (Wallet Standard), when it says. */
+  chains?: readonly string[];
+  signTransaction: (tx: Transaction) => Promise<Transaction>;
+  /** One approval for many transactions. Wallets without it sign one at a time. */
+  signAllTransactions: (txs: Transaction[]) => Promise<Transaction[]>;
+};
 
-export async function connectPhantom(): Promise<Wallet> {
-  const p = (window as any).phantom?.solana ?? (window as any).solana;
-  if (!p?.isPhantom) throw new Error("Phantom is not installed. Use the burner wallet instead.");
-  const { publicKey } = await p.connect();
-  return { kind: "phantom", publicKey: new PublicKey(publicKey.toString()), signTransaction: (tx) => p.signTransaction(tx) };
-}
+const keypairWallet = (kind: "burner" | "demo", name: string, kp: Keypair): Wallet => ({
+  kind, name, publicKey: kp.publicKey,
+  signTransaction: async (tx) => { tx.partialSign(kp); return tx; },
+  signAllTransactions: async (txs) => { txs.forEach((tx) => tx.partialSign(kp)); return txs; },
+});
 
 /** A browser-local devnet keypair, so the game runs without an extension. */
 export function burnerWallet(): Wallet {
@@ -48,43 +58,73 @@ export function burnerWallet(): Wallet {
     saved = JSON.stringify(Array.from(Keypair.generate().secretKey));
     localStorage.setItem(KEY, saved);
   }
-  const kp = Keypair.fromSecretKey(Uint8Array.from(JSON.parse(saved)));
-  return { kind: "burner", publicKey: kp.publicKey, signTransaction: async (tx) => { tx.partialSign(kp); return tx; } };
+  return keypairWallet("burner", "Burner", Keypair.fromSecretKey(Uint8Array.from(JSON.parse(saved))));
 }
 
 /** Localnet only: the seeded demo players, whose keys scripts/localnet/seed-v4.mjs writes to app/public/demo-player.json. */
-export async function demoWallet(who: "demo" | "rival"): Promise<Wallet> {
+export async function demoPlayerKeypair(who: "demo" | "rival"): Promise<Keypair> {
   const keys = await fetch("/demo-player.json").then((r) => { if (!r.ok) throw new Error("No demo players. Run scripts/localnet/seed-v4.mjs first."); return r.json(); });
-  const kp = Keypair.fromSecretKey(Uint8Array.from(keys[who]));
-  return { kind: "demo", publicKey: kp.publicKey, signTransaction: async (tx) => { tx.partialSign(kp); return tx; } };
+  return Keypair.fromSecretKey(Uint8Array.from(keys[who]));
 }
+export const demoWallet = async (who: "demo" | "rival"): Promise<Wallet> => keypairWallet("demo", who === "demo" ? "Demo player" : "Rival", await demoPlayerKeypair(who));
 
 // ---------- sending ----------
 const ERRORS = new Map<number, string>(((idl as any).errors as { code: number; name: string; msg?: string }[]).map((e) => [e.code, e.msg ?? e.name]));
 
+/** Wallet-side failures a player can act on. Adapter errors wrap the wallet's own error in `.error`. */
+function walletProblem(e: unknown): string | null {
+  const inner = (e as { error?: { message?: string; code?: number } })?.error;
+  const text = `${(e as Error)?.message ?? ""} ${inner?.message ?? ""}`;
+  if (inner?.code === 4001 || (e as { code?: number })?.code === 4001 || /user rejected|rejected the request|request (was )?(rejected|declined|cancel)|user (declined|denied|cancel)/i.test(text)) return "You cancelled the request in your wallet. Nothing was sent.";
+  if (/wallet (is )?locked|locked wallet|unlock/i.test(text)) return "Your wallet is locked. Unlock it, then try again.";
+  if (/not (been )?connected|WalletNotConnected/i.test(text) || (e as Error)?.name === "WalletNotConnectedError") return "No wallet is connected. Connect one first.";
+  return null;
+}
+
 /** Turns a failed send into one readable line: the program's error name when it has one. */
 export function describeError(e: unknown): string {
+  const wallet = walletProblem(e);
+  if (wallet) return wallet;
   const logs: string[] = (e as SendTransactionError)?.logs ?? (e as any)?.transactionLogs ?? [];
   const anchor = logs.map((l) => /Error Code: (\w+)\. Error Number: \d+\. Error Message: (.*)\./.exec(l)).find(Boolean);
   if (anchor) return `${anchor[1]}: ${anchor[2]}`;
   const custom = /custom program error: 0x([0-9a-f]+)/.exec(String((e as Error)?.message ?? e));
   if (custom) return ERRORS.get(parseInt(custom[1], 16)) ?? `program error ${parseInt(custom[1], 16)}`;
   const msg = String((e as Error)?.message ?? e);
-  if (/insufficient lamports|Attempt to debit an account but found no record/.test(msg)) return "Not enough SOL for fees. Airdrop some devnet SOL in Wallet.";
+  if (/insufficient lamports|insufficient funds for (fee|rent)|Attempt to debit an account but found no record/.test(msg)) return "Not enough SOL for fees or rent. Get devnet SOL at faucet.solana.com (burners can use Airdrop in Wallet).";
   return msg.split("\n")[0].slice(0, 200);
 }
 
-export async function send(w: Wallet, ixs: TransactionInstruction[], extraSigners: Keypair[] = [], units = 400_000): Promise<string> {
+type Step = { ixs: TransactionInstruction[]; extraSigners?: Keypair[]; units?: number };
+type Built = { tx: Transaction; blockhash: string; lastValidBlockHeight: number };
+
+async function build(w: Wallet, { ixs, extraSigners = [], units = 400_000 }: Step): Promise<Built> {
   const tx = new Transaction().add(ComputeBudgetProgram.setComputeUnitLimit({ units }), ...ixs);
   const { blockhash, lastValidBlockHeight } = await connection.getLatestBlockhash();
   tx.feePayer = w.publicKey;
   tx.recentBlockhash = blockhash;
   if (extraSigners.length) tx.partialSign(...extraSigners);
-  const signed = await w.signTransaction(tx);
+  return { tx, blockhash, lastValidBlockHeight };
+}
+
+async function land(signed: Transaction, { blockhash, lastValidBlockHeight }: Built): Promise<string> {
   const sig = await connection.sendRawTransaction(signed.serialize());
   const res = await connection.confirmTransaction({ signature: sig, blockhash, lastValidBlockHeight }, "confirmed");
   if (res.value.err) throw new Error(`Transaction failed: ${JSON.stringify(res.value.err)}`);
   return sig;
+}
+
+/** Signs with the wallet (the adapter's signTransaction for a real wallet), sends, and waits for confirmation. */
+export async function send(w: Wallet, ixs: TransactionInstruction[], extraSigners: Keypair[] = [], units = 400_000): Promise<string> {
+  const built = await build(w, { ixs, extraSigners, units });
+  return land(await w.signTransaction(built.tx), built);
+}
+
+/** One wallet approval for several transactions that do not depend on each other's signatures. Returns one sender per step, to call in order. */
+export async function signBatch(w: Wallet, steps: Step[]): Promise<(() => Promise<string>)[]> {
+  const built = await Promise.all(steps.map((s) => build(w, s)));
+  const signed = await w.signAllTransactions(built.map((b) => b.tx));
+  return signed.map((tx, i) => () => land(tx, built[i]));
 }
 
 export const short = (k: PublicKey | string) => { const s = k.toString(); return `${s.slice(0, 4)}…${s.slice(-4)}`; };

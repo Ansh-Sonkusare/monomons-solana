@@ -3,6 +3,7 @@ import { useApp, NeedWallet } from "../App";
 import { airdrop, buyMono, register } from "../actions";
 import { short } from "../chain";
 import { MonoIcon, Panel } from "../ui";
+import { FaucetButton } from "../wallet";
 
 export default function WalletScreen() {
   const { w, snap, busy, run } = useApp();
@@ -19,6 +20,7 @@ export default function WalletScreen() {
             <tbody>
               <tr><td>SOL <span className="dim">(fees)</span></td><td className="r num">{snap?.sol.toFixed(4)}</td>
                 <td className="r"><button className="btn2" disabled={busy} onClick={() => run("Airdrop 1 SOL", () => airdrop(w))}>Airdrop</button></td></tr>
+              <tr><td>USDC <span className="dim">(test, buys MONO)</span></td><td className="r num">{snap?.usdc.toFixed(2)}</td><td className="r"><FaucetButton /></td></tr>
               <tr><td><MonoIcon /> MONO <span className="dim">(game token)</span></td><td className="r num">{snap?.mono.toFixed(2)}</td><td /></tr>
               {snap?.player && <tr><td>✧ Stardust <span className="dim">(free, summons on the main banner)</span></td><td className="r num">{snap.player.stardust.toFixed(0)}</td><td /></tr>}
               {snap?.player && <tr><td>Shards <span className="dim">(from fusing, for cosmetics)</span></td><td className="r num">{snap.player.shards}</td><td /></tr>}
@@ -48,6 +50,7 @@ export default function WalletScreen() {
         <button className="btn" disabled={busy || !snap?.registered || amount <= 0 || cost > (snap?.usdc ?? 0)} onClick={() => run(`Buy ${amount} MONO`, () => buyMono(w, snap!, amount))}>
           {cost > (snap?.usdc ?? 0) ? "Not enough USDC" : `Buy ${amount} MONO`}
         </button>
+        {cost > (snap?.usdc ?? 0) && <FaucetButton />}
       </Panel>
     </div>
   );
