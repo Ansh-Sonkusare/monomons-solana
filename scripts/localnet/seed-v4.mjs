@@ -4,7 +4,7 @@
 import { execFileSync } from "node:child_process";
 import path from "node:path";
 import { writeFileSync } from "node:fs";
-import { ROOT, KEYS, PROGRAM_ID, PDA, ROSTER, ENEMIES, SUPPLY, FEATURED, LOANERS, SEASON, idl, anchor, web3, spl, BN, keypair } from "./v4.mjs";
+import { ROOT, KEYS, PROGRAM_ID, PDA, ROSTER, ENEMIES, PVE_CAP, SUPPLY, FEATURED, LOANERS, SEASON, idl, anchor, web3, spl, BN, keypair } from "./v4.mjs";
 
 const rpc = process.argv[2] ?? "http://127.0.0.1:8899";
 const conn = new web3.Connection(rpc, "confirmed");
@@ -34,7 +34,7 @@ if (!(await exists(PDA.config))) {
   log("initialize");
   usdcMint = await spl.createMint(conn, admin, admin.publicKey, null, 6);
   treasury = (await spl.getOrCreateAssociatedTokenAccount(conn, admin, usdcMint, admin.publicKey)).address;
-  await program.methods.initialize(new BN(100_000), new BN(0), 500, 500, new BN(150))
+  await program.methods.initialize(new BN(100_000), new BN(0), 500, 500, new BN(150), new BN(PVE_CAP * 1_000_000))
     .accountsStrict({ admin: admin.publicKey, config: PDA.config, monoMint: PDA.monoMint, arenaVault: PDA.arenaVault, adminMono: spl.getAssociatedTokenAddressSync(PDA.monoMint, admin.publicKey), usdcMint, treasury, tokenProgram: spl.TOKEN_PROGRAM_ID, associatedTokenProgram: spl.ASSOCIATED_TOKEN_PROGRAM_ID, systemProgram: web3.SystemProgram.programId }).rpc();
 }
 let config = await program.account.config.fetch(PDA.config);
@@ -50,7 +50,7 @@ if (!(await exists(PDA.banner(1)))) {
   const now = Math.floor(Date.now() / 1000);
   const input = {
     price: new BN(10_000_000), startTs: new BN(now - 86_400), endTs: new BN(now + 365 * 86_400), featured: FEATURED,
-    slots: ROSTER.map((h) => ({ heroId: h.id, supply: SUPPLY[h.id] })),
+    slots: ROSTER.map((h) => ({ heroId: h.id, supply: SUPPLY[h.id] })), acceptsSoft: true,
   };
   await program.methods.createBanner(new BN(1), input).accountsStrict({ admin: admin.publicKey, config: PDA.config, banner: PDA.banner(1), systemProgram: web3.SystemProgram.programId })
     .remainingAccounts(ROSTER.map((h) => ({ pubkey: PDA.hero(h.id), isWritable: true, isSigner: false }))).rpc();
@@ -63,7 +63,7 @@ for (const e of ENEMIES) {
     await program.methods.createHero(h.id, { rarity: h.rarity, stats: h.stats, kit: h.kit, constellations: h.constellations, element: h.element }).accountsStrict({ admin: admin.publicKey, config: PDA.config, hero: PDA.hero(h.id), systemProgram: web3.SystemProgram.programId }).rpc();
   }
   if (await exists(PDA.enemy(e.enemyId))) continue;
-  await program.methods.createEnemy(new BN(e.enemyId), h.id, e.rewardBps, new BN(e.minWager * 1_000_000), new BN(e.maxWager * 1_000_000), e.maxRarity)
+  await program.methods.createEnemy(new BN(e.enemyId), h.id, new BN(e.reward * 1_000_000), e.maxRarity)
     .accountsStrict({ admin: admin.publicKey, config: PDA.config, hero: PDA.hero(h.id), enemy: PDA.enemy(e.enemyId), systemProgram: web3.SystemProgram.programId }).rpc();
   log("enemy", e.enemyId);
 }

@@ -91,7 +91,8 @@ export const ROSTER = [
   hero(201, 4, st(140, 22, 9, 12), kit([2, [dmg(160), mod(ME, "def", -30, 2)]], [60, [dmg(120, 0, 50)]], [dmg(95, 0, 15)]), "fire", "striker"),
   hero(202, 4, st(118, 18, 12, 16), kit([2, [mod(FOE, "def", -35, 2), dmg(60)]], [80, [dmg(130, 30), mod(FOE, "atk", -25, 2)]], [dmg(80), mod(FOE, "def", -10, 1)]), "shadow", "striker"),
   hero(203, 4, st(115, 20, 11, 19), kit([3, [dmg(90, 100)]], [70, [dmg(80), dot(50, 3)]], [dmg(85, 30)]), "water", "striker"),
-  hero(204, 4, st(135, 16, 14, 14), kit([2, [dot(60, 2), heal(10)]], [80, [heal(30), CLEANSE, shield(15)]], [dmg(60), dot(15, 2)]), "shadow", "support"),
+  // Nerfed (econ sim): no skill heal, burst heal 30 -> 15, HP 135 -> 120.
+  hero(204, 4, st(120, 16, 14, 14), kit([2, [dot(60, 2)]], [80, [heal(15), CLEANSE, shield(15)]], [dmg(60), dot(15, 2)]), "shadow", "support"),
   hero(205, 4, st(150, 17, 16, 11), kit([3, [shield(20), mod(ME, "atk", 30, 2)]], [90, [dmg(130), STUN]], [dmg(85), shield(5)]), "light", "tank"),
   hero(206, 4, st(112, 19, 11, 20), kit([2, [dmg(80), en(FOE, -30), en(ME, 30)]], [60, [dmg(100), EXTRA]], [dmg(85), en(FOE, -10)]), "wind", "striker"),
   hero(301, 3, st(92, 14, 9, 13), kit([2, [dot(50, 2), dmg(50)]], [100, [dmg(150)]], [dmg(80), dot(10, 1)]), "fire", "striker"),
@@ -106,10 +107,16 @@ export const ROSTER = [
 export const SUPPLY = { 101: 8, 102: 12, 103: 12, 104: 12, 201: 30, 202: 30, 203: 30, 204: 30, 205: 30, 206: 30, 301: 80, 302: 80, 303: 80, 304: 80, 305: 80, 306: 80 };
 export const FEATURED = 101;
 
-/** PvE opponents: HeroDefs on no banner (ids 9xx) plus the economics `create_enemy` takes. */
+/** PvE opponents, weakest first: HeroDefs on no banner (ids 9xx) plus the Stardust a win pays (whole
+ *  units; capped at PVE_CAP a wallet per 30 days) and the highest hero rarity allowed to fight. */
 export const ENEMIES = [
-  { enemyId: 1, hero: hero(901, 3, st(100, 12, 10, 8), kit([3, [heal(15)]], [100, [dmg(120)]], [dmg(100)]), "water", "support"), rewardBps: 5000, minWager: 5, maxWager: 20, maxRarity: R[3] },
-  { enemyId: 2, hero: hero(902, 3, st(95, 13, 9, 16), kit([2, [dmg(60), mod(FOE, "def", -20, 2)]], [100, [dmg(100), STUN]], [dmg(100)]), "shadow", "striker"), rewardBps: 6000, minWager: 5, maxWager: 30, maxRarity: R[4] },
-  { enemyId: 3, hero: hero(903, 4, st(150, 15, 22, 6), kit([3, [shield(25), mod(ME, "def", 40, 2)]], [80, [dmg(120), STUN]], [dmg(90), shield(5)]), "earth", "tank"), rewardBps: 8000, minWager: 10, maxWager: 40, maxRarity: R[5] },
-  { enemyId: 4, hero: hero(904, 5, st(170, 22, 16, 14), kit([2, [dmg(80), dot(40, 3)]], [80, [dmg(150), dot(80, 3)]], [dmg(100)]), "fire", "striker"), rewardBps: 10000, minWager: 10, maxWager: 50, maxRarity: R[5] },
+  { enemyId: 5, hero: hero(905, 3, st(90, 11, 9, 9), kit([3, [heal(10)]], [100, [dmg(100)]], [dmg(90)]), "earth", "support"), reward: 4, maxRarity: R[3] },
+  { enemyId: 1, hero: hero(901, 3, st(100, 12, 10, 8), kit([3, [heal(15)]], [100, [dmg(120)]], [dmg(100)]), "water", "support"), reward: 6, maxRarity: R[3] },
+  { enemyId: 2, hero: hero(902, 3, st(95, 13, 9, 16), kit([2, [dmg(60), mod(FOE, "def", -20, 2)]], [100, [dmg(100), STUN]], [dmg(100)]), "shadow", "striker"), reward: 8, maxRarity: R[4] },
+  { enemyId: 6, hero: hero(906, 4, st(130, 18, 13, 15), kit([2, [dmg(80), en(FOE, -20)]], [70, [dmg(130), STUN]], [dmg(95)]), "wind", "striker"), reward: 12, maxRarity: R[4] },
+  { enemyId: 3, hero: hero(903, 4, st(150, 15, 22, 6), kit([3, [shield(25), mod(ME, "def", 40, 2)]], [80, [dmg(120), STUN]], [dmg(90), shield(5)]), "earth", "tank"), reward: 15, maxRarity: R[5] },
+  { enemyId: 4, hero: hero(904, 5, st(170, 22, 16, 14), kit([2, [dmg(80), dot(40, 3)]], [80, [dmg(150), dot(80, 3)]], [dmg(100)]), "fire", "striker"), reward: 20, maxRarity: R[5] },
+  { enemyId: 7, hero: hero(907, 5, st(190, 23, 18, 16), kit([2, [dmg(90), mod(ME, "atk", 30, 2)]], [80, [dmg(180), STUN, shield(20)]], [dmg(100), dot(20, 2)]), "light", "tank"), reward: 30, maxRarity: R[5] },
 ];
+/** Stardust one wallet can win from PvE per 30 days (econ sim pve_cap). */
+export const PVE_CAP = 100;
