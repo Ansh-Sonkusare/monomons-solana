@@ -1,10 +1,11 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { useApp, NeedWallet } from "../App";
-import { claimMissions, pull, reveal, type Currency, type PullResult } from "../actions";
-import { HeroCard } from "../HeroCard";
+import { claimMissions, pull, reveal, type Currency } from "../actions";
 import { artUrl, cap, heroMeta, rarityClass } from "../heroes";
-import { MonoIcon, Sprite } from "../ui";
+import { MonoIcon } from "../ui";
 import { HARD_FOUR, SOFT_FOUR, nextRates, period, type Banner, type Pity, type Snapshot, type Summonable } from "../v4";
+import { SummonHistory } from "./History";
+import Calling, { demoCalling, type Called } from "./Calling";
 import "./summon.css";
 
 // ~400 ms per slot; rough on purpose, players only need the order of magnitude.
@@ -44,39 +45,6 @@ function PityPanel({ pity, banner, pending }: { pity: Pity | null; banner: Banne
   );
 }
 
-function Reveal({ result, snap, onClose }: { result: PullResult; snap: Snapshot; onClose: () => void }) {
-  const [shown, setShown] = useState(0);
-  useEffect(() => {
-    if (shown >= result.heroes.length) return;
-    const t = setTimeout(() => setShown((n) => n + 1), shown === 0 ? 700 : 450);
-    return () => clearTimeout(t);
-  }, [shown, result.heroes.length]);
-  const best = Math.max(...result.heroes.map((id) => snap.heroes.get(id)?.stars ?? 3));
-  return (
-    <div className={`sm-overlay r${best - 2}`} role="dialog" aria-label="Summon result">
-      <div className="sm-burst" />
-      <div className="sm-kicker">{result.heroes.length === 1 ? "You summoned" : `${result.heroes.length}-summon`}</div>
-      <div className={`sm-results${result.heroes.length > 1 ? " multi" : ""}`}>
-        {result.heroes.map((id, i) => {
-          const hero = snap.heroes.get(id);
-          return (
-            <div key={i} className={`flip${i < shown ? " on" : ""} ${hero ? rarityClass(hero.stars) : ""}`} data-flipped={i < shown} onClick={() => setShown((n) => Math.max(n, i + 1))}>
-              <div className="flip-in">
-                <div className="face back"><Sprite name="mystery" size={72} color="#d8473b" /></div>
-                <div className="face front">{hero && <HeroCard hero={hero} c={{ serial: result.serials[i], listed: false, inBattle: false, soulbound: result.soulbound }} art={result.heroes.length > 1 ? 96 : 150} kit={result.heroes.length === 1} />}</div>
-              </div>
-            </div>
-          );
-        })}
-      </div>
-      <div className="row">
-        {shown < result.heroes.length && <button className="gx-btn ghost" onClick={() => setShown(result.heroes.length)}>Reveal all</button>}
-        <button className="gx-btn" onClick={onClose}>Done</button>
-      </div>
-    </div>
-  );
-}
-
 /** Stardust: the free soft currency. Missions pay it monthly, PvE wins pay it up to a cap, and the main banner takes it for summons. */
 function StardustPanel({ snap }: { snap: Snapshot }) {
   const { w, busy, run } = useApp();
@@ -110,7 +78,9 @@ export default function SummonScreen() {
 
 function BannerView({ view, snap, tabs, dust }: { view: Summonable; snap: Snapshot; tabs: React.ReactNode; dust: React.ReactNode }) {
   const { w, busy, run } = useApp();
-  const [result, setResult] = useState<PullResult | null>(null);
+  const [result, setResult] = useState<{ r: Called; count: 1 | 10; pay: Currency; owned: Set<number> } | null>(null);
+  // Dev only: ?calling=demo|3|4|5 (&n=1) opens the overlay on a fixed result so every rarity treatment can be seen. Stripped from production builds.
+  const [demo, setDemo] = useState(() => (import.meta.env.DEV ? demoCalling() : null));
   const { banner, pity, pending } = view;
   const stardust = snap.player?.stardust ?? 0;
 
@@ -119,9 +89,11 @@ function BannerView({ view, snap, tabs, dust }: { view: Summonable; snap: Snapsh
   const deckLeft = left(3) + left(4) + left(5) - banner.pending;
   const why = (count: number, pay: Currency) =>
     !snap.registered ? "Register to summon" : pending ? "Reveal your last summon" : (pay === "mono" ? snap.mono : stardust) < banner.price * count ? (pay === "mono" ? "Not enough MONO" : "Not enough Stardust") : deckLeft < count ? "Not enough cards left" : null;
+  const ownedBefore = () => new Set(snap.mine.filter((c) => !c.loaner).map((c) => c.heroId));
   const go = (count: 1 | 10, pay: Currency) => async () => {
+    const owned = ownedBefore();
     const r = await run(`Summon ×${count}${pay === "stardust" ? " with Stardust" : ""}`, (stage) => pull(w!, banner.id, count, pay, stage));
-    if (r) setResult(r);
+    if (r) setResult({ r, count, pay, owned });
   };
   const waited = pending ? snap.slot - pending.pulledSlot : 0;
   const feat = banner.featured !== null ? snap.heroes.get(banner.featured) : undefined;
@@ -165,7 +137,7 @@ function BannerView({ view, snap, tabs, dust }: { view: Summonable; snap: Snapsh
             <div className="sm-pending" data-pending>
               <b>Your summon ×{pending.count} is waiting for randomness.</b> Waiting for {duration(waited)}.
               <div className="row">
-                <button className="gx-btn sm" disabled={busy} onClick={async () => { const r = await run("Reveal", (stage) => reveal(w, pending.pull, stage)); if (r) setResult(r); }}>Reveal</button>
+                <button className="gx-btn sm" disabled={busy} onClick={async () => { const r = await run("Reveal", (stage) => reveal(w, pending.pull, stage)); if (r) setResult({ r, count: pending.count as 1 | 10, pay: banner.acceptsSoft && r.soulbound ? "stardust" : "mono", owned: ownedBefore() }); }}>Reveal</button>
               </div>
             </div>
           )}
@@ -191,7 +163,14 @@ function BannerView({ view, snap, tabs, dust }: { view: Summonable; snap: Snapsh
           </div>
         ))}
       </section>
-      {result && <Reveal result={result} snap={snap} onClose={() => setResult(null)} />}
+      {w && snap.registered && <SummonHistory snap={snap} me={w.publicKey} refresh={result} />}
+      {(result || demo) && (() => {
+        const c = result ?? demo!;
+        const block = why(c.count, c.pay);
+        return <Calling result={c.r} heroes={snap.heroes} owned={c.owned} again={demo ? null : { label: `Summon ×${c.count} again`, reason: block }}
+          pity={pity ? { five: pity.sinceFive, hardFive: banner.odds.hard5, four: pity.sinceFour, hardFour: HARD_FOUR } : null}
+          onAgain={() => { setResult(null); void go(c.count, c.pay)(); }} onClose={() => { setResult(null); setDemo(null); }} />;
+      })()}
     </div>
   );
 }

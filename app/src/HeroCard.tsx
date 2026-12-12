@@ -5,8 +5,8 @@ import { LORE } from "./lore";
 import { ElementSigil, TIER_COLOR } from "./ui";
 import type { Character, Hero } from "./v4";
 
-const Star = () => (
-  <svg width="10" height="10" viewBox="0 0 7 7" aria-hidden="true" shapeRendering="crispEdges">
+export const Star = ({ size = 10 }: { size?: number }) => (
+  <svg width={size} height={size} viewBox="0 0 7 7" aria-hidden="true" shapeRendering="crispEdges">
     <path d="M3 0h1v2h3v1h-1v1h1v1h-2v2h-1v-1h-1v1h-1v-2h-2v-1h1v-1h-1v-1h3z" fill="currentColor" />
   </svg>
 );

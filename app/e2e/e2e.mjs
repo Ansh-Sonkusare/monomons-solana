@@ -27,12 +27,31 @@ async function open(name, who) {
   return page;
 }
 const tab = async (p, name) => { await p.getByRole("navigation").getByRole("button", { name }).click(); await p.waitForTimeout(600); };
-async function act(p, button, label) {
+// The Calling overlay opens on its own once a reveal confirms. `mode` "skip" jumps to the summary; "play" clicks through the intro and each reveal.
+async function calling(p, n, mode = "skip", name) {
+  const d = p.getByRole("dialog", { name: "The Calling" });
+  await d.waitFor({ timeout: 15_000 });
+  if (mode === "play") {
+    await d.locator(".c-intro").click();
+    for (let i = 1; i <= n; i++) {
+      await d.locator(`.c-stage[data-reveal="${i}"]`).waitFor({ timeout: 10_000 });
+      if (name && i === n) await p.screenshot({ path: `${SHOTS}/${name}-reveal.png` });
+      await d.locator(".c-next").click();
+    }
+  } else await d.getByRole("button", { name: "Skip" }).click();
+  await d.locator("[data-summary] .c-cell").nth(n - 1).waitFor({ timeout: 10_000 });
+  if (await d.locator(".c-cell").count() !== n) throw new Error(`Calling summary shows ${await d.locator(".c-cell").count()} cards, expected ${n}`);
+  await p.waitForTimeout(900);
+  if (name) await p.screenshot({ path: `${SHOTS}/${name}-summary.png` });
+  return d;
+}
+async function act(p, button, label, after) {
   await button.click();
   await p.locator(".status").filter({ hasText: new RegExp(`${label}(: done| failed)`) }).waitFor({ timeout: 90_000 }).catch(async (err) => { await p.screenshot({ path: `${SHOTS}/FAIL-${label.replace(/\W+/g, "-")}.png` }); throw err; });
   const text = await p.locator(".status").innerText();
   if (text.includes("failed")) throw new Error(`${label}: ${text}`);
   passed.push(label);
+  await after?.();
   await p.getByRole("button", { name: "Dismiss" }).last().click().catch(() => {});
   await p.waitForTimeout(800);
 }
@@ -72,12 +91,15 @@ passed.push("Faucet minted 50 test USDC (985 to 1035) and then holds for 60 s");
 
 // Summon x1 reveals from the SlotHashes target slot on a plain local validator.
 await tab(a, "Summon");
-await act(a, a.getByRole("button", { name: /^Summon ×1 for 10 MONO/ }), "Summon ×1");
-const summoned = a.getByRole("dialog", { name: "Summon result" });
-await summoned.waitFor({ timeout: 15_000 });
-await summoned.locator('.flip[data-flipped="true"] .tcg').first().waitFor({ timeout: 15_000 });
-await shot(a, "03b-summoned");
-await summoned.getByRole("button", { name: "Done" }).click();
+await act(a, a.getByRole("button", { name: /^Summon ×1 for 10 MONO/ }), "Summon ×1", async () => {
+  // Play the whole Calling once: speed up the intro, take the reveal, land on the summary.
+  const d = await calling(a, 1, "play", "03b-summoned");
+  await d.getByRole("button", { name: "Close" }).click();
+});
+await a.getByRole("dialog", { name: "The Calling" }).waitFor({ state: "detached" });
+await a.locator("[data-history]").getByText("Read from chain").waitFor();
+await expectCount(a.locator("[data-hist-row]"), 1, "Summon history lists the first summon");
+await shot(a, "03b2-history");
 await tab(a, "Wallet");
 await a.getByText("140.00").first().waitFor({ timeout: 15_000 });
 passed.push("Summon ×1 revealed a hero and burned 10 MONO");
@@ -87,13 +109,12 @@ await tab(a, "Summon");
 await act(a, a.getByRole("button", { name: "Claim missions" }), "Claim missions");
 await a.locator('[data-stardust="200"]').waitFor({ timeout: 15_000 });
 passed.push("Claim missions granted 200 Stardust");
-await act(a, a.getByRole("button", { name: /^Summon ×1 for 10 Stardust/ }), "Summon ×1 with Stardust");
-const dusted = a.getByRole("dialog", { name: "Summon result" });
-await dusted.locator('.flip[data-flipped="true"] .tcg').first().waitFor({ timeout: 15_000 });
-await dusted.locator(".tcg-tag", { hasText: "Soulbound" }).first().waitFor({ timeout: 15_000 });
-await shot(a, "03c-stardust-summon");
-passed.push("The Stardust summon's hero is tagged Soulbound");
-await dusted.getByRole("button", { name: "Done" }).click();
+await act(a, a.getByRole("button", { name: /^Summon ×1 for 10 Stardust/ }), "Summon ×1 with Stardust", async () => {
+  const d = await calling(a, 1, "skip", "03c-stardust-summon");
+  await d.locator(".tcg-tag", { hasText: "Soulbound" }).first().waitFor({ timeout: 15_000 });
+  passed.push("The Stardust summon's hero is tagged Soulbound");
+  await d.getByRole("button", { name: "Close" }).click();
+});
 await a.locator('[data-stardust="190"]').waitFor({ timeout: 15_000 });
 await a.getByRole("button", { name: "Missions claimed this month" }).waitFor();
 if ((await a.locator(".balances .bal").first().innerText()).includes("140.00")) passed.push("Stardust summon spent 10 Stardust and no MONO");
@@ -109,11 +130,10 @@ await tab(a, "Summon");
 await a.getByRole("button", { name: "Premium banner" }).click();
 await a.locator('[data-meter="5★"]').getByText("0 / 70").waitFor();
 if (await a.getByRole("button", { name: /Stardust/ }).filter({ hasText: "×1" }).count()) throw new Error("premium banner offers a Stardust summon");
-await act(a, a.getByRole("button", { name: /^Summon ×1 for 12 MONO/ }), "Summon ×1");
-const prem = a.getByRole("dialog", { name: "Summon result" });
-await prem.locator('.flip[data-flipped="true"] .tcg').first().waitFor({ timeout: 15_000 });
-await shot(a, "03e-premium-summon");
-await prem.getByRole("button", { name: "Done" }).click();
+await act(a, a.getByRole("button", { name: /^Summon ×1 for 12 MONO/ }), "Summon ×1", async () => {
+  const d = await calling(a, 1, "skip", "03e-premium-summon");
+  await d.getByRole("button", { name: "Close" }).click();
+});
 await a.locator('[data-meter="5★"]').getByText("1 / 70").waitFor({ timeout: 15_000 });
 await a.locator(".balances").getByText("128.00").waitFor({ timeout: 15_000 });
 passed.push("Premium banner summon burned 12 MONO and moved its own pity to 1/70");
@@ -221,13 +241,12 @@ passed.push("PvE was unstaked: no MONO moved");
 
 // ---------- ascension: a 10-summon makes duplicates, then one is burned into its twin ----------
 await tab(a, "Summon");
-await act(a, a.getByRole("button", { name: /^Summon ×10 for 100 MONO/ }), "Summon ×10");
-const tenfold = a.getByRole("dialog", { name: "Summon result" });
-await tenfold.waitFor({ timeout: 30_000 });
-await tenfold.getByRole("button", { name: "Reveal all" }).click().catch(() => {});
-await tenfold.locator('.flip[data-flipped="true"] .tcg').nth(9).waitFor({ timeout: 15_000 });
-await shot(a, "14-summon-x10");
-await tenfold.getByRole("button", { name: "Done" }).click();
+await act(a, a.getByRole("button", { name: /^Summon ×10 for 100 MONO/ }), "Summon ×10", async () => {
+  const d = await calling(a, 10, "skip", "14-summon-x10");
+  await d.locator("[data-pity]").waitFor();
+  await d.getByRole("button", { name: "Close" }).click();
+});
+await shot(a, "14b-history-x10");
 passed.push("Summon ×10 revealed ten heroes");
 await tab(a, "Collection");
 const asc = a.locator("[data-asc-hero]").filter({ has: a.locator("button:not([disabled])", { hasText: "Ascend to C1" }) }).first();

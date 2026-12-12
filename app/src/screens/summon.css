@@ -57,3 +57,15 @@
 .sm-dust-bal { font-size: 14px; color: var(--gx-ink); } .sm-dust-bal b { color: #c9b8ff; font-size: 18px; }
 .sm-dust .note { font-size: 11px; color: var(--gx-dim); }
 .gx-btn.sm-dust-pull { border-color: rgba(201, 184, 255, .45); color: #c9b8ff; }
+
+.sm-hist { grid-column: 1 / -1; }
+.sm-hist-table { width: 100%; border-collapse: collapse; font-size: 12px; }
+.sm-hist-table th { text-align: left; font: 700 10px Cinzel, serif; letter-spacing: .14em; text-transform: uppercase; color: var(--gx-dim); padding: 4px 8px; border-bottom: 1px solid var(--gx-line); }
+.sm-hist-table td { padding: 6px 8px; border-bottom: 1px solid rgba(168, 128, 62, .15); vertical-align: top; }
+.sm-hist-heroes { display: flex; flex-wrap: wrap; gap: 4px 10px; }
+.sm-hist-heroes .hs i { font-style: normal; margin-left: 3px; font-size: 10px; }
+.hs3 { color: var(--gx-ink); } .hs3 i { color: #7fa8f0; }
+.hs4, .hs4 i { color: #c9a0ff; font-weight: 600; }
+.hs5, .hs5 i { color: #f0cf8e; font-weight: 700; }
+.sm-hist-pager { justify-content: center; align-items: center; gap: 14px; margin-top: 10px; }
+.sm-hist a { color: var(--gx-gold); }
