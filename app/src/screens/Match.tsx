@@ -161,7 +161,8 @@ function Stage({ a, s, mySide, settle }: { a: Arena; s: Snapshot; mySide: 0 | 1;
   const mySnap = myTeam[myAct], foeSnap = foeTeam[foeAct];
   const finished = a.phase === "finished";
   const meDown = me.hp === 0, foeDown = foe.hp === 0;
-  const committed = a.committed[mySide];
+  const [sentRound, setSentRound] = useState(-1);
+  const committed = a.committed[mySide] || sentRound === a.round;
   const [choice, setChoice] = useState<Action | null>(null);
   const [log, setLog] = useState<LogLine[]>([{ id: 0, text: "The match begins.", kind: "sys" }]);
   const prev = useRef<Arena>(a);
@@ -182,8 +183,8 @@ function Stage({ a, s, mySide, settle }: { a: Arena; s: Snapshot; mySide: 0 | 1;
   const canSwitch = (i: number) => i !== myAct && a.field.team[mySide][i].hp > 0;
   const needSwitch = meDown;
   const inCommit = (a.phase === "turnCommit") && !committed && !finished;
-  const inReplace = a.phase === "replace" && meDown;
-  const lock = () => run("Lock in", () => lockIn(w!, a, { type: "turn", action: choice! }));
+  const inReplace = a.phase === "replace" && meDown && sentRound !== a.round;
+  const lock = () => run("Lock in", () => lockIn(w!, a, { type: "turn", action: choice! })).then((ok) => { if (ok !== undefined) setSentRound(a.round); });
   const pick = (i: number) => canSwitch(i) && (inCommit || inReplace) && setChoice({ kind: "switch", slot: i });
 
   const clockLeft = a.phaseStart + (a.phase === "turnReveal" ? REVEAL_SLOTS : FREE_SLOTS + a.bank[mySide]) - s.slot;
@@ -279,7 +280,7 @@ function Stage({ a, s, mySide, settle }: { a: Arena; s: Snapshot; mySide: 0 | 1;
             </div>
           ) : inReplace ? (
             <div className="wait"><span>Choose a hero from your bench.</span>
-              <button className="gx-btn crimson" disabled={busy || choice?.kind !== "switch"} onClick={() => run("Send in", () => chooseReplacement(w!, a, (choice as Extract<Action, { kind: "switch" }>).slot))}>Send in</button></div>
+              <button className="gx-btn crimson" disabled={busy || choice?.kind !== "switch"} onClick={() => run("Send in", () => chooseReplacement(w!, a, (choice as Extract<Action, { kind: "switch" }>).slot)).then((ok) => { if (ok !== undefined) setSentRound(a.round); })}>Send in</button></div>
           ) : inCommit ? (
             <>
               <div className="slots">

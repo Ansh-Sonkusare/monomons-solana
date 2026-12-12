@@ -50,7 +50,12 @@ export async function lockIn(w: Wallet, a: Arena, payload: Payload) {
   const salt = crypto.getRandomValues(new Uint8Array(32));
   const hash = await commitment(a, side, payload, salt);
   localStorage.setItem(KEY(a), JSON.stringify({ payload, salt: Array.from(salt) }));
-  return send(w, [raw("commit", [meta(w.publicKey, false, true), meta(a.pk, true)], Buffer.from(hash))]);
+  try {
+    return await send(w, [raw("commit", [meta(w.publicKey, false, true), meta(a.pk, true)], Buffer.from(hash))]);
+  } catch (e) {
+    localStorage.removeItem(KEY(a));
+    throw e;
+  }
 }
 
 /** Reveals what this wallet committed this round, when the match is waiting on it. Returns whether a reveal was sent. */

@@ -1,6 +1,7 @@
 // Two seeded players (demo and rival) drive the v4 app in Chromium against a local validator (see .claude/skills/verify).
 import { chromium } from "playwright-core";
-import { mkdirSync } from "node:fs";
+import { mkdirSync, readFileSync } from "node:fs";
+import { Keypair } from "@solana/web3.js";
 const URL = process.env.APP_URL ?? "http://localhost:5173/";
 const SHOTS = process.env.SHOTS ?? "shots";
 mkdirSync(SHOTS, { recursive: true });
@@ -28,7 +29,8 @@ async function act(p, button, label) {
   await p.waitForTimeout(800);
 }
 const shot = (p, n) => p.screenshot({ path: `${SHOTS}/${n}.png`, fullPage: true });
-const hero = (p, id, panel = 0) => p.locator(".mk .gx-panel").nth(panel).locator(`.tcg[data-hero="${id}"]`).first();
+// Collection panels: 0 Ascension, 1 Your heroes, 2 Marketplace.
+const hero = (p, id, panel = 1) => p.locator(".mk .gx-panel").nth(panel).locator(`.tcg[data-hero="${id}"]`).first();
 const expectCount = async (loc, n, what) => { await loc.first().waitFor({ timeout: 20_000 }); const got = await loc.count(); if (got !== n) throw new Error(`${what}: expected ${n}, got ${got}`); passed.push(what); };
 
 const a = await open("demo", "demo"), b = await open("rival", "rival");
@@ -41,8 +43,11 @@ passed.push("Summon shows demo pity 58/90 and the 50/50 guarantee");
 await shot(a, "01-summon");
 
 await tab(a, "Collection");
-await expectCount(a.locator(".mk .gx-panel").first().locator(".tcg"), 9, "Collection shows 6 owned heroes and 3 loaners");
+await expectCount(a.locator(".mk .gx-panel").nth(1).locator(".tcg"), 9, "Collection shows 6 owned heroes and 3 loaners");
 await hero(a, 101).getByText("Burn 40% (3 turns)").first().waitFor();
+await expectCount(a.locator(".tcg-tag.loan"), 3, "Collection badges the three loaners");
+await a.locator(".tcg .elem-ico").first().waitFor();
+await a.locator("[data-ascension] .asc-row").first().waitFor();
 await shot(a, "02-collection");
 
 await tab(a, "Wallet");
@@ -75,11 +80,11 @@ await b.locator("[data-pending]").waitFor({ timeout: 15_000 });
 passed.push("Rival's in-flight 10-pull shows as pending");
 await shot(b, "05a-pending");
 await tab(b, "Collection");
-const listing = hero(b, 103, 1);
+const listing = hero(b, 103, 2);
 await listing.waitFor({ timeout: 15_000 });
 await shot(b, "05-marketplace");
 await act(b, listing.getByRole("button", { name: "Buy" }), "Buy");
-await hero(b, 103, 0).waitFor({ timeout: 15_000 });
+await hero(b, 103, 1).waitFor({ timeout: 15_000 });
 await shot(b, "06-bought");
 
 // PvP: demo's Seravine challenges, rival's Korrath accepts, both play the best legal move until the battle closes.
@@ -135,6 +140,128 @@ for (; rounds < 80 && !(await a.locator(".ar-result").count()); rounds++) {
 if (!(await a.locator(".ar-result").count())) throw new Error(`PvE never settled after ${rounds} rounds`);
 passed.push(`PvE settled after ${rounds} rounds: ${(await a.locator(".ar-result").innerText()).split("\n")[0]}`);
 await shot(a, "13-pve-result");
+
+// ---------- ascension: burn demo's second Brannoc into the first ----------
+await a.reload(); await tab(a, "Collection");
+const asc = a.locator('[data-asc-hero="201"]');
+await asc.waitFor({ timeout: 20_000 });
+if ((await asc.getAttribute("data-level")) !== "0") throw new Error("Brannoc should start at C0");
+await shot(a, "14-ascension-before");
+await act(a, asc.getByRole("button", { name: "Ascend to C1" }), "Ascend Brannoc");
+await a.locator('[data-asc-hero="201"][data-level="1"]').waitFor({ timeout: 20_000 });
+await hero(a, 201).getByText("C1").first().waitFor();
+await expectCount(a.locator('.tcg[data-hero="201"]'), 1, "Ascension burned the duplicate");
+passed.push("Ascension raised Brannoc to C1 and listed its first bonus");
+await shot(a, "15-ascension-after");
+
+// ---------- 3v3 matches ----------
+const rivalKey = Keypair.fromSecretKey(Uint8Array.from(JSON.parse(readFileSync(new URL("../public/demo-player.json", import.meta.url), "utf8")).rival)).publicKey.toBase58();
+const setBring = async (p, wanted) => {
+  for (const tile of await p.locator(".mt-bring .mt-tile").all()) {
+    const key = `${await tile.getAttribute("data-hero")}:${await tile.getAttribute("data-loaner")}`;
+    const on = (await tile.getAttribute("aria-pressed")) === "true";
+    if (on !== wanted.includes(key)) await tile.click();
+  }
+};
+
+async function pickTeams(p, manual) {
+  await p.locator('[data-phase="pick"]').waitFor({ timeout: 60_000 });
+  if (manual) {
+    for (const id of [101, 201, 301]) await p.locator(`.mt-card[data-hero="${id}"]`).getByRole("button", { name: "Pick", exact: true }).click();
+    await p.locator('.mt-card[data-hero="305"]').getByRole("button", { name: "Reserve" }).click();
+    await p.locator(".mt-tile.foe").first().click();
+    await shot(p, manual);
+  } else await p.getByRole("button", { name: "Suggest team" }).click();
+  await act(p, p.getByRole("button", { name: "Lock in" }), "Lock in");
+}
+
+let sawEffect = false, sawReplace = false, mrounds = 0;
+async function playSide(p, who, tag) {
+  for (let i = 0; i < 600; i++) {
+    const stage = p.locator(".stage.m3");
+    if (await stage.count()) {
+      const phase = await stage.getAttribute("data-phase");
+      if (phase === "finished") return;
+      if (!sawEffect && who === "demo" && (await p.locator(".combatlog .se").count())) { sawEffect = true; await shot(p, `${tag}-callout`); }
+      const send = p.getByRole("button", { name: "Send in", exact: true });
+      const lock = p.getByRole("button", { name: "Lock in", exact: true });
+      const benchOn = stage.locator(".bench.me .bench-tile:not([disabled])");
+      if ((await send.count()) && (await benchOn.count())) {
+        if (!sawReplace && who === "demo") { sawReplace = true; await shot(p, `${tag}-replace`); }
+        await benchOn.first().click(); await send.click();
+        await p.locator(".status").filter({ hasText: /Send in(: done| failed)/ }).waitFor({ timeout: 60_000 }).catch(() => {});
+      } else if (await lock.count()) {
+        const move = ["Burst", "Skill", "Basic"].map((m) => stage.locator(`.slot[data-move="${m}"]:not([disabled])`));
+        let chose = false;
+        for (const btn of move) if (await btn.count()) { await btn.click(); chose = true; break; }
+        if (!chose && (await benchOn.count())) await benchOn.first().click();
+        if (await lock.isEnabled()) {
+          await lock.click();
+          await p.locator(".status").filter({ hasText: /Lock in(: done| failed)/ }).waitFor({ timeout: 60_000 }).catch(() => {});
+          if (who === "demo") { mrounds++; if (mrounds === 3) await shot(p, `${tag}-mid`); }
+        }
+      }
+      if (await p.locator(".status.err").count()) throw new Error(`${who}: ${await p.locator(".status.err").innerText()}`);
+    }
+    await p.waitForTimeout(700);
+  }
+  throw new Error(`${who} never reached the end of the match`);
+}
+const playMatch = async (tag) => {
+  await Promise.all([a, b].map((p) => p.locator(".stage.m3").waitFor({ timeout: 90_000 })));
+  await shot(a, `${tag}-stage-demo`); await shot(b, `${tag}-stage-rival`);
+  await Promise.all([playSide(a, "demo", tag), playSide(b, "rival", tag)]);
+  for (const p of [a, b]) await p.getByRole("button", { name: /Close match|Settle ratings/ }).waitFor({ timeout: 20_000 });
+  await shot(a, `${tag}-finished-demo`); await shot(b, `${tag}-finished-rival`);
+};
+
+await a.reload(); await b.reload();
+await tab(a, "Match"); await tab(b, "Match");
+await a.locator(".mt-bring .mt-tile").first().waitFor({ timeout: 20_000 });
+await setBring(a, ["101:false", "201:false", "301:false", "305:false", "302:true"]);
+await a.getByLabel("Opponent address").fill(rivalKey);
+await act(a, a.getByRole("button", { name: "Create match" }), "Create match");
+await b.locator("[data-invite]").waitFor({ timeout: 20_000 });
+await shot(b, "16-invite");
+await act(b, b.getByRole("button", { name: "Join with my bring" }), "Join match");
+await Promise.all([pickTeams(a, "17-pick-demo"), pickTeams(b, null)]);
+passed.push("3v3 match: bring 5, pick 3 with a reserve and a ban, locked in blind");
+await playMatch("18-direct");
+passed.push(`Direct 3v3 played to the end in ${mrounds} demo mrounds (callout seen: ${sawEffect}, replacement seen: ${sawReplace})`);
+await act(a, a.getByRole("button", { name: "Close match" }), "Close match");
+await a.locator('[data-outcome]').waitFor({ timeout: 20_000 });
+passed.push(`Direct result: ${(await a.locator("[data-outcome]").innerText()).split("\n")[0]}`);
+await shot(a, "19-direct-result");
+
+// ---------- ranked ----------
+await tab(a, "Ranked"); await tab(b, "Ranked");
+for (const p of [a, b]) await act(p, p.getByRole("button", { name: "Create ranked profile" }), "Create profile");
+for (const p of [a, b]) await p.locator("[data-rating]").getByText("1000").waitFor({ timeout: 20_000 });
+await shot(a, "20-ranked-new");
+await act(a, a.getByRole("button", { name: /^Join ranked queue/ }), "Join queue");
+await a.locator("[data-queued]").waitFor({ timeout: 20_000 });
+await shot(a, "21-queued");
+await b.waitForTimeout(8_000);
+await act(b, b.getByRole("button", { name: /^Join ranked queue/ }), "Join queue");
+for (const p of [a, b]) await p.getByText("Your ranked match is live").waitFor({ timeout: 20_000 });
+passed.push("Ranked: second player joining the queue paired on the spot");
+for (const p of [a, b]) await tab(p, "Match");
+mrounds = 0; sawEffect = false; sawReplace = true;
+await Promise.all([pickTeams(a, null), pickTeams(b, null)]);
+await playMatch("22-ranked");
+await act(a, a.getByRole("button", { name: "Settle ratings" }), "Settle ratings");
+const banner = await a.locator("[data-outcome]").innerText();
+passed.push(`Ranked result: ${banner.split("\n")[0]}`);
+await shot(a, "23-ranked-result");
+await tab(a, "Ranked"); await tab(b, "Ranked");
+const rating = async (p) => Number(await p.locator("[data-rating]").innerText());
+await b.waitForFunction(() => document.querySelector("[data-rating]")?.textContent !== "1000", null, { timeout: 20_000 }).catch(() => {});
+const [ra, rb] = [await rating(a), await rating(b)];
+if (ra + rb !== 2000) throw new Error(`ratings are not zero-sum: ${ra} + ${rb}`);
+if (/Victory|Defeat/.test(banner) && ra === 1000) throw new Error("a decided match left the winner's rating unchanged");
+passed.push(`Ratings after the match: demo ${ra}, rival ${rb}`);
+await a.locator('[data-ladder] tr[data-you="true"]').waitFor({ timeout: 20_000 });
+await shot(a, "24-ladder-demo"); await shot(b, "25-ladder-rival");
 
 console.log("passed:", passed.join(", "));
 if (errors.length) { console.log("errors:\n" + errors.join("\n")); process.exitCode = 1; }

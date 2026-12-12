@@ -96,3 +96,4 @@
 .tcg-top { align-items: center; }
 .tcg-tag.loan { background: #2a3a4a; color: #cfe6ff; border: 1px solid #5aa9ff; }
 .tcg-tag.con { background: #3a2a10; color: #ffe29a; border: 1px solid #ffc857; }
+.balances .bal .dim { margin-left: 4px; }

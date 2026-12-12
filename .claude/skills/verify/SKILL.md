@@ -5,7 +5,7 @@ description: Drive the Monomons v4 web app (app/, Vite + React) against a privat
 
 # verify: Monomons on a local validator
 
-The user-facing surface is the web app in `app/` (four tabs: Summon, Collection, Arena, Wallet). It talks to the on-chain program through `VITE_RPC_URL`. This skill stands up a **private** stack (own validator, own ports, own state dir), seeds it, and drives it with the existing Playwright harness `app/e2e/e2e.mjs`.
+The user-facing surface is the web app in `app/` (six tabs: Summon, Collection, Arena, Match, Ranked, Wallet). It talks to the on-chain program through `VITE_RPC_URL`. This skill stands up a **private** stack (own validator, own ports, own state dir), seeds it, and drives it with the existing Playwright harness `app/e2e/e2e.mjs`.
 
 All helpers live next to this file and are executable. Run them from anywhere:
 
@@ -37,7 +37,7 @@ Run `doctor.sh` first whenever anything looks off. It checks: each pid launch.sh
 
 ## Drive
 
-Default proof: `drive.sh` runs `app/e2e/e2e.mjs` from the state dir (it reads `wallets.json` from the cwd). The journey: demo sees the 16-hero deck on Summon and 6 hero cards with kits on Collection, buys 50 MONO (balance 150.00), summons ×1 (reveal overlay, balance 140.00), lists / cancels / relists Ilyth, rival buys it, then a PvP duel and a PvE fight against Slime played to a result. It exits non-zero on any page error, console error, or failed transaction.
+Default proof: `drive.sh` runs `app/e2e/e2e.mjs` from the state dir (it reads `wallets.json` from the cwd). The journey: demo sees the 16-hero deck on Summon and 6 hero cards with kits on Collection, buys 50 MONO (balance 150.00), summons ×1 (reveal overlay, balance 140.00), lists / cancels / relists Ilyth, rival buys it, then a PvP duel and a PvE fight against Slime played to a result, an ascension, a full direct 3v3 match, and a ranked match (profile, queue, play, rating change, ladder). It exits non-zero on any page error, console error, or failed transaction.
 
 For a single feature, write a short Playwright script in the same style. Wallet injection (no extension): before page load set `localStorage["monomons-wallet"]` to `demo` or `rival` via `context.addInitScript`; the app then loads that player's key from `/demo-player.json`. Use one browser context per player. Stable handles the app exposes:
 
@@ -49,7 +49,7 @@ See `features/` for each journey.
 
 ## Evidence
 
-Each `drive.sh` run writes `$VERIFY_EVIDENCE/<YYYYMMDD-HHMMSS>/`: numbered full-page screenshots (`01-banner.png` ... `11-pve-settled.png`) and `run.log` (passed actions, duel result, collected errors). A proof needs the action and its resulting state: a screenshot after the step, plus the on-chain side effect where it matters, e.g. `solana -u http://127.0.0.1:8999 account <pubkey>` or `spl-token balance` for MONO/USDC. Do not prove behavior by calling the program directly from a script when the app has a button for it.
+Each `drive.sh` run writes `$VERIFY_EVIDENCE/<YYYYMMDD-HHMMSS>/`: numbered full-page screenshots (`01-banner.png` ... `25-ladder-rival.png`) and `run.log` (passed actions, duel result, collected errors). A proof needs the action and its resulting state: a screenshot after the step, plus the on-chain side effect where it matters, e.g. `solana -u http://127.0.0.1:8999 account <pubkey>` or `spl-token balance` for MONO/USDC. Do not prove behavior by calling the program directly from a script when the app has a button for it.
 
 ## Cleanup
 
