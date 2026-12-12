@@ -1,6 +1,6 @@
 import { EventParser } from "@coral-xyz/anchor";
 import { Keypair, LAMPORTS_PER_SOL, type PublicKey } from "@solana/web3.js";
-import { TOKEN, UNIT, ata, bn, connection, describeError, send, signBatch, type Wallet } from "./chain";
+import { TOKEN, UNIT, ata, bn, connection, describeError, send, type Wallet } from "./chain";
 import { createAssociatedTokenAccountIdempotentInstruction, createMintToInstruction } from "@solana/spl-token";
 import faucetKey from "../../keys/devnet/usdc-faucet.json";
 import { PDA, SLOT_HASHES, program, type Battle, type Character, type Enemy, type Listing, type Snapshot } from "./v4";
@@ -47,16 +47,16 @@ const revealIx = (revealer: PublicKey, pullPk: PublicKey, p: PullAccounts) => m.
   .remainingAccounts(Array.from({ length: p.count }, (_, i) => ({ pubkey: PDA.character(pullPk, i), isWritable: true, isSigner: false }))).instruction();
 
 export type Currency = "mono" | "stardust";
-/** A SlotHashes summon of `count` (1 or 10) on a banner, paid in MONO (burned) or Stardust, then the reveal. The wallet approves the summon and its reveal together, so a real wallet prompts once. */
+/** A SlotHashes summon of `count` (1 or 10) on a banner, paid in MONO (burned) or Stardust, then the reveal. */
 export async function pull(w: Wallet, bannerId: number, count: 1 | 10, pay: Currency, stage: Stage = () => {}): Promise<PullResult> {
   const key = Keypair.generate().publicKey;
   const banner = PDA.banner(bannerId);
   const pullPk = PDA.pull(key);
   stage("Summoning");
   const pullIx = await m.pull(count, { [pay]: {} }).accountsStrict({ player: w.publicKey, config: PDA.config, playerRecord: PDA.player(w.publicKey), banner, pity: PDA.pity(banner, w.publicKey), pull: pullPk, randomnessAccount: key, monoMint: PDA.monoMint, playerMono: monoOf(w.publicKey), tokenProgram: TOKEN.tokenProgram, systemProgram: TOKEN.systemProgram }).instruction();
-  const [sendPull, sendReveal] = await signBatch(w, [{ ixs: [pullIx] }, { ixs: [await revealIx(w.publicKey, pullPk, { player: w.publicKey, banner, randomness: key, count })] }]);
-  await sendPull();
-  return reveal(w, pullPk, stage, sendReveal);
+  // The reveal is signed after the summon lands: presigning it made Phantom simulate against a pull account that did not exist yet and warn that it may fail.
+  await send(w, [pullIx]);
+  return reveal(w, pullPk, stage);
 }
 
 /** Anyone may reveal; the heroes go to the puller. A skipped target slot is re-rolled and retried, so the player never notices. A pull whose hash has left the sysvar is forfeited instead. `presigned` is a reveal the wallet already approved: it is tried first, and any failure falls back to a fresh signature. */
