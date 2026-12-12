@@ -92,7 +92,7 @@ export function SummonHistory({ snap, me, refresh }: { snap: Snapshot; me: Publi
                 <td className="num">{r.pay}</td>
                 <td className="sm-hist-heroes">{r.heroes.map((id, i) => { const st = snap.heroes.get(id)?.stars ?? 3; return <span key={i} className={`hs hs${st}`}>{heroMeta(id).name}<i>{st}★</i></span>; })}</td>
                 <td className="num">5★ {r.five}/{r.hard5} · 4★ {r.four}</td>
-                <td><a href={explorer(r.sig)} target="_blank" rel="noreferrer">View</a></td>
+                <td><a href={`#Verify/${r.sig}`} data-verify-tx>Verify</a> <a href={explorer(r.sig)} target="_blank" rel="noreferrer" title="Raw view on Solana Explorer">↗</a></td>
               </tr>
             ))}
           </tbody>

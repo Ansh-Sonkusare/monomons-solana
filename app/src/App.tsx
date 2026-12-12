@@ -11,6 +11,7 @@ import MatchScreen from "./screens/Match";
 import RankedScreen from "./screens/Ranked";
 import ShopScreen from "./screens/Shop";
 import WalletScreen from "./screens/Wallet";
+import VerifyScreen from "./screens/Verify";
 import OnboardingLayer from "./onboarding/Onboarding";
 
 type Status = { text: string; sig?: string; error?: boolean } | null;
@@ -25,11 +26,12 @@ export const useApp = () => useContext(AppCtx);
 const LOCAL = /127\.0\.0\.1|localhost/.test(RPC);
 const CHAINS = [["http://127.0.0.1:8899", "live :8899"], ["http://127.0.0.1:8901", "demo :8901"]] as const;
 
-const SCREENS = { Summon: SummonScreen, Collection: CollectionScreen, Arena: ArenaScreen, Match: MatchScreen, Ranked: RankedScreen, Shop: ShopScreen, Wallet: WalletScreen } as const;
+const SCREENS = { Summon: SummonScreen, Collection: CollectionScreen, Arena: ArenaScreen, Match: MatchScreen, Ranked: RankedScreen, Shop: ShopScreen, Wallet: WalletScreen, Verify: VerifyScreen } as const;
 type Tab = keyof typeof SCREENS;
 
 export default function App() {
-  const fromHash = (): Tab => ((location.hash.slice(1) as Tab) in SCREENS ? (location.hash.slice(1) as Tab) : "Summon");
+  // `#Verify/<signature or address>` opens Verify on that input; the tab is the first segment.
+  const fromHash = (): Tab => { const t = location.hash.slice(1).split("/")[0] as Tab; return t in SCREENS ? t : "Summon"; };
   const [tab, setTab] = useState<Tab>(fromHash);
   const [snap, setSnap] = useState<Snapshot | null>(null);
   const [busy, setBusy] = useState(false);
@@ -43,7 +45,7 @@ export default function App() {
   }, [w]);
   const inMatch = !!w && !!snap?.matches.some((a) => sideOf(a, w.publicKey) >= 0 && a.phase !== "open");
   useEffect(() => { refresh(); const t = setInterval(refresh, inMatch ? 1_500 : 6_000); return () => clearInterval(t); }, [refresh, inMatch]);
-  useEffect(() => { location.hash = tab; }, [tab]);
+  useEffect(() => { if (location.hash.slice(1).split("/")[0] !== tab) location.hash = tab; }, [tab]);
   useEffect(() => { const on = () => setTab(fromHash()); addEventListener("hashchange", on); return () => removeEventListener("hashchange", on); }, []);
 
   const run: Ctx["run"] = async (label, fn) => {
@@ -116,11 +118,11 @@ export default function App() {
         <Screen />
       </main>
       {session.modal && <ConnectModal session={session} />}
-      <OnboardingLayer tab={tab} goTo={setTab} connect={() => session.setModal(true)} playInstantly={() => session.connectLocal("burner")} />
+      {tab !== "Verify" && <OnboardingLayer tab={tab} goTo={setTab} connect={() => session.setModal(true)} playInstantly={() => session.connectLocal("burner")} />}
       {status && (
         <div className={`status${status.error ? " err" : ""}`} role="status">
           {status.text}{" "}
-          {status.sig && <a href={explorer(status.sig)} target="_blank" rel="noreferrer">View transaction</a>}{" "}
+          {status.sig && <><a href={`#Verify/${status.sig}`}>Verify</a>{" "}<a href={explorer(status.sig)} target="_blank" rel="noreferrer" title="Raw view on Solana Explorer">Explorer ↗</a></>}{" "}
           {!busy && <button className="btn2" style={{ minHeight: 24, marginLeft: 8 }} onClick={() => setStatus(null)}>Dismiss</button>}
         </div>
       )}
