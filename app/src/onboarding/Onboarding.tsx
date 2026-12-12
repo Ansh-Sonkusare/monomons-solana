@@ -140,6 +140,16 @@ function Coach({ steps, open, setOpen, hide, codex, g, goTo, connect, playInstan
   );
 }
 
+// Place the tip next to the control it points at, never on top of it: right, then left, then below.
+const TIP_W = 300;
+function beside(r: DOMRect): React.CSSProperties {
+  const gap = 16, vw = window.innerWidth, vh = window.innerHeight;
+  const top = Math.max(gap, Math.min(r.top, vh - 220));
+  if (r.right + gap + TIP_W <= vw - gap) return { position: "fixed", top, left: r.right + gap, width: TIP_W };
+  if (r.left - gap - TIP_W >= gap) return { position: "fixed", top, left: r.left - gap - TIP_W, width: TIP_W };
+  return { position: "fixed", top: Math.min(r.bottom + gap, vh - 220), left: Math.max(gap, Math.min(r.left, vw - TIP_W - gap)), width: TIP_W };
+}
+
 function TipCard({ tab, onClose, onLearn }: { tab: ScreenName; onClose: () => void; onLearn: () => void }) {
   const tip = TIPS[tab];
   const [rect, setRect] = useState<DOMRect | null>(null);
@@ -165,7 +175,7 @@ function TipCard({ tab, onClose, onLearn }: { tab: ScreenName; onClose: () => vo
   return (
     <>
       {rect && <div className="ob-ring" aria-hidden="true" style={{ top: rect.top - 4, left: rect.left - 4, width: rect.width + 8, height: rect.height + 8 }} />}
-      <div className="ob-tip gx-panel" role="complementary" aria-label={`Tip, ${tip.title}`}
+      <div className="ob-tip gx-panel" role="complementary" aria-label={`Tip, ${tip.title}`} style={rect ? beside(rect) : undefined}
         onKeyDown={(e) => { if (e.key === "Escape") onClose(); }}>
         <img src="/tutorial/guide.png" width={48} height={48} alt="" />
         <div><b>{tip.title}</b><p>{tip.text}</p>

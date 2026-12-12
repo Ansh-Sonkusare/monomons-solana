@@ -126,6 +126,8 @@ export function Sigil({ address, size = 28 }: { address: string; size?: number }
 
 // ---------- header ----------
 export function AccountMenu({ w, session }: { w: Wallet; session: Session }) {
+  const { snap } = useApp();
+  const name = snap?.names.get(w.publicKey.toBase58());
   const [open, setOpen] = useState(false);
   const [copied, setCopied] = useState(false);
   const box = useRef<HTMLDivElement>(null);
@@ -142,7 +144,7 @@ export function AccountMenu({ w, session }: { w: Wallet; session: Session }) {
     <div className="wl-menu" ref={box}>
       <button className="wl-chip" aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen(!open)}>
         <Sigil address={address} />
-        <span className="wl-who"><span className="num">{short(w.publicKey)}</span><span className="dim">{w.name}</span></span>
+        <span className="wl-who">{name ? <span>{name}</span> : <span className="num">{short(w.publicKey)}</span>}<span className="dim">{name ? `${short(w.publicKey)} · ${w.name}` : w.name}</span></span>
         <span className="dim" aria-hidden="true">▾</span>
       </button>
       {open && (
