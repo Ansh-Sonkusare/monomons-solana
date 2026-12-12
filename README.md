@@ -158,3 +158,11 @@ A higher tier beats a weaker enemy almost every time, so each enemy has a `max_t
 - **Finished battles** are closed in the settling instruction and emit a `BattleFinished` event with the winner, turns and payout.
 - **PvE turn order** follows speed like PvP: each resolve applies both moves, faster side first, the player on a tie.
 - **PvE timeout.** In PvE the player always loses a timeout, including while waiting for randomness. A player who withholds a bad reveal therefore loses anyway.
+
+## v4 randomness and trust model
+
+v4 (`programs/monomons-v4`) reads randomness only from the SlotHashes sysvar; the Switchboard path is gone. A pull or a PvE round commits to a target slot 8 slots ahead (past the committing leader's 4-slot window), and its value is `sha256(hash of the target slot, pull PDA)`. A skipped target is re-rolled (`reroll_pull`), or for PvE resolved from the next produced slot. A target whose hash has aged out of the sysvar (512 slots) is forfeited. These risks are accepted:
+
+- **The outcome is computable before reveal.** Once the target slot lands, anyone can compute the result before `reveal` runs. The app reveals automatically as soon as the slot passes, and a holder who withholds a bad reveal gains nothing: anyone may reveal for them, and an expired pull is forfeited with its MONO still burned.
+- **Validator bias.** The leader producing the target slot can skip it, or grind the slot's contents, to bias that one hash. A skip only triggers a re-roll to a later slot, and grinding needs the target slot's leader to collude with the player. For a game currency with fixed supply, this is accepted.
+- **Upgrade authority** is a single key on devnet. A multisig or a frozen program comes before mainnet.
