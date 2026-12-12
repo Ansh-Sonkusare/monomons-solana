@@ -403,18 +403,17 @@ fn reveal_frees_the_pity_for_the_next_pull() {
 #[test]
 fn create_enemy_locks_its_hero() {
     let mut w = World::with_banner();
-    w.create_enemy(1, 901, 5_000, UNIT, 10 * UNIT, Rarity::Five).unwrap();
+    w.create_enemy(1, 901, 30 * UNIT, Rarity::Five).unwrap();
     let e: Enemy = w.fetch(&enemy_pda(1));
-    assert_eq!((e.hero_id, e.reward_bps, e.max_rarity), (901, 5_000, Rarity::Five));
+    assert_eq!((e.hero_id, e.reward, e.max_rarity), (901, 30 * UNIT, Rarity::Five));
     assert!(w.hero(901).locked);
 }
 
 #[test]
-fn create_enemy_checks_admin_and_wager_range() {
+fn create_enemy_checks_admin() {
     let mut w = World::with_banner();
     let mallory = w.wallet();
-    assert_error(w.create_enemy_as(&mallory, 1, 901, 5_000, UNIT, 10 * UNIT, Rarity::Five), E::NotAdmin);
-    assert_error(w.create_enemy(1, 901, 5_000, 0, 10 * UNIT, Rarity::Five), E::WagerOutOfRange);
+    assert_error(w.create_enemy_as(&mallory, 1, 901, UNIT, Rarity::Five), E::NotAdmin);
 }
 
 // ---------- PvP ----------
@@ -564,36 +563,38 @@ fn a_tip_into_the_escrow_does_not_freeze_cancel_settle_or_timeout() {
 
 // ---------- PvE ----------
 
+/// Enemy 1 (hero 901) pays 30 Stardust a win; the cap is `PVE_CAP` = 100 a period.
 fn pve_world() -> (World, solana_keypair::Keypair, anchor_lang::prelude::Pubkey) {
     let mut w = World::with_banner();
-    w.create_enemy(1, 901, 5_000, UNIT, 10 * UNIT, Rarity::Five).unwrap();
+    w.create_enemy(1, 901, 30 * UNIT, Rarity::Five).unwrap();
     let p = w.player(0);
     let c = w.grant_character(&p.pubkey(), 103);
     (w, p, c)
 }
 
 #[test]
-fn start_pve_seeds_the_duel_and_escrows_the_wager() {
+fn start_pve_seeds_the_duel_and_moves_no_mono() {
     let (mut w, p, c) = pve_world();
-    w.start_pve(&p, &c, 1, 5 * UNIT).unwrap();
+    w.start_pve(&p, &c, 1).unwrap();
     let b = w.battle(&battle_pda(&c));
-    assert_eq!((b.mode, b.status), (Mode::Pve, Status::Active));
+    assert_eq!((b.mode, b.status, b.wager), (Mode::Pve, Status::Active, 0));
     assert_eq!((b.duel.sides[0].hp, b.duel.sides[1].hp, b.duel.to_move), (112, 100, 0));
-    assert_eq!(w.mono(&p.pubkey()), GRANT - 5 * UNIT);
+    assert_eq!(w.mono(&p.pubkey()), GRANT);
+    assert!(!w.exists(&escrow_pda(&battle_pda(&c))), "PvE has no escrow");
     assert!(w.character(&c).in_battle);
 }
 
 #[test]
-fn start_pve_checks_wager_range_and_rarity() {
+fn start_pve_checks_rarity_and_registration() {
     let (mut w, p, c) = pve_world();
-    assert_error(w.start_pve(&p, &c, 1, 11 * UNIT), E::WagerOutOfRange);
-    assert_error(w.start_pve(&p, &c, 1, UNIT - 1), E::WagerOutOfRange);
-    let admin = w.admin.insecure_clone();
     w.create_hero(902, test_roster().into_iter().find(|(id, _)| *id == 301).unwrap().1).unwrap();
-    w.create_enemy_as(&admin, 2, 902, 5_000, UNIT, 10 * UNIT, Rarity::Four).unwrap();
-    assert_error(w.start_pve(&p, &c, 2, UNIT), E::RarityTooHigh);
+    w.create_enemy(2, 902, UNIT, Rarity::Four).unwrap();
+    assert_error(w.start_pve(&p, &c, 2), E::RarityTooHigh);
     let weak = w.grant_character(&p.pubkey(), 301);
-    w.start_pve(&p, &weak, 2, UNIT).unwrap();
+    w.start_pve(&p, &weak, 2).unwrap();
+    let stranger = w.wallet();
+    let theirs = w.grant_character(&stranger.pubkey(), 301);
+    assert!(w.start_pve(&stranger, &theirs, 2).is_err(), "an unregistered wallet has no Player record to credit");
 }
 
 #[test]
@@ -601,7 +602,7 @@ fn a_pve_round_applies_the_move_then_the_enemy_vrf_move() {
     let b = (0..64u8)
         .find_map(|i| {
             let (mut w, p, c) = pve_world();
-            w.start_pve(&p, &c, 1, 5 * UNIT).unwrap();
+            w.start_pve(&p, &c, 1).unwrap();
             w.pve_round(&p, &c, Move::Basic, [i; 32]).unwrap();
             let b = w.battle(&battle_pda(&c));
             (b.duel.sides[1].hp == 100 - (28 - 5)).then_some(b)
@@ -615,7 +616,7 @@ fn a_pve_round_applies_the_move_then_the_enemy_vrf_move() {
 #[test]
 fn commit_checks_the_move_resources_and_the_player() {
     let (mut w, p, c) = pve_world();
-    w.start_pve(&p, &c, 1, UNIT).unwrap();
+    w.start_pve(&p, &c, 1).unwrap();
     assert_error(w.commit_pve_turn(&p, &c, Move::Burst), E::NotEnoughEnergy);
     let other = w.player(0);
     assert_error(w.commit_pve_turn(&other, &c, Move::Basic), E::NotYourTurn);
@@ -628,7 +629,7 @@ fn commit_checks_the_move_resources_and_the_player() {
 #[test]
 fn resolve_needs_a_commit_the_sysvar_and_the_target_slot() {
     let (mut w, p, c) = pve_world();
-    w.start_pve(&p, &c, 1, UNIT).unwrap();
+    w.start_pve(&p, &c, 1).unwrap();
     assert_error(w.resolve_pve_turn(&p, &c, &SLOT_HASHES), E::NotAwaitingRandomness);
     w.commit_pve_turn(&p, &c, Move::Basic).unwrap();
     let wrong = w.new_randomness();
@@ -651,38 +652,42 @@ fn play_pve_to_the_end(w: &mut World, p: &solana_keypair::Keypair, c: &anchor_la
     panic!("the battle never ended");
 }
 
+/// One PvE win with a fresh 103 against enemy 1. Returns the Stardust it granted.
+fn win_pve(w: &mut World, p: &solana_keypair::Keypair) -> u64 {
+    let before = w.player_record(&p.pubkey()).stardust;
+    let c = w.grant_character(&p.pubkey(), 103);
+    w.start_pve(p, &c, 1).unwrap();
+    play_pve_to_the_end(w, p, &c);
+    assert!(!w.character(&c).in_battle);
+    w.player_record(&p.pubkey()).stardust - before
+}
+
+/// The v4-final exploit: a staked PvE win paid `reward_bps` of the wager out of the shared vault, so a
+/// strong hero farmed every other player's PvE losses. PvE is now unstaked and pays capped Stardust.
 #[test]
-fn a_pve_win_pays_the_wager_back_plus_a_reward_capped_by_the_vault() {
-    let (mut w, p, c) = pve_world();
-    let loser = w.player(0);
+fn a_pve_win_pays_capped_stardust_and_never_moves_mono() {
+    let (mut w, p, _) = pve_world();
     let supply = w.mono_supply();
-    w.start_pve(&p, &c, 1, 2 * UNIT).unwrap();
-    play_pve_to_the_end(&mut w, &p, &c);
-    assert_eq!(w.mono(&p.pubkey()), GRANT, "the vault was empty: a win only returns the wager");
-    assert!(!w.character(&c).in_battle && !w.exists(&escrow_pda(&battle_pda(&c))));
+    let wins: Vec<u64> = (0..5).map(|_| win_pve(&mut w, &p)).collect();
+    assert_eq!(wins, vec![30 * UNIT, 30 * UNIT, 30 * UNIT, 10 * UNIT, 0], "30 a win until the 100 cap");
+    assert_eq!(w.player_record(&p.pubkey()).stardust, PVE_CAP);
+    assert_eq!(w.config().stardust_granted, PVE_CAP);
+    assert_eq!((w.mono(&p.pubkey()), w.mono_supply(), w.vault_mono()), (GRANT, supply, 0), "no MONO moves");
 
-    let weak = w.grant_character(&loser.pubkey(), 302);
-    w.start_pve(&loser, &weak, 1, 4 * UNIT).unwrap();
-    w.warp(TIMEOUT + 1);
-    w.claim_timeout(&p, &weak).unwrap();
-    assert_eq!(w.vault_mono(), 4 * UNIT);
-
-    let again = w.grant_character(&p.pubkey(), 103);
-    w.start_pve(&p, &again, 1, 2 * UNIT).unwrap();
-    play_pve_to_the_end(&mut w, &p, &again);
-    assert_eq!(w.mono(&p.pubkey()), GRANT + UNIT, "reward is 50% of the 2 MONO wager, from the vault");
-    assert_eq!(w.vault_mono(), 3 * UNIT);
-    assert_eq!(w.mono_supply(), supply, "battles never mint or burn");
+    let mut clock = w.svm.get_sysvar::<anchor_lang::prelude::Clock>();
+    clock.unix_timestamp += monomons_v4::constants::MONTH;
+    w.svm.set_sysvar(&clock);
+    assert_eq!(win_pve(&mut w, &p), 30 * UNIT, "a new period resets the cap");
+    assert_eq!(w.config().stardust_granted, PVE_CAP + 30 * UNIT);
 }
 
 #[test]
-fn a_stalled_pve_battle_is_lost_on_timeout() {
+fn a_pve_loss_or_timeout_pays_nothing() {
     let (mut w, p, c) = pve_world();
-    w.start_pve(&p, &c, 1, 5 * UNIT).unwrap();
+    w.start_pve(&p, &c, 1).unwrap();
     let anyone = w.wallet();
     w.warp(TIMEOUT + 1);
     w.claim_timeout(&anyone, &c).unwrap();
-    assert_eq!(w.vault_mono(), 5 * UNIT);
-    assert_eq!(w.mono(&p.pubkey()), GRANT - 5 * UNIT);
-    assert!(!w.character(&c).in_battle);
+    assert_eq!((w.mono(&p.pubkey()), w.player_record(&p.pubkey()).stardust, w.vault_mono()), (GRANT, 0, 0));
+    assert!(!w.character(&c).in_battle && !w.exists(&battle_pda(&c)));
 }

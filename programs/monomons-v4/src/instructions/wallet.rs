@@ -46,6 +46,9 @@ pub fn register<'info>(mut ctx: Context<'info, Register<'info>>) -> Result<()> {
     a.player_record.set_inner(Player {
         wallet: a.player.key(),
         bump: ctx.bumps.player_record,
+        stardust: 0,
+        pve_period: 0,
+        pve_won: 0,
     });
     mint_mono(&a.token_program, &a.config, &a.mono_mint, &a.player_mono, a.config.starter_grant)?;
 

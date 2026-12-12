@@ -32,8 +32,9 @@ pub mod monomons_v4 {
         resale_fee_bps: u16,
         battle_fee_bps: u16,
         turn_timeout_slots: u64,
+        pve_cap: u64,
     ) -> Result<()> {
-        instructions::setup::initialize(ctx, mono_price, starter_grant, resale_fee_bps, battle_fee_bps, turn_timeout_slots)
+        instructions::setup::initialize(ctx, mono_price, starter_grant, resale_fee_bps, battle_fee_bps, turn_timeout_slots, pve_cap)
     }
 
     pub fn create_hero(ctx: Context<CreateHero>, hero_id: u16, def: HeroInput) -> Result<()> {
@@ -96,12 +97,10 @@ pub mod monomons_v4 {
         ctx: Context<CreateEnemy>,
         enemy_id: u64,
         hero_id: u16,
-        reward_bps: u16,
-        min_wager: u64,
-        max_wager: u64,
+        reward: u64,
         max_rarity: Rarity,
     ) -> Result<()> {
-        instructions::setup::create_enemy(ctx, enemy_id, hero_id, reward_bps, min_wager, max_wager, max_rarity)
+        instructions::setup::create_enemy(ctx, enemy_id, hero_id, reward, max_rarity)
     }
 
     pub fn create_challenge(ctx: Context<CreateChallenge>, wager: u64, target: Option<Pubkey>) -> Result<()> {
@@ -120,8 +119,8 @@ pub mod monomons_v4 {
         instructions::battle::take_turn(ctx, mv)
     }
 
-    pub fn start_pve(ctx: Context<StartPve>, wager: u64) -> Result<()> {
-        instructions::battle::start_pve(ctx, wager)
+    pub fn start_pve(ctx: Context<StartPve>) -> Result<()> {
+        instructions::battle::start_pve(ctx)
     }
 
     pub fn commit_pve_turn(ctx: Context<CommitPveTurn>, mv: Move) -> Result<()> {

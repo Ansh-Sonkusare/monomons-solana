@@ -27,6 +27,8 @@ pub const GRANT: u64 = 100 * UNIT;
 pub const RESALE_FEE_BPS: u16 = 500;
 pub const BATTLE_FEE_BPS: u16 = 500;
 pub const TIMEOUT: u64 = 150;
+/// Stardust one wallet can win from PvE per period.
+pub const PVE_CAP: u64 = 100 * UNIT;
 pub const PULL_PRICE: u64 = 10 * UNIT;
 /// Unix time at the start of every test; banners open at `T0`.
 pub const T0: i64 = 1_000_000;
@@ -205,6 +207,9 @@ impl World {
     pub fn battle(&self, key: &Pubkey) -> Battle {
         self.fetch(key)
     }
+    pub fn player_record(&self, wallet: &Pubkey) -> Player {
+        self.fetch(&player_pda(wallet))
+    }
     pub fn token_balance(&self, account: &Pubkey) -> u64 {
         match self.svm.get_account(account) {
             Some(a) if a.lamports > 0 => get_spl_account::<TokenAccount>(&self.svm, account).unwrap().amount,
@@ -302,7 +307,7 @@ impl World {
             associated_token_program: associated_token::ID,
             system_program: system_program::ID,
         };
-        self.send(&admin, accounts, instruction::Initialize { mono_price, starter_grant, resale_fee_bps, battle_fee_bps, turn_timeout_slots })
+        self.send(&admin, accounts, instruction::Initialize { mono_price, starter_grant, resale_fee_bps, battle_fee_bps, turn_timeout_slots, pve_cap: PVE_CAP })
     }
 
     pub fn register(&mut self, player: &Keypair) -> TransactionResult {
@@ -579,13 +584,12 @@ impl World {
 
     // ---------- v4: battles ----------
 
-    pub fn create_enemy(&mut self, enemy_id: u64, hero_id: u16, reward_bps: u16, min_wager: u64, max_wager: u64, max_rarity: Rarity) -> TransactionResult {
+    pub fn create_enemy(&mut self, enemy_id: u64, hero_id: u16, reward: u64, max_rarity: Rarity) -> TransactionResult {
         let admin = self.admin.insecure_clone();
-        self.create_enemy_as(&admin, enemy_id, hero_id, reward_bps, min_wager, max_wager, max_rarity)
+        self.create_enemy_as(&admin, enemy_id, hero_id, reward, max_rarity)
     }
 
-    #[allow(clippy::too_many_arguments)]
-    pub fn create_enemy_as(&mut self, signer: &Keypair, enemy_id: u64, hero_id: u16, reward_bps: u16, min_wager: u64, max_wager: u64, max_rarity: Rarity) -> TransactionResult {
+    pub fn create_enemy_as(&mut self, signer: &Keypair, enemy_id: u64, hero_id: u16, reward: u64, max_rarity: Rarity) -> TransactionResult {
         let accounts = accounts::CreateEnemy {
             admin: signer.pubkey(),
             config: config_pda(),
@@ -593,7 +597,7 @@ impl World {
             enemy: enemy_pda(enemy_id),
             system_program: system_program::ID,
         };
-        self.send(signer, accounts, instruction::CreateEnemy { enemy_id, hero_id, reward_bps, min_wager, max_wager, max_rarity })
+        self.send(signer, accounts, instruction::CreateEnemy { enemy_id, hero_id, reward, max_rarity })
     }
 
     pub fn create_challenge(&mut self, challenger: &Keypair, character: &Pubkey, wager: u64, target: Option<Pubkey>) -> TransactionResult {
@@ -670,24 +674,21 @@ impl World {
         self.send(player, accounts, instruction::TakeTurn { mv })
     }
 
-    pub fn start_pve(&mut self, player: &Keypair, character: &Pubkey, enemy_id: u64, wager: u64) -> TransactionResult {
+    pub fn start_pve(&mut self, player: &Keypair, character: &Pubkey, enemy_id: u64) -> TransactionResult {
         let battle = battle_pda(character);
         let enemy: Enemy = self.fetch(&enemy_pda(enemy_id));
         let accounts = accounts::StartPve {
             player: player.pubkey(),
             config: config_pda(),
+            player_record: player_pda(&player.pubkey()),
             character: *character,
             hero: self.hero_of(character),
             enemy: enemy_pda(enemy_id),
             enemy_hero: hero_pda(enemy.hero_id),
             battle,
-            escrow: escrow_pda(&battle),
-            mono_mint: mono_mint(),
-            player_mono: ata(&player.pubkey(), &mono_mint()),
-            token_program: token::ID,
             system_program: system_program::ID,
         };
-        self.send(player, accounts, instruction::StartPve { wager })
+        self.send(player, accounts, instruction::StartPve {})
     }
 
     pub fn commit_pve_turn(&mut self, player: &Keypair, character: &Pubkey, mv: Move) -> TransactionResult {
@@ -711,15 +712,12 @@ impl World {
             config: config_pda(),
             battle: battle_key,
             slot_hashes: *sysvar,
-            escrow: escrow_pda(&battle_key),
-            arena_vault: arena_vault(),
+            player_record: player_pda(&b.challenger),
             character: b.challenger_char,
             hero: self.hero_of(&b.challenger_char),
             enemy: b.enemy,
             enemy_hero: hero_pda(enemy.hero_id),
-            player_mono: ata(&b.challenger, &mono_mint()),
             challenger: b.challenger,
-            token_program: token::ID,
         };
         self.send(resolver, accounts, instruction::ResolvePveTurn {})
     }
@@ -741,10 +739,10 @@ impl World {
             claimer: claimer.pubkey(),
             config: config_pda(),
             battle: battle_key,
-            escrow: escrow_pda(&battle_key),
+            escrow: pvp.then(|| escrow_pda(&battle_key)),
             arena_vault: arena_vault(),
             challenger_char: b.challenger_char,
-            challenger_mono: ata(&b.challenger, &mono_mint()),
+            challenger_mono: pvp.then(|| ata(&b.challenger, &mono_mint())),
             opponent_char: pvp.then_some(b.opponent_char),
             opponent_mono: pvp.then(|| ata(&b.opponent, &mono_mint())),
             challenger: b.challenger,

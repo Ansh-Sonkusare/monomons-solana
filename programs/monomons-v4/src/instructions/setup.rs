@@ -62,6 +62,7 @@ pub fn initialize(
     resale_fee_bps: u16,
     battle_fee_bps: u16,
     turn_timeout_slots: u64,
+    pve_cap: u64,
 ) -> Result<()> {
     let a = &mut ctx.accounts;
     require!(a.config.admin == Pubkey::default(), MonomonsError::AlreadyInitialized);
@@ -80,6 +81,8 @@ pub fn initialize(
         turn_timeout_slots,
         loaners: None,
         bump: ctx.bumps.config,
+        pve_cap,
+        stardust_granted: 0,
     });
     Ok(())
 }
@@ -221,19 +224,14 @@ pub fn create_enemy(
     ctx: Context<CreateEnemy>,
     enemy_id: u64,
     hero_id: u16,
-    reward_bps: u16,
-    min_wager: u64,
-    max_wager: u64,
+    reward: u64,
     max_rarity: Rarity,
 ) -> Result<()> {
-    require!(0 < min_wager && min_wager <= max_wager, MonomonsError::WagerOutOfRange);
     ctx.accounts.hero.locked = true;
     ctx.accounts.enemy.set_inner(Enemy {
         enemy_id,
         hero_id,
-        reward_bps,
-        min_wager,
-        max_wager,
+        reward,
         max_rarity,
         bump: ctx.bumps.enemy,
     });

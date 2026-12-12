@@ -19,6 +19,10 @@ pub struct Config {
     /// The three 3★ heroes `register` grants as loaners. `None` until the admin calls `set_loaners`.
     pub loaners: Option<[u16; 3]>,
     pub bump: u8,
+    /// Most Stardust one wallet can win from PvE per `MONTH` period.
+    pub pve_cap: u64,
+    /// Stardust ledger: every Stardust ever granted. Held by players = granted - burned.
+    pub stardust_granted: u64,
 }
 
 #[account]
@@ -26,6 +30,12 @@ pub struct Config {
 pub struct Player {
     pub wallet: Pubkey,
     pub bump: u8,
+    /// Free soft currency, a counter rather than a token so it can never be transferred.
+    pub stardust: u64,
+    /// The `MONTH` period `pve_won` counts for.
+    pub pve_period: u32,
+    /// Stardust won from PvE in `pve_period`, at most `config.pve_cap`.
+    pub pve_won: u64,
 }
 
 #[derive(AnchorSerialize, AnchorDeserialize, Clone, Copy, PartialEq, Eq, Debug, Default, InitSpace)]
@@ -183,16 +193,14 @@ pub struct Character {
     pub bump: u8,
 }
 
-/// ["enemy", enemy_id]. An enemy is a HeroDef that is on no banner, plus economics.
+/// ["enemy", enemy_id]. An enemy is a HeroDef that is on no banner, plus the Stardust a win pays.
 #[account]
 #[derive(InitSpace)]
 pub struct Enemy {
     pub enemy_id: u64,
     pub hero_id: u16,
-    /// Reward on a win, as bps of the wager.
-    pub reward_bps: u16,
-    pub min_wager: u64,
-    pub max_wager: u64,
+    /// Stardust a win pays, before the player's per-period cap.
+    pub reward: u64,
     /// Highest hero rarity allowed to fight this enemy.
     pub max_rarity: Rarity,
     pub bump: u8,
@@ -212,7 +220,7 @@ pub struct Battle {
     pub target: Option<Pubkey>,
     /// PvE only.
     pub enemy: Pubkey,
-    /// MONO base units, per side.
+    /// MONO base units, per side. PvE: 0, PvE is never staked.
     pub wager: u64,
     /// Combat state; `duel.to_move` is the side to act (PvE: the side that acts first each round).
     pub duel: Duel,

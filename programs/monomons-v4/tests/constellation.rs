@@ -199,9 +199,9 @@ fn loaners_cannot_be_listed_ascended_or_wagered_in_pvp() {
 fn a_loaner_can_still_play_pve() {
     let mut w = loaner_world();
     let me = w.player(0);
-    w.create_enemy(1, 901, 5_000, UNIT, 5 * UNIT, Rarity::Five).unwrap();
+    w.create_enemy(1, 901, 10 * UNIT, Rarity::Five).unwrap();
     let l0 = loaner_pda(&me.pubkey(), 0);
-    w.start_pve(&me, &l0, 1, UNIT).unwrap();
+    w.start_pve(&me, &l0, 1).unwrap();
     assert!(w.character(&l0).in_battle);
 }
 
