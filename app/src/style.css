@@ -18,7 +18,8 @@ button:disabled { opacity: .45; cursor: not-allowed; }
 .up { color: var(--up); } .down { color: var(--down); }
 
 header { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 28px; padding: 0 24px; border-bottom: 1px solid var(--line); }
-.logo { display: flex; align-items: center; gap: 10px; padding: 14px 0; font-weight: 700; font-size: 17px; }
+.logo { display: flex; align-items: center; padding: 6px 0; }
+.logo img { height: 52px; width: auto; display: block; }
 nav { display: flex; gap: 24px; }
 nav button { background: none; border: 0; border-bottom: 2px solid transparent; padding: 18px 2px; color: var(--dim); font-weight: 500; }
 nav button[aria-current] { color: var(--ink); font-weight: 600; border-bottom-color: var(--mint); }

@@ -83,7 +83,7 @@ export default function App() {
   return (
     <AppCtx.Provider value={{ w, snap, busy, run }}>
       <header>
-        <div className="logo"><Sprite name="common" size={22} color="#6ef0d2" />Monomons</div>
+        <div className="logo"><img src="/brand/wordmark-sm.png" alt="Monomons" /></div>
         <nav aria-label="Main">
           {(Object.keys(SCREENS) as Tab[]).map((t) => (
             <button key={t} aria-current={t === tab ? "page" : undefined} onClick={() => setTab(t)}>{t}</button>

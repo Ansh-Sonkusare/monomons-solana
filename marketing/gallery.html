@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Monomons social art</title>
+<meta name="claude:search" content="A gallery of promo images for a gothic pixel-art hero collecting game: a teaser door, key art of four heroes, a summoning altar, a 3v3 battle, rank crests and two hero spotlight cards. Each image shows the social post it goes with. Dark cathedral styling with gold and crimson.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cinzel:wght@700&family=Inter:wght@400;600&display=swap">
+<style>
+:root{color-scheme:dark;--bg:#0d0a12;--ink:#efe6d6;--gold:#e2b44f;--red:#8e1b2a}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+header{padding:40px 16px 24px;text-align:center;background:linear-gradient(var(--red),var(--bg))}
+h1{font:700 clamp(32px,6vw,52px)/1.05 Cinzel,serif;color:var(--gold);margin:0 0 8px}
+header p{margin:0;opacity:.8}
+main{max-width:1240px;margin:0 auto;padding:24px 16px 64px;display:grid;gap:40px}
+figure{margin:0;display:grid;gap:12px}
+img{width:100%;height:auto;display:block;border:2px solid #3a2a1a;border-radius:6px}
+h2{font:700 24px/1.2 Cinzel,serif;color:var(--gold);margin:0}
+.post{background:#1a1420;border-left:3px solid var(--gold);padding:12px 16px;white-space:pre-line;font-size:15px}
+.duo{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr));gap:24px}
+</style></head><body>
+<header><h1>Monomons</h1><p>Social art sneak peek, with the post each image goes with</p></header>
+<main id="g"></main>
+<script>{
+const items=[
+["teaser.png","Teaser","something gothic is coming to solana devnet this week"],
+["key-art.png","Key art: launch thread opener","been building a gacha game fully onchain on solana for the last few weeks\n\nit's called monomons. summon heroes, build a 3v3 team, climb ranked. everything you own is an actual token in your wallet\n\nlive on devnet rn"],
+["summon.png","Summon","summons use solana slot hashes for randomness. no server rolls the dice, no admin can rig a pull\n\n90 pity, soft pity from 74, 50/50 on the featured hero"],
+["versus.png","3v3 arena","battles are 3v3 with switching and a 6 element chart\n\nboth players commit their move as a hash first, then reveal"],
+["ranked.png","Ranked","ranked uses heroes you actually own. bring 6, pick 3, ban 1, cost cap of 7\n\nelo is integer math onchain, every match rated once, ratings sum to zero"],
+];
+const duo=[
+["spotlight-seravine.png","Spotlight: Seravine","seravine ashcourt. 5 star pyromancer, fire\n\nshe was water for like a day before i changed my mind xd"],
+["spotlight-kael.png","Spotlight: Kael (needs a redo, reads as a different character)","kael duskmere. 4 star spellthief, void element\n\nsteals the tempo of whatever you were planning"],
+];
+const esc=s=>s.replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const fig=([f,t,p])=>`<figure><h2>${esc(t)}</h2><img src="art/${f}" alt="${esc(t)}" loading="lazy"><div class="post">${esc(p)}</div></figure>`;
+document.getElementById('g').innerHTML=items.map(fig).join('')+`<div class="duo">${duo.map(fig).join('')}</div>`;
+}</script>
+</body></html>
