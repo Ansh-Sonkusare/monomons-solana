@@ -25,15 +25,18 @@ declare_id!("JAQCdpdYMFwXgSZGAmd52986gNteKSPVzJGg5JuxMcsu");
 pub mod monomons_v4 {
     use super::*;
 
+    #[allow(clippy::too_many_arguments)]
     pub fn initialize(
         ctx: Context<Initialize>,
         mono_price: u64,
         starter_grant: u64,
         resale_fee_bps: u16,
-        battle_fee_bps: u16,
         turn_timeout_slots: u64,
+        pve_cap: u64,
+        tables: [Table; TABLES],
+        rake_cap: u64,
     ) -> Result<()> {
-        instructions::setup::initialize(ctx, mono_price, starter_grant, resale_fee_bps, battle_fee_bps, turn_timeout_slots)
+        instructions::setup::initialize(ctx, mono_price, starter_grant, resale_fee_bps, turn_timeout_slots, pve_cap, tables, rake_cap)
     }
 
     pub fn create_hero(ctx: Context<CreateHero>, hero_id: u16, def: HeroInput) -> Result<()> {
@@ -56,6 +59,14 @@ pub mod monomons_v4 {
         instructions::ascend::ascend(ctx)
     }
 
+    pub fn fuse(ctx: Context<Fuse>) -> Result<()> {
+        instructions::ascend::fuse(ctx)
+    }
+
+    pub fn set_fuse_reward(ctx: Context<SetFuseReward>, reward: [u16; 3]) -> Result<()> {
+        instructions::setup::set_fuse_reward(ctx, reward)
+    }
+
     pub fn register<'info>(ctx: Context<'info, Register<'info>>) -> Result<()> {
         instructions::wallet::register(ctx)
     }
@@ -64,8 +75,24 @@ pub mod monomons_v4 {
         instructions::wallet::buy_mono(ctx, amount)
     }
 
-    pub fn pull(ctx: Context<PullCtx>, count: u8) -> Result<()> {
-        instructions::pull::pull(ctx, count)
+    pub fn pull(ctx: Context<PullCtx>, count: u8, pay: Currency) -> Result<()> {
+        instructions::pull::pull(ctx, count, pay)
+    }
+
+    pub fn claim_missions(ctx: Context<ClaimMissions>) -> Result<()> {
+        instructions::wallet::claim_missions(ctx)
+    }
+
+    pub fn create_cosmetic(ctx: Context<CreateCosmetic>, id: u8, price_mono: u64, price_shards: u64) -> Result<()> {
+        instructions::shop::create_cosmetic(ctx, id, price_mono, price_shards)
+    }
+
+    pub fn buy_cosmetic(ctx: Context<BuyCosmetic>, with_shards: bool) -> Result<()> {
+        instructions::shop::buy_cosmetic(ctx, with_shards)
+    }
+
+    pub fn pay_season_rewards<'info>(ctx: Context<'info, PaySeasonRewards<'info>>) -> Result<()> {
+        instructions::shop::pay_season_rewards(ctx)
     }
 
     pub fn reveal<'info>(ctx: Context<'info, Reveal<'info>>) -> Result<()> {
@@ -96,12 +123,10 @@ pub mod monomons_v4 {
         ctx: Context<CreateEnemy>,
         enemy_id: u64,
         hero_id: u16,
-        reward_bps: u16,
-        min_wager: u64,
-        max_wager: u64,
+        reward: u64,
         max_rarity: Rarity,
     ) -> Result<()> {
-        instructions::setup::create_enemy(ctx, enemy_id, hero_id, reward_bps, min_wager, max_wager, max_rarity)
+        instructions::setup::create_enemy(ctx, enemy_id, hero_id, reward, max_rarity)
     }
 
     pub fn create_challenge(ctx: Context<CreateChallenge>, wager: u64, target: Option<Pubkey>) -> Result<()> {
@@ -120,8 +145,8 @@ pub mod monomons_v4 {
         instructions::battle::take_turn(ctx, mv)
     }
 
-    pub fn start_pve(ctx: Context<StartPve>, wager: u64) -> Result<()> {
-        instructions::battle::start_pve(ctx, wager)
+    pub fn start_pve(ctx: Context<StartPve>) -> Result<()> {
+        instructions::battle::start_pve(ctx)
     }
 
     pub fn commit_pve_turn(ctx: Context<CommitPveTurn>, mv: Move) -> Result<()> {
@@ -141,8 +166,9 @@ pub mod monomons_v4 {
         nonce: u64,
         opponent: Pubkey,
         session: Pubkey,
+        stake: u64,
     ) -> Result<()> {
-        instructions::arena_match::create_match(ctx, nonce, opponent, session)
+        instructions::arena_match::create_match(ctx, nonce, opponent, session, stake)
     }
 
     pub fn join_match<'info>(ctx: Context<'info, JoinMatch<'info>>, session: Pubkey) -> Result<()> {

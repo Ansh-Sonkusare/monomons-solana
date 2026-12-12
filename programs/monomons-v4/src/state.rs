@@ -14,11 +14,42 @@ pub struct Config {
     /// MONO base units.
     pub starter_grant: u64,
     pub resale_fee_bps: u16,
-    pub battle_fee_bps: u16,
     pub turn_timeout_slots: u64,
     /// The three 3★ heroes `register` grants as loaners. `None` until the admin calls `set_loaners`.
     pub loaners: Option<[u16; 3]>,
     pub bump: u8,
+    /// Most Stardust one wallet can win from PvE per `MONTH` period.
+    pub pve_cap: u64,
+    /// Stardust ledger: every Stardust ever granted. Held by players = granted - burned.
+    pub stardust_granted: u64,
+    /// Stardust ledger: every Stardust ever spent on pulls.
+    pub stardust_burned: u64,
+    /// The wager tables: a PvP duel or arena match stakes exactly one of these `stake`s per side.
+    pub tables: [Table; TABLES],
+    /// Most MONO one settled pot pays in rake.
+    pub rake_cap: u64,
+    /// Shards `fuse` credits per burned copy, by rarity byte (3★, 4★, 5★). The admin retunes it monthly.
+    pub fuse_reward: [u16; 3],
+}
+
+pub const TABLES: usize = 5;
+
+#[derive(AnchorSerialize, AnchorDeserialize, Clone, Copy, PartialEq, Eq, Debug, Default, InitSpace)]
+pub struct Table {
+    /// MONO base units per side.
+    pub stake: u64,
+    /// Rake on the pot (both stakes), before `rake_cap`.
+    pub rake_bps: u16,
+}
+
+impl Config {
+    /// The rake on a pot of two `stake`s, or `None` when `stake` is not a table's.
+    pub fn rake(&self, stake: u64) -> Option<u64> {
+        let t = self.tables.iter().find(|t| t.stake == stake && stake > 0)?;
+        let pot = u128::from(stake) * 2;
+        let rake = pot * u128::from(t.rake_bps) / u128::from(crate::constants::BPS);
+        Some(u64::try_from(rake).ok()?.min(self.rake_cap))
+    }
 }
 
 #[account]
@@ -26,6 +57,16 @@ pub struct Config {
 pub struct Player {
     pub wallet: Pubkey,
     pub bump: u8,
+    /// Free soft currency, a counter rather than a token so it can never be transferred.
+    pub stardust: u64,
+    /// The `MONTH` period `pve_won` counts for.
+    pub pve_period: u32,
+    /// Stardust won from PvE in `pve_period`, at most `config.pve_cap`.
+    pub pve_won: u64,
+    /// The last `MONTH` period `claim_missions` paid for.
+    pub missions_period: Option<u32>,
+    /// Cosmetic currency from `fuse`. Never convertible to MONO.
+    pub shards: u64,
 }
 
 #[derive(AnchorSerialize, AnchorDeserialize, Clone, Copy, PartialEq, Eq, Debug, Default, InitSpace)]
@@ -104,6 +145,9 @@ pub struct BannerInput {
     pub end_ts: i64,
     pub featured: Option<u16>,
     pub slots: Vec<SlotInput>,
+    pub odds: Odds,
+    /// Main banners take Stardust as well as MONO; premium banners take MONO only.
+    pub accepts_soft: bool,
 }
 
 /// ["banner", banner_id u64 LE]
@@ -123,6 +167,9 @@ pub struct Banner {
     /// Reserved by unrevealed pulls.
     pub pending: u32,
     pub bump: u8,
+    /// `pull` may be paid in Stardust, at `price` Stardust a pull.
+    pub accepts_soft: bool,
+    pub odds: Odds,
 }
 
 impl Banner {
@@ -183,16 +230,14 @@ pub struct Character {
     pub bump: u8,
 }
 
-/// ["enemy", enemy_id]. An enemy is a HeroDef that is on no banner, plus economics.
+/// ["enemy", enemy_id]. An enemy is a HeroDef that is on no banner, plus the Stardust a win pays.
 #[account]
 #[derive(InitSpace)]
 pub struct Enemy {
     pub enemy_id: u64,
     pub hero_id: u16,
-    /// Reward on a win, as bps of the wager.
-    pub reward_bps: u16,
-    pub min_wager: u64,
-    pub max_wager: u64,
+    /// Stardust a win pays, before the player's per-period cap.
+    pub reward: u64,
     /// Highest hero rarity allowed to fight this enemy.
     pub max_rarity: Rarity,
     pub bump: u8,
@@ -212,7 +257,7 @@ pub struct Battle {
     pub target: Option<Pubkey>,
     /// PvE only.
     pub enemy: Pubkey,
-    /// MONO base units, per side.
+    /// MONO base units, per side. PvE: 0, PvE is never staked.
     pub wager: u64,
     /// Combat state; `duel.to_move` is the side to act (PvE: the side that acts first each round).
     pub duel: Duel,
@@ -279,6 +324,8 @@ pub struct Match {
     pub winner: Option<u8>,
     pub nonce: u64,
     pub bump: u8,
+    /// MONO per side, escrowed at `["match_escrow", match]`. 0 for ranked matches, which are never staked.
+    pub stake: u64,
     /// Ranked matches are created by `pair_queue` and rated once by `rate_match` before they close.
     pub ranked: bool,
     pub season: u16,
@@ -298,6 +345,29 @@ pub struct Season {
     pub id: u16,
     pub start_ts: i64,
     pub end_ts: i64,
+    pub bump: u8,
+    /// `pay_season_rewards` has run.
+    pub paid: bool,
+}
+
+/// Share of the season vault each leaderboard rank 1..=10 receives: 50% in all.
+pub const RANK_BPS: [u16; 10] = [1_500, 1_000, 700, 500, 400, 300, 250, 150, 100, 100];
+
+/// ["cosmetic", id]. A cosmetic costs `price_mono` MONO (burned) or `price_shards` shards; 0 means not sold for that.
+#[account]
+#[derive(InitSpace)]
+pub struct Cosmetic {
+    pub id: u8,
+    pub price_mono: u64,
+    pub price_shards: u64,
+    pub bump: u8,
+}
+
+/// ["cosmetics", player]. Bit `id` set = owned.
+#[account]
+#[derive(InitSpace)]
+pub struct Wardrobe {
+    pub owned: [u8; 32],
     pub bump: u8,
 }
 

@@ -1,5 +1,4 @@
 use anchor_lang::prelude::*;
-use anchor_spl::associated_token::get_associated_token_address;
 use anchor_spl::token::{self, Mint, Token, TokenAccount, Transfer};
 
 use super::bps_of;
@@ -82,13 +81,9 @@ pub struct Buy<'info> {
     /// `dup`: when buyer and seller are the same wallet this is `buyer_mono`, and the handler refuses with `BuyingOwnListing`.
     #[account(mut, dup, token::mint = mono_mint, token::authority = seller)]
     pub seller_mono: Box<Account<'info, TokenAccount>>,
-    /// The admin's MONO ATA. `dup`: the admin may be the buyer or the seller.
-    #[account(
-        mut,
-        dup,
-        address = get_associated_token_address(&config.admin, &mono_mint.key()) @ MonomonsError::WrongTreasury
-    )]
-    pub treasury_mono: Box<Account<'info, TokenAccount>>,
+    /// Receives the marketplace fee.
+    #[account(mut, seeds = [b"season_vault"], bump)]
+    pub season_vault: Box<Account<'info, TokenAccount>>,
     pub token_program: Program<'info, Token>,
 }
 
@@ -103,7 +98,7 @@ pub fn buy(mut ctx: Context<Buy>, expected_price: u64) -> Result<()> {
 
     let fee = bps_of(listing.price, a.config.resale_fee_bps)?;
     let to_seller = listing.price.checked_sub(fee).ok_or(ProgramError::ArithmeticOverflow)?;
-    for (to, amount) in [(a.seller_mono.to_account_info(), to_seller), (a.treasury_mono.to_account_info(), fee)] {
+    for (to, amount) in [(a.seller_mono.to_account_info(), to_seller), (a.season_vault.to_account_info(), fee)] {
         if amount == 0 {
             continue;
         }

@@ -1,13 +1,15 @@
 //! Direct 3v3 challenges with simultaneous commit-reveal turns. docs/DESIGN-v4-arena.md sections 1, 3 and 5.
 use anchor_lang::prelude::*;
+use anchor_spl::token::{Mint, Token, TokenAccount};
 
 use super::setup::hero_at;
+use super::{escrow_stake, Pot};
 use crate::arena::{self, can_switch, new_field, replace, resolve_turn};
 use crate::commit::{apply_ban, coin, commitment, fold_transcript, pick_valid, rules_hash};
 use crate::constellation::{effective_kit, effective_stats};
 use crate::errors::MonomonsError;
 use crate::ranked::RANKED_NONCE;
-use crate::state::{Brought, Character, Match, Phase};
+use crate::state::{Brought, Character, Config, Match, Phase};
 use crate::types::*;
 
 #[event]
@@ -140,6 +142,8 @@ fn fold(m: &mut Match) {
 pub struct CreateMatch<'info> {
     #[account(mut)]
     pub creator: Signer<'info>,
+    #[account(seeds = [b"config"], bump = config.bump)]
+    pub config: Box<Account<'info, Config>>,
     #[account(
         init,
         payer = creator,
@@ -148,19 +152,38 @@ pub struct CreateMatch<'info> {
         bump
     )]
     pub arena_match: Box<Account<'info, Match>>,
+    #[account(
+        init,
+        payer = creator,
+        seeds = [b"match_escrow", arena_match.key().as_ref()],
+        bump,
+        token::mint = mono_mint,
+        token::authority = config
+    )]
+    pub escrow: Box<Account<'info, TokenAccount>>,
+    #[account(seeds = [b"mono_mint"], bump)]
+    pub mono_mint: Box<Account<'info, Mint>>,
+    #[account(mut, token::mint = mono_mint, token::authority = creator)]
+    pub creator_mono: Box<Account<'info, TokenAccount>>,
+    pub token_program: Program<'info, Token>,
     pub system_program: Program<'info, System>,
 }
 
-/// Remaining accounts: 3 to 6 Characters (mut) the creator owns.
+/// Remaining accounts: 3 to 6 Characters (mut) the creator owns. `stake` must be a table stake; the
+/// opponent matches it on join.
 pub fn create_match<'info>(
     ctx: Context<'info, CreateMatch<'info>>,
     nonce: u64,
     opponent: Pubkey,
     session: Pubkey,
+    stake: u64,
 ) -> Result<()> {
-    let creator = ctx.accounts.creator.key();
+    let a = &ctx.accounts;
+    let creator = a.creator.key();
     require_keys_neq!(opponent, creator, MonomonsError::OwnChallenge);
     require!(nonce & RANKED_NONCE == 0, MonomonsError::RankedNonce);
+    require!(a.config.rake(stake).is_some(), MonomonsError::NotATableStake);
+    escrow_stake(&a.token_program, a.creator.to_account_info(), &a.creator_mono, a.escrow.to_account_info(), stake)?;
     let (bring0, len0) = lock_bring(ctx.remaining_accounts, &creator)?;
     ctx.accounts.arena_match.set_inner(Match {
         phase: Phase::Open,
@@ -183,6 +206,7 @@ pub fn create_match<'info>(
         winner: None,
         nonce,
         bump: ctx.bumps.arena_match,
+        stake,
         ranked: false,
         season: 0,
         rated: false,
@@ -201,14 +225,21 @@ pub struct JoinMatch<'info> {
         bump = arena_match.bump
     )]
     pub arena_match: Box<Account<'info, Match>>,
+    #[account(mut, seeds = [b"match_escrow", arena_match.key().as_ref()], bump)]
+    pub escrow: Box<Account<'info, TokenAccount>>,
+    #[account(mut, token::mint = escrow.mint, token::authority = joiner)]
+    pub joiner_mono: Box<Account<'info, TokenAccount>>,
+    pub token_program: Program<'info, Token>,
 }
 
 /// Remaining accounts: 3 to 6 Characters (mut) the opponent owns.
-pub fn join_match<'info>(ctx: Context<'info, JoinMatch<'info>>, session: Pubkey) -> Result<()> {
-    let m = &mut ctx.accounts.arena_match;
-    let joiner = ctx.accounts.joiner.key();
+pub fn join_match<'info>(mut ctx: Context<'info, JoinMatch<'info>>, session: Pubkey) -> Result<()> {
+    let a = &mut ctx.accounts;
+    let m = &mut a.arena_match;
+    let joiner = a.joiner.key();
     require!(m.phase == Phase::Open, MonomonsError::NotOpen);
     require_keys_eq!(m.players[1], joiner, MonomonsError::NotTarget);
+    escrow_stake(&a.token_program, a.joiner.to_account_info(), &a.joiner_mono, a.escrow.to_account_info(), m.stake)?;
     let theirs = [m.players[0], m.sessions[0]];
     let clash = theirs.contains(&joiner) || (session != Pubkey::default() && theirs.contains(&session));
     require!(!clash, MonomonsError::BadSession);
@@ -232,12 +263,34 @@ pub struct CancelMatch<'info> {
         bump = arena_match.bump
     )]
     pub arena_match: Box<Account<'info, Match>>,
+    #[account(seeds = [b"config"], bump = config.bump)]
+    pub config: Box<Account<'info, Config>>,
+    #[account(mut, seeds = [b"match_escrow", arena_match.key().as_ref()], bump)]
+    pub escrow: Box<Account<'info, TokenAccount>>,
+    #[account(seeds = [b"mono_mint"], bump)]
+    pub mono_mint: Box<Account<'info, Mint>>,
+    #[account(mut, seeds = [b"season_vault"], bump)]
+    pub season_vault: Box<Account<'info, TokenAccount>>,
+    #[account(mut, token::mint = mono_mint, token::authority = creator)]
+    pub creator_mono: Box<Account<'info, TokenAccount>>,
+    pub token_program: Program<'info, Token>,
 }
 
-/// Only while Open. Remaining accounts: the creator's brought Characters, in order.
+/// Only while Open: the stake goes back. Remaining accounts: the creator's brought Characters, in order.
 pub fn cancel_match<'info>(ctx: Context<'info, CancelMatch<'info>>) -> Result<()> {
-    let m = &ctx.accounts.arena_match;
+    let a = &ctx.accounts;
+    let m = &a.arena_match;
     require!(m.phase == Phase::Open, MonomonsError::NotOpen);
+    let pot = Pot {
+        config: &a.config,
+        escrow: &a.escrow,
+        mono_mint: &a.mono_mint,
+        season_vault: &a.season_vault,
+        token_program: &a.token_program,
+        rent_to: a.creator.to_account_info(),
+    };
+    pot.pay(a.creator_mono.to_account_info(), m.stake)?;
+    pot.close()?;
     unlock(ctx.remaining_accounts, &m.bring[0][..m.bring_len[0] as usize])
 }
 
@@ -253,14 +306,54 @@ pub struct CloseMatch<'info> {
     /// CHECK: paid the rent and gets it back.
     #[account(mut, address = arena_match.payer @ MonomonsError::WrongBattleAccount)]
     pub payer: UncheckedAccount<'info>,
+    #[account(seeds = [b"config"], bump = config.bump)]
+    pub config: Box<Account<'info, Config>>,
+    #[account(mut, seeds = [b"mono_mint"], bump)]
+    pub mono_mint: Box<Account<'info, Mint>>,
+    #[account(mut, seeds = [b"season_vault"], bump)]
+    pub season_vault: Box<Account<'info, TokenAccount>>,
+    /// Staked matches only, as are the two MONO accounts.
+    #[account(mut, seeds = [b"match_escrow", arena_match.key().as_ref()], bump)]
+    pub escrow: Option<Box<Account<'info, TokenAccount>>>,
+    #[account(mut, token::mint = mono_mint, token::authority = arena_match.players[0])]
+    pub mono0: Option<Box<Account<'info, TokenAccount>>>,
+    #[account(mut, token::mint = mono_mint, token::authority = arena_match.players[1])]
+    pub mono1: Option<Box<Account<'info, TokenAccount>>>,
+    pub token_program: Program<'info, Token>,
 }
 
-/// Anyone, once Finished (and, if ranked, rated). Remaining accounts: side 0's then side 1's brought
-/// Characters, in order.
+/// Anyone, once Finished (and, if ranked, rated). A staked match pays the winner both stakes less the
+/// rake, or refunds both on a draw. Remaining accounts: side 0's then side 1's brought Characters, in order.
 pub fn close_match<'info>(ctx: Context<'info, CloseMatch<'info>>) -> Result<()> {
-    let m = &ctx.accounts.arena_match;
+    let a = &ctx.accounts;
+    let m = &a.arena_match;
     require!(m.phase == Phase::Finished, MonomonsError::WrongPhase);
     require!(!m.ranked || m.rated, MonomonsError::NotRated);
+    if m.stake > 0 {
+        let (Some(escrow), Some(mono0), Some(mono1)) = (&a.escrow, &a.mono0, &a.mono1) else {
+            return err!(MonomonsError::WrongBattleAccount);
+        };
+        let pot = Pot {
+            config: &a.config,
+            escrow,
+            mono_mint: &a.mono_mint,
+            season_vault: &a.season_vault,
+            token_program: &a.token_program,
+            rent_to: a.payer.to_account_info(),
+        };
+        let mono = [mono0.to_account_info(), mono1.to_account_info()];
+        match m.winner {
+            Some(w) => {
+                pot.settle(m.stake, mono[w as usize].clone())?;
+            }
+            None => {
+                for to in mono {
+                    pot.pay(to, m.stake)?;
+                }
+            }
+        }
+        pot.close()?;
+    }
     let n0 = m.bring_len[0] as usize;
     let all: Vec<Brought> = m.bring[0][..n0].iter().chain(&m.bring[1][..m.bring_len[1] as usize]).copied().collect();
     unlock(ctx.remaining_accounts, &all)

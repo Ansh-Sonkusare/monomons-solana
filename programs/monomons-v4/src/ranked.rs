@@ -93,8 +93,9 @@ pub struct Settled {
 }
 
 /// Elo for a finished match. `winner` None is a draw; `no_contest` (a repeat opponent, or finished
-/// after the season's grace) sets K = 0. One K per match, the larger of the two sides' (so 40 when
-/// either side is provisional), gives one delta: side 0 gains what side 1 loses. The delta is clamped
+/// after the season's grace) sets K = 0. One K per match, the smaller of the two sides' (so a
+/// provisional player facing an established one rates at the established K, 20), gives one delta:
+/// side 0 gains what side 1 loses. The delta is clamped
 /// so neither rating leaves 0..=u16::MAX, which keeps the match zero-sum at the bounds too. When
 /// exactly one side is provisional, a result that would raise the established side is also a
 /// no-contest, so free new accounts can't feed an established one rating.
@@ -104,7 +105,7 @@ pub fn settle(sides: [Side; 2], winner: Option<u8>, no_contest: bool) -> Settled
         Some(0) => rating::WIN,
         Some(_) => rating::LOSS,
     };
-    let k = if no_contest { 0 } else { k_factor(sides[0].games).max(k_factor(sides[1].games)) };
+    let k = if no_contest { 0 } else { k_factor(sides[0].games).min(k_factor(sides[1].games)) };
     let [a, b] = sides.map(|s| i32::from(s.rating));
     let max = i32::from(u16::MAX);
     let d = i32::from(delta(sides[0].rating, sides[1].rating, score, k)).clamp((-a).max(b - max), (max - a).min(b)) as i16;
@@ -230,11 +231,13 @@ mod tests {
         let r = settle([new, est], Some(1), false);
         assert_eq!((r.k, r.delta), ([0, 0], [0, 0]), "either side order");
         let r = settle([est, new], Some(1), false);
-        assert_eq!((r.k, r.delta), ([40, 40], [-20, 20]), "the provisional winner gains");
+        assert_eq!((r.k, r.delta), ([20, 20], [-10, 10]), "the provisional winner gains at the established K");
+        let r = settle([new, est], Some(0), false);
+        assert_eq!((r.k, r.delta), ([20, 20], [10, -10]), "either side order");
         let r = settle([s(1_000, 25), s(1_100, 0)], None, false);
         assert_eq!(r.delta, [0, 0], "a draw that would lift the lower-rated established side");
         let r = settle([s(1_100, 25), s(1_000, 0)], None, false);
-        assert_eq!((r.k, r.delta), ([40, 40], [-6, 6]), "a draw that costs the established side");
+        assert_eq!((r.k, r.delta), ([20, 20], [-3, 3]), "a draw that costs the established side");
         let r = settle([s(1_000, 25), s(1_000, 30)], Some(0), false);
         assert_eq!(r.delta, [10, -10], "two established sides rate as before");
     }
@@ -247,7 +250,7 @@ mod tests {
         let r = settle([s(1_000, 0), s(1_000, 0)], Some(1), false);
         assert_eq!((r.k, r.delta), ([40, 40], [-20, 20]));
         let r = settle([s(1_000, 0), s(1_000, 25)], Some(0), false);
-        assert_eq!((r.k, r.delta), ([40, 40], [20, -20]), "a provisional side makes the match provisional");
+        assert_eq!((r.k, r.delta), ([20, 20], [10, -10]), "an established side sets the match K");
         let r = settle([s(1_000, 0), s(1_100, 0)], Some(0), true);
         assert_eq!((r.k, r.delta, r.after), ([0, 0], [0, 0], [1_000, 1_100]));
     }

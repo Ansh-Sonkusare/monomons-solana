@@ -111,4 +111,24 @@ pub enum MonomonsError {
     WrongProfile,
     /// Nonces with the top bit set belong to ranked matches.
     RankedNonce,
+    /// This banner takes MONO only.
+    SoftNotAccepted,
+    NotEnoughStardust,
+    /// `claim_missions` already paid this period.
+    MissionsClaimed,
+    /// A banner's odds: base 5★ rate > 0, base 5★ + 4★ ≤ 100%, 1 ≤ soft5 ≤ hard5, featured ≤ 100%.
+    BadOdds,
+    /// A wager must be one of the config's table stakes.
+    NotATableStake,
+    /// A table needs a stake > 0 and a rake of at most 20%.
+    BadTables,
+    AlreadyOwned,
+    /// The cosmetic is not sold for that currency.
+    NotForSale,
+    NotEnoughShards,
+    /// Season rewards pay once, after the season and its grace end.
+    SeasonNotOver,
+    AlreadyPaid,
+    /// A reward account is not the MONO account of the matching leaderboard row.
+    WrongRewardAccount,
 }

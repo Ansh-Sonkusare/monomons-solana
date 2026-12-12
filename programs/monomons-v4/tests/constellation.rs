@@ -90,7 +90,7 @@ fn ascend_refusals() {
     assert_error(w.ascend(&me, &dup, &cs[2]), E::CharacterListed);
     w.cancel(&me, &dup).unwrap();
 
-    w.create_challenge(&me, &cs[2], UNIT, None).unwrap();
+    w.create_challenge(&me, &cs[2], 10 * UNIT, None).unwrap();
     assert_error(w.ascend(&me, &main, &cs[2]), E::AlreadyInBattle);
     assert_error(w.ascend(&me, &cs[2], &cs[3]), E::AlreadyInBattle);
 
@@ -107,6 +107,57 @@ fn ascend_refusals() {
     w.create_banner(2, banner2).unwrap();
     assert_error(w.ascend_with(&me, &cs[3], &dup, &banner_pda(2)), E::WrongBanner);
     assert_eq!(burned(&w, HERO).1, 0, "no refusal burned anything");
+}
+
+// ---------- fuse ----------
+
+#[test]
+fn fuse_burns_a_duplicate_for_shards_and_counts_the_burn() {
+    let mut w = World::with_banner();
+    let me = w.player(0);
+    let admin = w.admin.insecure_clone();
+    assert_error(w.set_fuse_reward(&me, [9, 28, 280]), E::NotAdmin);
+    w.set_fuse_reward(&admin, [9, 28, 280]).unwrap();
+    let cs = copies(&mut w, &me.pubkey(), 3);
+    let supply = w.mono_supply();
+    w.fuse(&me, &cs[0], &cs[1]).unwrap();
+    assert!(!w.exists(&cs[1]), "the duplicate is closed");
+    assert_eq!(w.player_record(&me.pubkey()).shards, 9, "a 3-star fuses for fuse_reward[0]");
+    assert_eq!(burned(&w, HERO), (3, 1, 2));
+    assert_eq!((w.mono(&me.pubkey()), w.mono_supply()), (GRANT, supply), "shards never touch MONO");
+
+    w.set_minted(1, 101, 2);
+    let fives = [w.grant_character(&me.pubkey(), 101), w.grant_character(&me.pubkey(), 101)];
+    w.fuse(&me, &fives[0], &fives[1]).unwrap();
+    assert_eq!(w.player_record(&me.pubkey()).shards, 9 + 280);
+}
+
+#[test]
+fn fuse_refusals() {
+    let mut w = World::with_banner();
+    let me = w.player(0);
+    let cs = copies(&mut w, &me.pubkey(), 3);
+    assert_error(w.fuse(&me, &cs[0], &cs[0]), E::SameCharacter);
+    let other = w.grant_character(&me.pubkey(), 302);
+    assert_error(w.fuse(&me, &other, &cs[1]), E::NotSameHero);
+    let thief = w.player(0);
+    assert_error(w.fuse(&thief, &cs[0], &cs[1]), E::NotOwner);
+    w.edit_character(&cs[1], |c| c.listed = true);
+    assert_error(w.fuse(&me, &cs[0], &cs[1]), E::CharacterListed);
+    w.edit_character(&cs[1], |c| {
+        c.listed = false;
+        c.in_battle = true;
+    });
+    assert_error(w.fuse(&me, &cs[0], &cs[1]), E::AlreadyInBattle);
+    w.edit_character(&cs[1], |c| {
+        c.in_battle = false;
+        c.loaner = true;
+    });
+    assert_error(w.fuse(&me, &cs[0], &cs[1]), E::LoanerLocked);
+    w.edit_character(&cs[2], |c| c.in_battle = true);
+    w.edit_character(&cs[1], |c| c.loaner = false);
+    w.fuse(&me, &cs[2], &cs[1]).unwrap();
+    assert_eq!(burned(&w, HERO).1, 1, "only the fused copy is checked, the kept one may be busy");
 }
 
 // ---------- loaners ----------
@@ -183,10 +234,10 @@ fn loaners_cannot_be_listed_ascended_or_wagered_in_pvp() {
     let l0 = loaner_pda(&me.pubkey(), 0);
     assert_error(w.list(&me, &l0, 1_000), E::LoanerLocked);
     assert!(!w.exists(&listing_pda(&l0)));
-    assert_error(w.create_challenge(&me, &l0, UNIT, None), E::LoanerLocked);
+    assert_error(w.create_challenge(&me, &l0, 10 * UNIT, None), E::LoanerLocked);
 
     let normal = w.grant_character(&foe.pubkey(), 301);
-    w.create_challenge(&foe, &normal, UNIT, None).unwrap();
+    w.create_challenge(&foe, &normal, 10 * UNIT, None).unwrap();
     assert_error(w.accept_challenge(&me, &normal, &l0), E::LoanerLocked);
 
     let main = w.grant_character(&me.pubkey(), 301);
@@ -199,9 +250,9 @@ fn loaners_cannot_be_listed_ascended_or_wagered_in_pvp() {
 fn a_loaner_can_still_play_pve() {
     let mut w = loaner_world();
     let me = w.player(0);
-    w.create_enemy(1, 901, 5_000, UNIT, 5 * UNIT, Rarity::Five).unwrap();
+    w.create_enemy(1, 901, 10 * UNIT, Rarity::Five).unwrap();
     let l0 = loaner_pda(&me.pubkey(), 0);
-    w.start_pve(&me, &l0, 1, UNIT).unwrap();
+    w.start_pve(&me, &l0, 1).unwrap();
     assert!(w.character(&l0).in_battle);
 }
 
@@ -214,7 +265,7 @@ fn fresh_duel(c_main: u8, c_foe: u8) -> (World, Keypair, Keypair, Pubkey, Pubkey
     let cb = w.grant_character(&b.pubkey(), HERO);
     w.edit_character(&ca, |c| c.constellation = c_main);
     w.edit_character(&cb, |c| c.constellation = c_foe);
-    w.create_challenge(&a, &ca, UNIT, None).unwrap();
+    w.create_challenge(&a, &ca, 10 * UNIT, None).unwrap();
     w.accept_challenge(&b, &ca, &cb).unwrap();
     (w, a, b, ca, cb)
 }

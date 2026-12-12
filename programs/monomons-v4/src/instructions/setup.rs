@@ -1,10 +1,9 @@
 use anchor_lang::prelude::*;
-use anchor_spl::associated_token::AssociatedToken;
 use anchor_spl::token::{Mint, Token, TokenAccount};
 
 use crate::constants::{MAX_FEE_BPS, MONO_DECIMALS};
 use crate::errors::MonomonsError;
-use crate::state::{Banner, BannerInput, Config, Enemy, HeroDef, HeroInput};
+use crate::state::{Banner, BannerInput, Config, Enemy, HeroDef, HeroInput, Table, TABLES};
 use crate::types::{HeroSlot, Rarity, MAX_SLOTS};
 use crate::validate::{validate_constellations, validate_hero};
 
@@ -30,45 +29,38 @@ pub struct Initialize<'info> {
         mint::authority = config
     )]
     pub mono_mint: Box<Account<'info, Mint>>,
+    /// The season pool: marketplace fees land here, and it pays season rewards.
     #[account(
         init_if_needed,
         payer = admin,
-        seeds = [b"arena_vault"],
+        seeds = [b"season_vault"],
         bump,
         token::mint = mono_mint,
         token::authority = config
     )]
-    pub arena_vault: Box<Account<'info, TokenAccount>>,
-    /// Receives the marketplace fee in MONO.
-    #[account(
-        init_if_needed,
-        payer = admin,
-        associated_token::mint = mono_mint,
-        associated_token::authority = admin
-    )]
-    pub admin_mono: Box<Account<'info, TokenAccount>>,
+    pub season_vault: Box<Account<'info, TokenAccount>>,
     pub usdc_mint: Box<Account<'info, Mint>>,
     #[account(token::mint = usdc_mint)]
     pub treasury: Box<Account<'info, TokenAccount>>,
     pub token_program: Program<'info, Token>,
-    pub associated_token_program: Program<'info, AssociatedToken>,
     pub system_program: Program<'info, System>,
 }
 
+#[allow(clippy::too_many_arguments)]
 pub fn initialize(
     mut ctx: Context<Initialize>,
     mono_price: u64,
     starter_grant: u64,
     resale_fee_bps: u16,
-    battle_fee_bps: u16,
     turn_timeout_slots: u64,
+    pve_cap: u64,
+    tables: [Table; TABLES],
+    rake_cap: u64,
 ) -> Result<()> {
     let a = &mut ctx.accounts;
     require!(a.config.admin == Pubkey::default(), MonomonsError::AlreadyInitialized);
-    require!(
-        resale_fee_bps <= MAX_FEE_BPS && battle_fee_bps <= MAX_FEE_BPS,
-        MonomonsError::FeeTooHigh
-    );
+    require!(resale_fee_bps <= MAX_FEE_BPS, MonomonsError::FeeTooHigh);
+    require!(tables.iter().all(|t| t.stake > 0 && t.rake_bps <= MAX_FEE_BPS), MonomonsError::BadTables);
     a.config.set_inner(Config {
         admin: a.admin.key(),
         treasury: a.treasury.key(),
@@ -76,10 +68,15 @@ pub fn initialize(
         mono_price,
         starter_grant,
         resale_fee_bps,
-        battle_fee_bps,
         turn_timeout_slots,
         loaners: None,
         bump: ctx.bumps.config,
+        pve_cap,
+        stardust_granted: 0,
+        stardust_burned: 0,
+        tables,
+        rake_cap,
+        fuse_reward: [0; 3],
     });
     Ok(())
 }
@@ -153,6 +150,7 @@ pub fn create_banner<'info>(
 ) -> Result<()> {
     let n = input.slots.len();
     require!(input.start_ts < input.end_ts, MonomonsError::BadWindow);
+    require!(input.odds.valid(), MonomonsError::BadOdds);
     require!(
         (1..=MAX_SLOTS).contains(&n) && ctx.remaining_accounts.len() == n,
         MonomonsError::BadRoster
@@ -193,6 +191,8 @@ pub fn create_banner<'info>(
         slot_count: n as u8,
         pending: 0,
         bump: ctx.bumps.banner,
+        accepts_soft: input.accepts_soft,
+        odds: input.odds,
     });
     Ok(())
 }
@@ -221,19 +221,14 @@ pub fn create_enemy(
     ctx: Context<CreateEnemy>,
     enemy_id: u64,
     hero_id: u16,
-    reward_bps: u16,
-    min_wager: u64,
-    max_wager: u64,
+    reward: u64,
     max_rarity: Rarity,
 ) -> Result<()> {
-    require!(0 < min_wager && min_wager <= max_wager, MonomonsError::WagerOutOfRange);
     ctx.accounts.hero.locked = true;
     ctx.accounts.enemy.set_inner(Enemy {
         enemy_id,
         hero_id,
-        reward_bps,
-        min_wager,
-        max_wager,
+        reward,
         max_rarity,
         bump: ctx.bumps.enemy,
     });
@@ -261,5 +256,18 @@ pub fn set_loaners<'info>(ctx: Context<'info, SetLoaners<'info>>, hero_ids: [u16
         require!(hero_at(info, id)?.rarity == Rarity::Three, MonomonsError::BadLoaners);
     }
     ctx.accounts.config.loaners = Some(hero_ids);
+    Ok(())
+}
+
+#[derive(Accounts)]
+pub struct SetFuseReward<'info> {
+    pub admin: Signer<'info>,
+    #[account(mut, seeds = [b"config"], bump = config.bump, has_one = admin @ MonomonsError::NotAdmin)]
+    pub config: Account<'info, Config>,
+}
+
+/// Shards per fused copy, indexed 3★, 4★, 5★.
+pub fn set_fuse_reward(ctx: Context<SetFuseReward>, reward: [u16; 3]) -> Result<()> {
+    ctx.accounts.config.fuse_reward = reward;
     Ok(())
 }

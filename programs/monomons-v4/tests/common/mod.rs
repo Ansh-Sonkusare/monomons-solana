@@ -25,8 +25,15 @@ pub const UNIT: u64 = 1_000_000;
 pub const MONO_PRICE: u64 = 100_000;
 pub const GRANT: u64 = 100 * UNIT;
 pub const RESALE_FEE_BPS: u16 = 500;
-pub const BATTLE_FEE_BPS: u16 = 500;
 pub const TIMEOUT: u64 = 150;
+/// Stardust one wallet can win from PvE per period.
+pub const PVE_CAP: u64 = 100 * UNIT;
+pub const RAKE_CAP: u64 = 150 * UNIT;
+
+/// The locked wager tables: 10 / 50 / 200 / 1,000 / 3,000 MONO a side at 8 / 7 / 5 / 4 / 3% rake.
+pub fn test_tables() -> [Table; TABLES] {
+    [(10, 800), (50, 700), (200, 500), (1_000, 400), (3_000, 300)].map(|(stake, rake_bps)| Table { stake: stake * UNIT, rake_bps })
+}
 pub const PULL_PRICE: u64 = 10 * UNIT;
 /// Unix time at the start of every test; banners open at `T0`.
 pub const T0: i64 = 1_000_000;
@@ -42,8 +49,8 @@ pub fn config_pda() -> Pubkey {
 pub fn mono_mint() -> Pubkey {
     pda(&[b"mono_mint"])
 }
-pub fn arena_vault() -> Pubkey {
-    pda(&[b"arena_vault"])
+pub fn season_vault() -> Pubkey {
+    pda(&[b"season_vault"])
 }
 pub fn banner_pda(id: u64) -> Pubkey {
     pda(&[b"banner", &id.to_le_bytes()])
@@ -205,6 +212,9 @@ impl World {
     pub fn battle(&self, key: &Pubkey) -> Battle {
         self.fetch(key)
     }
+    pub fn player_record(&self, wallet: &Pubkey) -> Player {
+        self.fetch(&player_pda(wallet))
+    }
     pub fn token_balance(&self, account: &Pubkey) -> u64 {
         match self.svm.get_account(account) {
             Some(a) if a.lamports > 0 => get_spl_account::<TokenAccount>(&self.svm, account).unwrap().amount,
@@ -220,15 +230,12 @@ impl World {
     pub fn treasury_usdc(&self) -> u64 {
         self.token_balance(&self.treasury)
     }
-    /// The admin's MONO ATA, where the marketplace fee lands.
-    pub fn treasury_mono(&self) -> Pubkey {
-        ata(&self.admin.pubkey(), &mono_mint())
+    /// MONO in the season vault: marketplace fees and the rake's 40%.
+    pub fn season_mono(&self) -> u64 {
+        self.token_balance(&season_vault())
     }
     pub fn mono_supply(&self) -> u64 {
         get_spl_account::<Mint>(&self.svm, &mono_mint()).unwrap().supply
-    }
-    pub fn vault_mono(&self) -> u64 {
-        self.token_balance(&arena_vault())
     }
 
     // ---------- wallets ----------
@@ -285,24 +292,31 @@ impl World {
     // ---------- IX-01 .. IX-04 ----------
 
     pub fn initialize(&mut self, mono_price: u64, starter_grant: u64, resale_fee_bps: u16) -> TransactionResult {
-        self.initialize_full(mono_price, starter_grant, resale_fee_bps, BATTLE_FEE_BPS, TIMEOUT)
+        self.initialize_with_tables(mono_price, starter_grant, resale_fee_bps, test_tables())
     }
 
-    pub fn initialize_full(&mut self, mono_price: u64, starter_grant: u64, resale_fee_bps: u16, battle_fee_bps: u16, turn_timeout_slots: u64) -> TransactionResult {
+    pub fn initialize_with_tables(&mut self, mono_price: u64, starter_grant: u64, resale_fee_bps: u16, tables: [Table; TABLES]) -> TransactionResult {
         let admin = self.admin.insecure_clone();
         let accounts = accounts::Initialize {
             admin: admin.pubkey(),
             config: config_pda(),
             mono_mint: mono_mint(),
-            arena_vault: arena_vault(),
-            admin_mono: ata(&admin.pubkey(), &mono_mint()),
+            season_vault: season_vault(),
             usdc_mint: self.usdc,
             treasury: self.treasury,
             token_program: token::ID,
-            associated_token_program: associated_token::ID,
             system_program: system_program::ID,
         };
-        self.send(&admin, accounts, instruction::Initialize { mono_price, starter_grant, resale_fee_bps, battle_fee_bps, turn_timeout_slots })
+        self.send(&admin, accounts, instruction::Initialize {
+                mono_price,
+                starter_grant,
+                resale_fee_bps,
+                turn_timeout_slots: TIMEOUT,
+                pve_cap: PVE_CAP,
+                tables,
+                rake_cap: RAKE_CAP,
+            },
+        )
     }
 
     pub fn register(&mut self, player: &Keypair) -> TransactionResult {
@@ -368,11 +382,10 @@ impl World {
 
     /// `seller` is whoever the buyer names as the seller (normally the listing's seller).
     pub fn buy(&mut self, buyer: &Keypair, character: &Pubkey, seller: &Pubkey, expected_price: u64) -> TransactionResult {
-        let treasury_mono = self.treasury_mono();
-        self.buy_with_treasury(buyer, character, seller, expected_price, treasury_mono)
+        self.buy_with_vault(buyer, character, seller, expected_price, season_vault())
     }
 
-    pub fn buy_with_treasury(&mut self, buyer: &Keypair, character: &Pubkey, seller: &Pubkey, expected_price: u64, treasury_mono: Pubkey) -> TransactionResult {
+    pub fn buy_with_vault(&mut self, buyer: &Keypair, character: &Pubkey, seller: &Pubkey, expected_price: u64, season_vault: Pubkey) -> TransactionResult {
         let accounts = accounts::Buy {
             buyer: buyer.pubkey(),
             config: config_pda(),
@@ -382,7 +395,7 @@ impl World {
             mono_mint: mono_mint(),
             buyer_mono: ata(&buyer.pubkey(), &mono_mint()),
             seller_mono: ata(seller, &mono_mint()),
-            treasury_mono,
+            season_vault,
             token_program: token::ID,
         };
         self.send(buyer, accounts, instruction::Buy { expected_price })
@@ -446,10 +459,15 @@ impl World {
     // ---------- v4: pull, reveal, abandon ----------
 
     pub fn pull(&mut self, player: &Keypair, banner_id: u64, randomness: &Pubkey, count: u8) -> TransactionResult {
+        self.pull_paying(player, banner_id, randomness, count, Currency::Mono)
+    }
+
+    pub fn pull_paying(&mut self, player: &Keypair, banner_id: u64, randomness: &Pubkey, count: u8, pay: Currency) -> TransactionResult {
         let banner = banner_pda(banner_id);
         let accounts = accounts::PullCtx {
             player: player.pubkey(),
             config: config_pda(),
+            player_record: player_pda(&player.pubkey()),
             banner,
             pity: pity_pda(&banner, &player.pubkey()),
             pull: pull_pda(randomness),
@@ -459,7 +477,12 @@ impl World {
             token_program: token::ID,
             system_program: system_program::ID,
         };
-        self.send(player, accounts, instruction::Pull { count })
+        self.send(player, accounts, instruction::Pull { count, pay })
+    }
+
+    pub fn claim_missions(&mut self, player: &Keypair) -> TransactionResult {
+        let accounts = accounts::ClaimMissions { player: player.pubkey(), config: config_pda(), player_record: player_pda(&player.pubkey()) };
+        self.send(player, accounts, instruction::ClaimMissions {})
     }
 
     pub fn reveal(&mut self, revealer: &Keypair, puller: &Pubkey, banner_id: u64, randomness: &Pubkey) -> TransactionResult {
@@ -571,6 +594,24 @@ impl World {
         self.send(owner, accounts, instruction::Ascend {})
     }
 
+    pub fn fuse(&mut self, owner: &Keypair, keep: &Pubkey, dup: &Pubkey) -> TransactionResult {
+        let banner = self.character(dup).banner;
+        let accounts = accounts::Fuse {
+            owner: owner.pubkey(),
+            config: config_pda(),
+            player_record: player_pda(&owner.pubkey()),
+            keep: *keep,
+            dup: *dup,
+            banner: if banner == Pubkey::default() { banner_pda(1) } else { banner },
+        };
+        self.send(owner, accounts, instruction::Fuse {})
+    }
+
+    pub fn set_fuse_reward(&mut self, signer: &Keypair, reward: [u16; 3]) -> TransactionResult {
+        let accounts = accounts::SetFuseReward { admin: signer.pubkey(), config: config_pda() };
+        self.send(signer, accounts, instruction::SetFuseReward { reward })
+    }
+
     pub fn ascend(&mut self, owner: &Keypair, main: &Pubkey, dup: &Pubkey) -> TransactionResult {
         let banner = self.character(dup).banner;
         let banner = if banner == Pubkey::default() { banner_pda(1) } else { banner };
@@ -579,13 +620,12 @@ impl World {
 
     // ---------- v4: battles ----------
 
-    pub fn create_enemy(&mut self, enemy_id: u64, hero_id: u16, reward_bps: u16, min_wager: u64, max_wager: u64, max_rarity: Rarity) -> TransactionResult {
+    pub fn create_enemy(&mut self, enemy_id: u64, hero_id: u16, reward: u64, max_rarity: Rarity) -> TransactionResult {
         let admin = self.admin.insecure_clone();
-        self.create_enemy_as(&admin, enemy_id, hero_id, reward_bps, min_wager, max_wager, max_rarity)
+        self.create_enemy_as(&admin, enemy_id, hero_id, reward, max_rarity)
     }
 
-    #[allow(clippy::too_many_arguments)]
-    pub fn create_enemy_as(&mut self, signer: &Keypair, enemy_id: u64, hero_id: u16, reward_bps: u16, min_wager: u64, max_wager: u64, max_rarity: Rarity) -> TransactionResult {
+    pub fn create_enemy_as(&mut self, signer: &Keypair, enemy_id: u64, hero_id: u16, reward: u64, max_rarity: Rarity) -> TransactionResult {
         let accounts = accounts::CreateEnemy {
             admin: signer.pubkey(),
             config: config_pda(),
@@ -593,7 +633,7 @@ impl World {
             enemy: enemy_pda(enemy_id),
             system_program: system_program::ID,
         };
-        self.send(signer, accounts, instruction::CreateEnemy { enemy_id, hero_id, reward_bps, min_wager, max_wager, max_rarity })
+        self.send(signer, accounts, instruction::CreateEnemy { enemy_id, hero_id, reward, max_rarity })
     }
 
     pub fn create_challenge(&mut self, challenger: &Keypair, character: &Pubkey, wager: u64, target: Option<Pubkey>) -> TransactionResult {
@@ -619,7 +659,8 @@ impl World {
             config: config_pda(),
             battle,
             escrow: escrow_pda(&battle),
-            arena_vault: arena_vault(),
+            mono_mint: mono_mint(),
+            season_vault: season_vault(),
             character: *challenger_char,
             challenger_mono: ata(&signer.pubkey(), &mono_mint()),
             token_program: token::ID,
@@ -657,7 +698,8 @@ impl World {
             config: config_pda(),
             battle: battle_key,
             escrow: escrow_pda(&battle_key),
-            arena_vault: arena_vault(),
+            mono_mint: mono_mint(),
+            season_vault: season_vault(),
             challenger_char: b.challenger_char,
             opponent_char: has_opp.then_some(b.opponent_char),
             challenger_hero: self.hero_of(&b.challenger_char),
@@ -670,24 +712,21 @@ impl World {
         self.send(player, accounts, instruction::TakeTurn { mv })
     }
 
-    pub fn start_pve(&mut self, player: &Keypair, character: &Pubkey, enemy_id: u64, wager: u64) -> TransactionResult {
+    pub fn start_pve(&mut self, player: &Keypair, character: &Pubkey, enemy_id: u64) -> TransactionResult {
         let battle = battle_pda(character);
         let enemy: Enemy = self.fetch(&enemy_pda(enemy_id));
         let accounts = accounts::StartPve {
             player: player.pubkey(),
             config: config_pda(),
+            player_record: player_pda(&player.pubkey()),
             character: *character,
             hero: self.hero_of(character),
             enemy: enemy_pda(enemy_id),
             enemy_hero: hero_pda(enemy.hero_id),
             battle,
-            escrow: escrow_pda(&battle),
-            mono_mint: mono_mint(),
-            player_mono: ata(&player.pubkey(), &mono_mint()),
-            token_program: token::ID,
             system_program: system_program::ID,
         };
-        self.send(player, accounts, instruction::StartPve { wager })
+        self.send(player, accounts, instruction::StartPve {})
     }
 
     pub fn commit_pve_turn(&mut self, player: &Keypair, character: &Pubkey, mv: Move) -> TransactionResult {
@@ -711,15 +750,12 @@ impl World {
             config: config_pda(),
             battle: battle_key,
             slot_hashes: *sysvar,
-            escrow: escrow_pda(&battle_key),
-            arena_vault: arena_vault(),
+            player_record: player_pda(&b.challenger),
             character: b.challenger_char,
             hero: self.hero_of(&b.challenger_char),
             enemy: b.enemy,
             enemy_hero: hero_pda(enemy.hero_id),
-            player_mono: ata(&b.challenger, &mono_mint()),
             challenger: b.challenger,
-            token_program: token::ID,
         };
         self.send(resolver, accounts, instruction::ResolvePveTurn {})
     }
@@ -741,16 +777,73 @@ impl World {
             claimer: claimer.pubkey(),
             config: config_pda(),
             battle: battle_key,
-            escrow: escrow_pda(&battle_key),
-            arena_vault: arena_vault(),
+            escrow: pvp.then(|| escrow_pda(&battle_key)),
+            mono_mint: mono_mint(),
+            season_vault: season_vault(),
             challenger_char: b.challenger_char,
-            challenger_mono: ata(&b.challenger, &mono_mint()),
+            challenger_mono: pvp.then(|| ata(&b.challenger, &mono_mint())),
             opponent_char: pvp.then_some(b.opponent_char),
             opponent_mono: pvp.then(|| ata(&b.opponent, &mono_mint())),
             challenger: b.challenger,
             token_program: token::ID,
         };
         self.send(claimer, accounts, instruction::ClaimTimeout {})
+    }
+}
+
+pub fn match_escrow_pda(arena_match: &Pubkey) -> Pubkey {
+    pda(&[b"match_escrow", arena_match.as_ref()])
+}
+
+pub fn create_match_accounts(creator: &Pubkey, arena_match: Pubkey) -> accounts::CreateMatch {
+    accounts::CreateMatch {
+        creator: *creator,
+        config: config_pda(),
+        arena_match,
+        escrow: match_escrow_pda(&arena_match),
+        mono_mint: mono_mint(),
+        creator_mono: ata(creator, &mono_mint()),
+        token_program: token::ID,
+        system_program: system_program::ID,
+    }
+}
+
+pub fn join_match_accounts(joiner: &Pubkey, arena_match: Pubkey) -> accounts::JoinMatch {
+    accounts::JoinMatch {
+        joiner: *joiner,
+        arena_match,
+        escrow: match_escrow_pda(&arena_match),
+        joiner_mono: ata(joiner, &mono_mint()),
+        token_program: token::ID,
+    }
+}
+
+pub fn cancel_match_accounts(creator: &Pubkey, arena_match: Pubkey) -> accounts::CancelMatch {
+    accounts::CancelMatch {
+        creator: *creator,
+        arena_match,
+        config: config_pda(),
+        escrow: match_escrow_pda(&arena_match),
+        mono_mint: mono_mint(),
+        season_vault: season_vault(),
+        creator_mono: ata(creator, &mono_mint()),
+        token_program: token::ID,
+    }
+}
+
+/// A ranked (unstaked) match passes no escrow or MONO accounts.
+pub fn close_match_accounts(m: &Match, arena_match: Pubkey) -> accounts::CloseMatch {
+    let staked = m.stake > 0;
+    accounts::CloseMatch {
+        arena_match,
+        payer: m.payer,
+        config: config_pda(),
+        mono_mint: mono_mint(),
+        season_vault: season_vault(),
+        escrow: staked.then(|| match_escrow_pda(&arena_match)),
+        mono0: staked.then(|| ata(&m.players[0], &mono_mint())),
+        mono1: staked.then(|| ata(&m.players[1], &mono_mint())),
+        token_program: token::ID,
     }
 }
 
@@ -814,5 +907,7 @@ pub fn test_banner() -> BannerInput {
         end_ts: T0 + DAY,
         featured: Some(FEATURED),
         slots: vec![slot(101, 6), slot(102, 4), slot(103, 4), slot(201, 40), slot(301, 100), slot(302, 50)],
+        accepts_soft: true,
+        odds: Odds::MAIN,
     }
 }

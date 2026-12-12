@@ -3,6 +3,13 @@ use anchor_lang::prelude::*;
 
 pub use crate::state::Stats;
 
+/// What a pull is paid with. Stardust and MONO share base units: a pull costs `banner.price` of either.
+#[derive(AnchorSerialize, AnchorDeserialize, Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Currency {
+    Mono,
+    Stardust,
+}
+
 #[derive(AnchorSerialize, AnchorDeserialize, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Debug, InitSpace)]
 pub enum Rarity {
     Three,
@@ -113,7 +120,7 @@ impl HeroSlot {
 /// Per (player, banner) pity track.
 #[derive(AnchorSerialize, AnchorDeserialize, Clone, Copy, PartialEq, Eq, Debug, Default, InitSpace)]
 pub struct PityTrack {
-    /// Pulls since the last 5★ awarded, 0..=HARD_FIVE.
+    /// Pulls since the last 5★ awarded, 0..=the banner's `hard5`.
     pub since_five: u8,
     /// Pulls since the last 4★-or-better awarded, 0..=HARD_FOUR.
     pub since_four: u8,
@@ -159,12 +166,32 @@ pub struct Duel {
     pub turns: u16,
 }
 
-// Pity curve (DESIGN-v4 section 5).
-pub const BASE_FIVE_BPS: u16 = 60;
-pub const SOFT_FIVE: u8 = 74;
-pub const STEP_FIVE_BPS: u16 = 600;
-pub const HARD_FIVE: u8 = 90;
-pub const BASE_FOUR_BPS: u16 = 510;
+/// A banner's 5★ pity curve, 4★ base rate and featured share. The 4★ soft and hard pity are global.
+#[derive(AnchorSerialize, AnchorDeserialize, Clone, Copy, PartialEq, Eq, Debug, InitSpace)]
+pub struct Odds {
+    pub base5_bps: u16,
+    /// From this pull count on, each pull adds `step5_bps` to the 5★ rate.
+    pub soft5: u8,
+    pub step5_bps: u16,
+    /// This pull count is a guaranteed 5★.
+    pub hard5: u8,
+    pub base4_bps: u16,
+    /// Chance a 5★ is the featured hero when not guaranteed: 5,000 is a 50/50, 10,000 always featured.
+    pub featured_bps: u16,
+}
+
+impl Odds {
+    /// The main-banner curve (DESIGN-v4 section 5): 0.6%, soft pity 74, hard 90, 50/50.
+    pub const MAIN: Odds = Odds { base5_bps: 60, soft5: 74, step5_bps: 600, hard5: 90, base4_bps: 510, featured_bps: 5_000 };
+
+    pub fn valid(&self) -> bool {
+        self.base5_bps > 0
+            && u32::from(self.base5_bps) + u32::from(self.base4_bps) <= 10_000
+            && (1..=self.hard5).contains(&self.soft5)
+            && self.featured_bps <= 10_000
+    }
+}
+
 pub const SOFT_FOUR: u8 = 9;
 pub const STEP_FOUR_BPS: u16 = 5_100;
 pub const HARD_FOUR: u8 = 10;

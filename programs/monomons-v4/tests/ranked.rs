@@ -5,6 +5,8 @@ mod common;
 
 use anchor_lang::{prelude::Pubkey, system_program, AccountDeserialize, AccountSerialize, AnchorSerialize, Space};
 use common::*;
+
+const STAKE: u64 = 10 * UNIT;
 use litesvm::types::TransactionResult;
 use monomons_v4::{
     accounts, arena,
@@ -195,7 +197,7 @@ impl Ranked {
     fn close(&mut self, key: &Pubkey) -> TransactionResult {
         let m = self.m(key);
         let chars: Vec<Pubkey> = (0..2).flat_map(|s| m.bring[s][..m.bring_len[s] as usize].iter().map(|b| b.character)).collect();
-        let accounts = accounts::CloseMatch { arena_match: *key, payer: m.payer };
+        let accounts = close_match_accounts(&m, *key);
         let anyone = self.w.wallet();
         self.w.send_remaining(&anyone, &[], accounts, &chars, instruction::CloseMatch {})
     }
@@ -433,16 +435,22 @@ fn a_rated_win_is_zero_sum_for_equal_k_and_rates_exactly_once() {
     assert_eq!(r.board(), vec![(p[0].pubkey(), 1_020), (p[1].pubkey(), 980)]);
 }
 
+/// A new account used to rate at K 40 against an established one, so it could attack established
+/// ratings for twice their usual stake at no cost of its own. A mixed match rates at the established
+/// player's K for both sides: still zero-sum, and the established side risks only its own K.
 #[test]
-fn a_provisional_side_makes_the_match_k_40_for_both() {
-    let mut r = Ranked::new();
-    let (p, key) = r.paired();
-    r.edit::<RankedProfile>(&profile_pda(&p[1].pubkey()), |x| x.games = 25);
-    r.forfeit(&p, &key, 1);
-    r.rate(&key).unwrap();
-    let (a, b) = (r.profile(&p[0].pubkey()), r.profile(&p[1].pubkey()));
-    assert_eq!((a.rating, b.rating), (1_020, 980), "one K per match: +20 / -20");
-    assert!(a.provisional() && !b.provisional());
+fn a_mixed_match_rates_both_sides_at_the_established_k() {
+    for (established, forfeits) in [(1usize, 1usize), (0, 0)] {
+        let mut r = Ranked::new();
+        let (p, key) = r.paired();
+        r.edit::<RankedProfile>(&profile_pda(&p[established].pubkey()), |x| x.games = 25);
+        r.forfeit(&p, &key, forfeits);
+        r.rate(&key).unwrap();
+        let est = r.profile(&p[established].pubkey());
+        let new = r.profile(&p[1 - established].pubkey());
+        assert_eq!((new.rating, est.rating), (1_010, 990), "established side {established}: K 20 each, +10 / -10");
+        assert!(new.provisional() && !est.provisional());
+    }
 }
 
 #[test]
@@ -681,8 +689,9 @@ fn opus_a_direct_match_must_not_squat_the_next_ranked_match_pda() {
     let squat: Vec<Pubkey> = [102u16, 202, 302].iter().map(|&h| r.w.grant_character(&b.pubkey(), h)).collect();
     let nonce = u64::from_le_bytes(r.profile(&b.pubkey()).match_seed());
     let key = pda(&[b"match", b.pubkey().as_ref(), &nonce.to_le_bytes()]);
-    let accounts = accounts::CreateMatch { creator: b.pubkey(), arena_match: key, system_program: system_program::ID };
-    let data = instruction::CreateMatch { nonce, opponent: decoy.pubkey(), session: Pubkey::default() };
+    r.w.register(&b).unwrap();
+    let accounts = create_match_accounts(&b.pubkey(), key);
+    let data = instruction::CreateMatch { nonce, opponent: decoy.pubkey(), session: Pubkey::default(), stake: STAKE };
     assert_error(r.w.send_remaining(&b, &[], accounts, &squat, data), E::RankedNonce);
     r.join(&a, &ca, 10).unwrap();
     r.w.warp(1);
@@ -699,4 +708,42 @@ fn ranked_match_seeds_differ_across_seasons() {
     let now = r.profile(&a.pubkey());
     let next = RankedProfile { season: now.season + 1, ..now.clone() };
     assert_ne!(now.match_seed(), next.match_seed());
+}
+
+// ---------- season rewards ----------
+
+fn pay_rewards(r: &mut Ranked, to: &[Pubkey]) -> TransactionResult {
+    let accounts = accounts::PaySeasonRewards {
+        config: config_pda(),
+        season: season_pda(),
+        leaderboard: board_pda(),
+        season_vault: season_vault(),
+        token_program: anchor_spl::token::ID,
+    };
+    let anyone = r.w.wallet();
+    r.w.send_remaining(&anyone, &[], accounts, to, instruction::PaySeasonRewards {})
+}
+
+/// The season vault pays the leaderboard by rank (15%, 10%, ... of the vault), once, after the season.
+#[test]
+fn season_rewards_pay_the_leaderboard_by_rank_once() {
+    let mut r = Ranked::new();
+    let (p, key) = r.paired();
+    r.forfeit(&p, &key, 1);
+    r.rate(&key).unwrap();
+    for k in &p {
+        r.w.register(k).unwrap();
+    }
+    let funder = r.w.player(0);
+    litesvm_token::Transfer::new(&mut r.w.svm, &funder, &mono_mint(), &season_vault(), 100 * UNIT).send().unwrap();
+    let monos = [ata(&p[0].pubkey(), &mono_mint()), ata(&p[1].pubkey(), &mono_mint())];
+
+    assert_error(pay_rewards(&mut r, &monos), E::SeasonNotOver);
+    set_ts(&mut r, T0 + 56 * DAY + 3_601);
+    assert_error(pay_rewards(&mut r, &[monos[1], monos[0]]), E::WrongRewardAccount);
+    assert_error(pay_rewards(&mut r, &monos[..1]), E::WrongRewardAccount);
+    pay_rewards(&mut r, &monos).unwrap();
+    assert_eq!((r.w.mono(&p[0].pubkey()), r.w.mono(&p[1].pubkey())), (GRANT + 15 * UNIT, GRANT + 10 * UNIT));
+    assert_eq!(r.w.season_mono(), 75 * UNIT);
+    assert_error(pay_rewards(&mut r, &monos), E::AlreadyPaid);
 }
