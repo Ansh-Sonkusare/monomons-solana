@@ -435,16 +435,22 @@ fn a_rated_win_is_zero_sum_for_equal_k_and_rates_exactly_once() {
     assert_eq!(r.board(), vec![(p[0].pubkey(), 1_020), (p[1].pubkey(), 980)]);
 }
 
+/// A new account used to rate at K 40 against an established one, so it could attack established
+/// ratings for twice their usual stake at no cost of its own. A mixed match rates at the established
+/// player's K for both sides: still zero-sum, and the established side risks only its own K.
 #[test]
-fn a_provisional_side_makes_the_match_k_40_for_both() {
-    let mut r = Ranked::new();
-    let (p, key) = r.paired();
-    r.edit::<RankedProfile>(&profile_pda(&p[1].pubkey()), |x| x.games = 25);
-    r.forfeit(&p, &key, 1);
-    r.rate(&key).unwrap();
-    let (a, b) = (r.profile(&p[0].pubkey()), r.profile(&p[1].pubkey()));
-    assert_eq!((a.rating, b.rating), (1_020, 980), "one K per match: +20 / -20");
-    assert!(a.provisional() && !b.provisional());
+fn a_mixed_match_rates_both_sides_at_the_established_k() {
+    for (established, forfeits) in [(1usize, 1usize), (0, 0)] {
+        let mut r = Ranked::new();
+        let (p, key) = r.paired();
+        r.edit::<RankedProfile>(&profile_pda(&p[established].pubkey()), |x| x.games = 25);
+        r.forfeit(&p, &key, forfeits);
+        r.rate(&key).unwrap();
+        let est = r.profile(&p[established].pubkey());
+        let new = r.profile(&p[1 - established].pubkey());
+        assert_eq!((new.rating, est.rating), (1_010, 990), "established side {established}: K 20 each, +10 / -10");
+        assert!(new.provisional() && !est.provisional());
+    }
 }
 
 #[test]
