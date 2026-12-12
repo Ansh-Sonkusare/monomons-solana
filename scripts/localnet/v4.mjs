@@ -127,3 +127,5 @@ export const PVE_CAP = 100;
 /** Wager tables (econ sim): MONO a side and the rake on the pot, capped at RAKE_CAP MONO. */
 export const TABLES = [[10, 800], [50, 700], [200, 500], [1000, 400], [3000, 300]];
 export const RAKE_CAP = 150;
+/** Shards a fused duplicate pays, by rarity 3/4/5-star: about 0.8 / 0.3 / 0.3 of its summon cost (econ sim fuse_init). */
+export const FUSE_REWARD = [9, 28, 280];

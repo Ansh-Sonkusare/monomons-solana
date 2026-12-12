@@ -75,6 +75,7 @@ pub fn initialize(
         stardust_burned: 0,
         tables,
         rake_cap,
+        fuse_reward: [0; 3],
     });
     Ok(())
 }
@@ -254,5 +255,18 @@ pub fn set_loaners<'info>(ctx: Context<'info, SetLoaners<'info>>, hero_ids: [u16
         require!(hero_at(info, id)?.rarity == Rarity::Three, MonomonsError::BadLoaners);
     }
     ctx.accounts.config.loaners = Some(hero_ids);
+    Ok(())
+}
+
+#[derive(Accounts)]
+pub struct SetFuseReward<'info> {
+    pub admin: Signer<'info>,
+    #[account(mut, seeds = [b"config"], bump = config.bump, has_one = admin @ MonomonsError::NotAdmin)]
+    pub config: Account<'info, Config>,
+}
+
+/// Shards per fused copy, indexed 3★, 4★, 5★.
+pub fn set_fuse_reward(ctx: Context<SetFuseReward>, reward: [u16; 3]) -> Result<()> {
+    ctx.accounts.config.fuse_reward = reward;
     Ok(())
 }

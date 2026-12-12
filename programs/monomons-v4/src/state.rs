@@ -28,6 +28,8 @@ pub struct Config {
     pub tables: [Table; TABLES],
     /// Most MONO one settled pot pays in rake.
     pub rake_cap: u64,
+    /// Shards `fuse` credits per burned copy, by rarity byte (3★, 4★, 5★). The admin retunes it monthly.
+    pub fuse_reward: [u16; 3],
 }
 
 pub const TABLES: usize = 5;
@@ -63,6 +65,8 @@ pub struct Player {
     pub pve_won: u64,
     /// The last `MONTH` period `claim_missions` paid for.
     pub missions_period: Option<u32>,
+    /// Cosmetic currency from `fuse`. Never convertible to MONO.
+    pub shards: u64,
 }
 
 #[derive(AnchorSerialize, AnchorDeserialize, Clone, Copy, PartialEq, Eq, Debug, Default, InitSpace)]

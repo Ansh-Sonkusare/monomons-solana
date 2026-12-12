@@ -50,6 +50,7 @@ pub fn register<'info>(mut ctx: Context<'info, Register<'info>>) -> Result<()> {
         pve_period: 0,
         pve_won: 0,
         missions_period: None,
+        shards: 0,
     });
     mint_mono(&a.token_program, &a.config, &a.mono_mint, &a.player_mono, a.config.starter_grant)?;
 

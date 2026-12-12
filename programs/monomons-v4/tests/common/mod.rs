@@ -594,6 +594,24 @@ impl World {
         self.send(owner, accounts, instruction::Ascend {})
     }
 
+    pub fn fuse(&mut self, owner: &Keypair, keep: &Pubkey, dup: &Pubkey) -> TransactionResult {
+        let banner = self.character(dup).banner;
+        let accounts = accounts::Fuse {
+            owner: owner.pubkey(),
+            config: config_pda(),
+            player_record: player_pda(&owner.pubkey()),
+            keep: *keep,
+            dup: *dup,
+            banner: if banner == Pubkey::default() { banner_pda(1) } else { banner },
+        };
+        self.send(owner, accounts, instruction::Fuse {})
+    }
+
+    pub fn set_fuse_reward(&mut self, signer: &Keypair, reward: [u16; 3]) -> TransactionResult {
+        let accounts = accounts::SetFuseReward { admin: signer.pubkey(), config: config_pda() };
+        self.send(signer, accounts, instruction::SetFuseReward { reward })
+    }
+
     pub fn ascend(&mut self, owner: &Keypair, main: &Pubkey, dup: &Pubkey) -> TransactionResult {
         let banner = self.character(dup).banner;
         let banner = if banner == Pubkey::default() { banner_pda(1) } else { banner };

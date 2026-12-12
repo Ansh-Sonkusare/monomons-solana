@@ -58,6 +58,14 @@ pub mod monomons_v4 {
         instructions::ascend::ascend(ctx)
     }
 
+    pub fn fuse(ctx: Context<Fuse>) -> Result<()> {
+        instructions::ascend::fuse(ctx)
+    }
+
+    pub fn set_fuse_reward(ctx: Context<SetFuseReward>, reward: [u16; 3]) -> Result<()> {
+        instructions::setup::set_fuse_reward(ctx, reward)
+    }
+
     pub fn register<'info>(ctx: Context<'info, Register<'info>>) -> Result<()> {
         instructions::wallet::register(ctx)
     }
