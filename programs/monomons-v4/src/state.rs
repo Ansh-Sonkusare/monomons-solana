@@ -346,6 +346,29 @@ pub struct Season {
     pub start_ts: i64,
     pub end_ts: i64,
     pub bump: u8,
+    /// `pay_season_rewards` has run.
+    pub paid: bool,
+}
+
+/// Share of the season vault each leaderboard rank 1..=10 receives: 50% in all.
+pub const RANK_BPS: [u16; 10] = [1_500, 1_000, 700, 500, 400, 300, 250, 150, 100, 100];
+
+/// ["cosmetic", id]. A cosmetic costs `price_mono` MONO (burned) or `price_shards` shards; 0 means not sold for that.
+#[account]
+#[derive(InitSpace)]
+pub struct Cosmetic {
+    pub id: u8,
+    pub price_mono: u64,
+    pub price_shards: u64,
+    pub bump: u8,
+}
+
+/// ["cosmetics", player]. Bit `id` set = owned.
+#[account]
+#[derive(InitSpace)]
+pub struct Wardrobe {
+    pub owned: [u8; 32],
+    pub bump: u8,
 }
 
 pub const RECENT: usize = 10;

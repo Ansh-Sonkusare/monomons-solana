@@ -709,3 +709,41 @@ fn ranked_match_seeds_differ_across_seasons() {
     let next = RankedProfile { season: now.season + 1, ..now.clone() };
     assert_ne!(now.match_seed(), next.match_seed());
 }
+
+// ---------- season rewards ----------
+
+fn pay_rewards(r: &mut Ranked, to: &[Pubkey]) -> TransactionResult {
+    let accounts = accounts::PaySeasonRewards {
+        config: config_pda(),
+        season: season_pda(),
+        leaderboard: board_pda(),
+        season_vault: season_vault(),
+        token_program: anchor_spl::token::ID,
+    };
+    let anyone = r.w.wallet();
+    r.w.send_remaining(&anyone, &[], accounts, to, instruction::PaySeasonRewards {})
+}
+
+/// The season vault pays the leaderboard by rank (15%, 10%, ... of the vault), once, after the season.
+#[test]
+fn season_rewards_pay_the_leaderboard_by_rank_once() {
+    let mut r = Ranked::new();
+    let (p, key) = r.paired();
+    r.forfeit(&p, &key, 1);
+    r.rate(&key).unwrap();
+    for k in &p {
+        r.w.register(k).unwrap();
+    }
+    let funder = r.w.player(0);
+    litesvm_token::Transfer::new(&mut r.w.svm, &funder, &mono_mint(), &season_vault(), 100 * UNIT).send().unwrap();
+    let monos = [ata(&p[0].pubkey(), &mono_mint()), ata(&p[1].pubkey(), &mono_mint())];
+
+    assert_error(pay_rewards(&mut r, &monos), E::SeasonNotOver);
+    set_ts(&mut r, T0 + 56 * DAY + 3_601);
+    assert_error(pay_rewards(&mut r, &[monos[1], monos[0]]), E::WrongRewardAccount);
+    assert_error(pay_rewards(&mut r, &monos[..1]), E::WrongRewardAccount);
+    pay_rewards(&mut r, &monos).unwrap();
+    assert_eq!((r.w.mono(&p[0].pubkey()), r.w.mono(&p[1].pubkey())), (GRANT + 15 * UNIT, GRANT + 10 * UNIT));
+    assert_eq!(r.w.season_mono(), 75 * UNIT);
+    assert_error(pay_rewards(&mut r, &monos), E::AlreadyPaid);
+}

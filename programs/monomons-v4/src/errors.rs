@@ -122,4 +122,13 @@ pub enum MonomonsError {
     NotATableStake,
     /// A table needs a stake > 0 and a rake of at most 20%.
     BadTables,
+    AlreadyOwned,
+    /// The cosmetic is not sold for that currency.
+    NotForSale,
+    NotEnoughShards,
+    /// Season rewards pay once, after the season and its grace end.
+    SeasonNotOver,
+    AlreadyPaid,
+    /// A reward account is not the MONO account of the matching leaderboard row.
+    WrongRewardAccount,
 }

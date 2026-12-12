@@ -809,3 +809,63 @@ fn stardust_pays_for_pulls_only_on_banners_that_accept_it() {
     assert_eq!((c.stardust_granted, c.stardust_burned), (200 * UNIT, PULL_PRICE));
     assert_eq!(w.banner(1).pending, 1);
 }
+
+// ---------- cosmetics ----------
+
+fn cosmetic_pda(id: u8) -> anchor_lang::prelude::Pubkey {
+    pda(&[b"cosmetic", &[id]])
+}
+
+fn create_cosmetic(w: &mut World, signer: &solana_keypair::Keypair, id: u8, price_mono: u64, price_shards: u64) -> litesvm::types::TransactionResult {
+    let accounts = monomons_v4::accounts::CreateCosmetic {
+        admin: signer.pubkey(),
+        config: config_pda(),
+        cosmetic: cosmetic_pda(id),
+        system_program: anchor_lang::system_program::ID,
+    };
+    w.send(signer, accounts, monomons_v4::instruction::CreateCosmetic { id, price_mono, price_shards })
+}
+
+fn buy_cosmetic(w: &mut World, p: &solana_keypair::Keypair, id: u8, with_shards: bool) -> litesvm::types::TransactionResult {
+    let accounts = monomons_v4::accounts::BuyCosmetic {
+        player: p.pubkey(),
+        cosmetic: cosmetic_pda(id),
+        player_record: player_pda(&p.pubkey()),
+        wardrobe: pda(&[b"cosmetics", p.pubkey().as_ref()]),
+        mono_mint: mono_mint(),
+        player_mono: ata(&p.pubkey(), &mono_mint()),
+        token_program: anchor_spl::token::ID,
+        system_program: anchor_lang::system_program::ID,
+    };
+    w.send(p, accounts, monomons_v4::instruction::BuyCosmetic { with_shards })
+}
+
+#[test]
+fn cosmetics_burn_mono_or_spend_shards_once_each() {
+    let mut w = World::with_banner();
+    let admin = w.admin.insecure_clone();
+    let p = w.player(0);
+    assert_error(create_cosmetic(&mut w, &p, 3, UNIT, 0), E::NotAdmin);
+    create_cosmetic(&mut w, &admin, 3, 30 * UNIT, 50).unwrap();
+    create_cosmetic(&mut w, &admin, 200, 0, 10).unwrap();
+
+    let supply = w.mono_supply();
+    buy_cosmetic(&mut w, &p, 3, false).unwrap();
+    assert_eq!((w.mono(&p.pubkey()), w.mono_supply()), (GRANT - 30 * UNIT, supply - 30 * UNIT), "MONO is burned");
+    assert_error(buy_cosmetic(&mut w, &p, 3, true), E::AlreadyOwned);
+    assert_error(buy_cosmetic(&mut w, &p, 200, false), E::NotForSale);
+    assert_error(buy_cosmetic(&mut w, &p, 200, true), E::NotEnoughShards);
+
+    let key = player_pda(&p.pubkey());
+    let mut rec = w.player_record(&p.pubkey());
+    rec.shards = 25;
+    let mut acc = w.svm.get_account(&key).unwrap();
+    let mut data = vec![];
+    anchor_lang::AccountSerialize::try_serialize(&rec, &mut data).unwrap();
+    acc.data[..data.len()].copy_from_slice(&data);
+    w.svm.set_account(key, acc).unwrap();
+    buy_cosmetic(&mut w, &p, 200, true).unwrap();
+    assert_eq!(w.player_record(&p.pubkey()).shards, 15);
+    let wardrobe: Wardrobe = w.fetch(&pda(&[b"cosmetics", p.pubkey().as_ref()]));
+    assert_eq!((wardrobe.owned[0], wardrobe.owned[25]), (1 << 3, 1));
+}

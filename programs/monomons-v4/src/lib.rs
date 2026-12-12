@@ -82,6 +82,18 @@ pub mod monomons_v4 {
         instructions::wallet::claim_missions(ctx)
     }
 
+    pub fn create_cosmetic(ctx: Context<CreateCosmetic>, id: u8, price_mono: u64, price_shards: u64) -> Result<()> {
+        instructions::shop::create_cosmetic(ctx, id, price_mono, price_shards)
+    }
+
+    pub fn buy_cosmetic(ctx: Context<BuyCosmetic>, with_shards: bool) -> Result<()> {
+        instructions::shop::buy_cosmetic(ctx, with_shards)
+    }
+
+    pub fn pay_season_rewards<'info>(ctx: Context<'info, PaySeasonRewards<'info>>) -> Result<()> {
+        instructions::shop::pay_season_rewards(ctx)
+    }
+
     pub fn reveal<'info>(ctx: Context<'info, Reveal<'info>>) -> Result<()> {
         instructions::pull::reveal(ctx)
     }

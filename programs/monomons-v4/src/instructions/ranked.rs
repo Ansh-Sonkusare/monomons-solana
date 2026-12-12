@@ -80,7 +80,7 @@ pub struct CreateSeason<'info> {
 pub fn create_season(ctx: Context<CreateSeason>, id: u16, start_ts: i64, end_ts: i64) -> Result<()> {
     require!(end_ts > start_ts, MonomonsError::BadWindow);
     let a = ctx.accounts;
-    a.season.set_inner(Season { id, start_ts, end_ts, bump: ctx.bumps.season });
+    a.season.set_inner(Season { id, start_ts, end_ts, bump: ctx.bumps.season, paid: false });
     a.leaderboard.season = id;
     a.leaderboard.bump = ctx.bumps.leaderboard;
     Ok(())

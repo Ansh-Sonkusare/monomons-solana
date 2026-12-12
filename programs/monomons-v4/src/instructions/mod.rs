@@ -5,6 +5,7 @@ pub mod market;
 pub mod pull;
 pub mod ranked;
 pub mod setup;
+pub mod shop;
 pub mod wallet;
 
 pub use arena_match::*;
@@ -14,6 +15,7 @@ pub use market::*;
 pub use pull::*;
 pub use ranked::*;
 pub use setup::*;
+pub use shop::*;
 pub use wallet::*;
 
 use anchor_lang::prelude::*;

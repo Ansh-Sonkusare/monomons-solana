@@ -79,6 +79,13 @@ for (const e of ENEMIES) {
   log("enemy", e.enemyId);
 }
 
+// Cosmetic sinks: [id, MONO price, shard price] (0 = not sold for that currency).
+for (const [id, mono, shards] of [[1, 60, 250], [2, 25, 100], [3, 0, 600]]) {
+  const key = web3.PublicKey.findProgramAddressSync([Buffer.from("cosmetic"), Buffer.from([id])], PROGRAM_ID)[0];
+  if (await exists(key)) continue;
+  await program.methods.createCosmetic(id, new BN(mono * 1_000_000), new BN(shards)).accountsStrict({ admin: admin.publicKey, config: PDA.config, cosmetic: key, systemProgram: web3.SystemProgram.programId }).rpc();
+  log("cosmetic", id);
+}
 if (config.fuseReward.every((r) => r === 0)) {
   await program.methods.setFuseReward(FUSE_REWARD).accountsStrict({ admin: admin.publicKey, config: PDA.config }).rpc();
   log("fuse reward", FUSE_REWARD.join(", "));
