@@ -504,7 +504,8 @@ await shot(a, "32-ladder-title");
 await tab(a, "Wallet");
 await act(a, a.getByRole("button", { name: /^Buy 50 MONO$/ }), "Buy 50 MONO");
 await tab(a, "Summon");
-await act(a, a.getByRole("button", { name: /^Summon ×1 for 10 MONO/ }), "Summon ×1", async () => {
+// Two summons, so the checked reveal has a previous reveal on its pity account to prove the pity it started from.
+for (let i = 0; i < 2; i++) await act(a, a.getByRole("button", { name: /^Summon ×1 for 10 MONO/ }), "Summon ×1", async () => {
   const d = await calling(a, 1, "skip");
   await d.getByRole("button", { name: "Close" }).click();
 });
