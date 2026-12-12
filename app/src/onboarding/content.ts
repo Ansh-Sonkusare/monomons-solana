@@ -1,7 +1,7 @@
 // Every number here comes from the program (programs/monomons-v4/src), README.md or docs/DESIGN-v4-arena.md.
 // If the program's constants change, change them here too. The element chart and tier table are read from the app's own copies.
 
-export type ScreenName = "Summon" | "Collection" | "Arena" | "Match" | "Ranked" | "Wallet";
+export type ScreenName = "Summon" | "Collection" | "Arena" | "Match" | "Ranked" | "Shop" | "Wallet";
 export type Diagram = "elements" | "lockin" | "tiers";
 
 export type CodexPage = {
@@ -190,6 +190,11 @@ export const TIPS: Record<ScreenName, Tip> = {
     text: "Join the queue with 3 to 6 heroes to play a rated match. Your rating starts at 1,000 and the top 10 share the season vault.",
     page: "ranked", target: ["main .gx-panel button", "main .gx-panel"],
   },
+  Shop: {
+    title: "Cosmetics",
+    text: "Spend MONO (burned) or shards from fusing duplicates on card frames and name titles. What you equip is remembered in this browser only.",
+    page: "collection", target: ["main .cs-item button", "main .gx-panel"],
+  },
   Wallet: {
     title: "Fund your wallet",
     text: "Airdrop SOL for fees, add test USDC, then buy MONO in the shop. Register first to get three free loaner heroes.",
@@ -199,5 +204,5 @@ export const TIPS: Record<ScreenName, Tip> = {
 
 /** The Codex page that explains each screen, for the help menu. */
 export const PAGE_FOR_SCREEN: Record<ScreenName, string> = {
-  Summon: "summon", Collection: "collection", Arena: "battles", Match: "battles", Ranked: "ranked", Wallet: "start",
+  Summon: "summon", Collection: "collection", Arena: "battles", Match: "battles", Ranked: "ranked", Shop: "collection", Wallet: "start",
 };

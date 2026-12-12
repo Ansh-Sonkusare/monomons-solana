@@ -9,6 +9,7 @@ import CollectionScreen from "./screens/Collection";
 import ArenaScreen from "./screens/Arena";
 import MatchScreen from "./screens/Match";
 import RankedScreen from "./screens/Ranked";
+import ShopScreen from "./screens/Shop";
 import WalletScreen from "./screens/Wallet";
 import OnboardingLayer from "./onboarding/Onboarding";
 
@@ -24,7 +25,7 @@ export const useApp = () => useContext(AppCtx);
 const LOCAL = /127\.0\.0\.1|localhost/.test(RPC);
 const CHAINS = [["http://127.0.0.1:8899", "live :8899"], ["http://127.0.0.1:8901", "demo :8901"]] as const;
 
-const SCREENS = { Summon: SummonScreen, Collection: CollectionScreen, Arena: ArenaScreen, Match: MatchScreen, Ranked: RankedScreen, Wallet: WalletScreen } as const;
+const SCREENS = { Summon: SummonScreen, Collection: CollectionScreen, Arena: ArenaScreen, Match: MatchScreen, Ranked: RankedScreen, Shop: ShopScreen, Wallet: WalletScreen } as const;
 type Tab = keyof typeof SCREENS;
 
 export default function App() {

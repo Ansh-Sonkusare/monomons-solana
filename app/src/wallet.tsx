@@ -3,9 +3,10 @@ import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } fro
 import { WalletReadyState, type Adapter, type WalletName } from "@solana/wallet-adapter-base";
 import { WalletProvider, useWallet } from "@solana/wallet-adapter-react";
 import type { PublicKey, Transaction } from "@solana/web3.js";
-import { CLUSTER, RPC, burnerWallet, connection, demoWallet, describeError, short, type Wallet } from "./chain";
+import { CLUSTER, RPC, explorerAddress, burnerWallet, connection, demoWallet, describeError, short, type Wallet } from "./chain";
 import { FAUCET_USDC, airdrop, faucetUsdc } from "./actions";
 import { useApp } from "./App";
+import { TitleTag, useEquipped } from "./cosmetics";
 
 const STORE = "monomons-wallet";
 const NO_ADAPTERS: Adapter[] = [];
@@ -128,6 +129,7 @@ export function Sigil({ address, size = 28 }: { address: string; size?: number }
 export function AccountMenu({ w, session }: { w: Wallet; session: Session }) {
   const { snap } = useApp();
   const name = snap?.names.get(w.publicKey.toBase58());
+  const { title } = useEquipped();
   const [open, setOpen] = useState(false);
   const [copied, setCopied] = useState(false);
   const box = useRef<HTMLDivElement>(null);
@@ -144,7 +146,7 @@ export function AccountMenu({ w, session }: { w: Wallet; session: Session }) {
     <div className="wl-menu" ref={box}>
       <button className="wl-chip" aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen(!open)}>
         <Sigil address={address} />
-        <span className="wl-who">{name ? <span>{name}</span> : <span className="num">{short(w.publicKey)}</span>}<span className="dim">{name ? `${short(w.publicKey)} · ${w.name}` : w.name}</span></span>
+        <span className="wl-who">{name ? <span>{name}<TitleTag def={title} /></span> : <span className="num">{short(w.publicKey)}</span>}<span className="dim">{name ? `${short(w.publicKey)} · ${w.name}` : w.name}</span></span>
         <span className="dim" aria-hidden="true">▾</span>
       </button>
       {open && (
@@ -160,7 +162,6 @@ export function AccountMenu({ w, session }: { w: Wallet; session: Session }) {
   );
 }
 
-const explorerAddress = (k: PublicKey) => `https://explorer.solana.com/address/${k.toBase58()}?cluster=${CLUSTER}`;
 const WalletIcon = ({ w }: { w: Wallet }) => (w.icon ? <img className="wl-icon" src={w.icon} alt="" width={28} height={28} /> : <Sigil address={w.publicKey.toBase58()} />);
 
 // ---------- modal ----------

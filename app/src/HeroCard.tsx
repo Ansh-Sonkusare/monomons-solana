@@ -2,7 +2,10 @@ import type { CSSProperties, ReactNode } from "react";
 import "./cards.css";
 import { artUrl, cap, heroMeta, kitRows, rarityClass } from "./heroes";
 import { LORE } from "./lore";
+import { explorerAddress } from "./chain";
+import { useEquipped } from "./cosmetics";
 import { ElementSigil, TIER_COLOR } from "./ui";
+import "./screens/shop.css";
 import type { Character, Hero } from "./v4";
 
 export const Star = ({ size = 10 }: { size?: number }) => (
@@ -39,10 +42,12 @@ export const HeroArt = ({ id, size, stars }: { id: number; size: number; stars: 
  * One hero as a trading card: art, stars, base stats and the three ability slots.
  * `c` is the owned copy (adds the serial and its tags); `children` render in a tray under the card.
  */
-export function HeroCard({ hero, c, supply, art = 150, kit = true, children }: { hero: Hero; c?: Pick<Character, "serial" | "listed" | "inBattle"> & Partial<Pick<Character, "constellation" | "loaner" | "soulbound">>; supply?: number; art?: number; kit?: boolean; children?: ReactNode }) {
+export function HeroCard({ hero, c, supply, art = 150, kit = true, frame, children }: { hero: Hero; c?: Pick<Character, "serial" | "listed" | "inBattle"> & Partial<Pick<Character, "constellation" | "loaner" | "soulbound" | "pk" | "banner">>; supply?: number; art?: number; kit?: boolean; /** A cosmetic frame id. Absent: the frame the player has equipped. null: none (cards that are not theirs). */ frame?: number | null; children?: ReactNode }) {
   const meta = heroMeta(hero.id);
+  const equipped = useEquipped().frame?.id;
+  const worn = frame === undefined ? equipped : frame ?? undefined;
   return (
-    <div className={`gx card tcg ${rarityClass(hero.stars)}`} style={{ "--art": `${art}px` } as CSSProperties} data-hero={hero.id}>
+    <div className={`gx card tcg ${rarityClass(hero.stars)}`} style={{ "--art": `${art}px` } as CSSProperties} data-hero={hero.id} data-frame={worn}>
       <div className="tcg-frame">
         <div className="tcg-face">
           <div className="tcg-top">
@@ -75,6 +80,7 @@ export function HeroCard({ hero, c, supply, art = 150, kit = true, children }: {
               <q>{LORE[hero.id].voice}</q>
             </div>
           )}
+          {c?.pk && <div className="tcg-verify"><a href={explorerAddress(c.pk)} target="_blank" rel="noreferrer" data-verify title="Open this hero's account on Solana Explorer: its owner field is your wallet">Verify on-chain</a>{c.banner && <a href={explorerAddress(c.banner)} target="_blank" rel="noreferrer" title="The banner (deck) account this hero was minted from">Deck</a>}</div>}
           <div className="tcg-foot">
             <span className="num">{c ? `#${c.serial}${supply ? ` of ${supply}` : ""}` : `${hero.stars}★ hero`}</span>
             <span style={{ display: "flex", gap: 4 }}>

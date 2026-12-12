@@ -458,6 +458,46 @@ if (await monoOf(demoKey) !== friendly0[0] || await monoOf(rivalPk) !== friendly
 passed.push("The friendly (stake 0) moved no MONO for either player");
 await shot(a, "28-timeout-won");
 
+// ---------- cosmetics shop ----------
+await tab(a, "Wallet");
+await act(a, a.getByRole("button", { name: /^Buy 50 MONO$/ }), "Buy 50 MONO");
+await tab(a, "Shop");
+await expectCount(a.locator("[data-cosmetic]"), 3, "Shop lists the three seeded cosmetics");
+await a.locator('[data-cosmetic="3"] .cs-why').waitFor();
+passed.push("Shop: the shards-only Ashen Halo is disabled with a reason while short");
+await shot(a, "29-shop-before");
+const wardrobeHas = async (id) => { const info = await conn.getAccountInfo(pda("cosmetics", demoKey.toBuffer())); return !!info && (info.data[8 + (id >> 3)] & (1 << (id & 7))) !== 0; };
+const mono0 = await monoOf(demoKey);
+await act(a, a.locator('[data-cosmetic="1"] [data-buy="mono"]'), "Buy Gilded Frame");
+await a.locator('[data-cosmetic="1"][data-owned="true"]').waitFor({ timeout: 20_000 });
+if (!(await wardrobeHas(1))) throw new Error("the wardrobe bit for Gilded Frame is not set");
+if (Math.round((mono0 - await monoOf(demoKey)) * 1e6) / 1e6 !== 60) throw new Error("Gilded Frame did not burn 60 MONO");
+passed.push("Shop: Gilded Frame bought with 60 MONO (burned, wardrobe bit set on chain)");
+const shards = Number(await a.locator("[data-shards]").first().getAttribute("data-shards"));
+{
+  // Shards pay 100 for the title; a journey that fused only a 3-star copy has too few, so MONO pays 25 instead.
+  const how = shards >= 100 ? "shards" : "mono";
+  await act(a, a.locator(`[data-cosmetic="2"] [data-buy="${how}"]`), "Buy Bellwright's Title");
+  await a.locator('[data-cosmetic="2"][data-owned="true"]').waitFor({ timeout: 20_000 });
+  if (!(await wardrobeHas(2))) throw new Error("the wardrobe bit for Bellwright's Title is not set");
+  await a.locator('[data-cosmetic="2"]').getByRole("button", { name: "Equip" }).click();
+  passed.push(`Shop: Bellwright's Title bought with ${how} (${shards} shards held)`);
+}
+await a.locator('[data-cosmetic="1"]').getByRole("button", { name: "Equip" }).click();
+await a.locator('[data-cosmetic="1"][data-equipped="true"]').waitFor();
+await shot(a, "30-shop-after");
+await a.locator(".wl-chip [data-title]").getByText("Bellwright").waitFor();
+await tab(a, "Collection");
+await a.locator('.mk .gx-panel .tcg[data-frame="1"]').first().waitFor({ timeout: 20_000 });
+await a.locator('.tcg[data-frame="1"] a[data-verify]').first().waitFor();
+const href = await a.locator("a[data-verify]").first().getAttribute("href");
+if (!/^https:\/\/explorer\.solana\.com\/address\/[1-9A-HJ-NP-Za-km-z]{32,44}\?cluster=custom&customUrl=/.test(href)) throw new Error(`bad explorer link ${href}`);
+passed.push("Collection: equipped frame shows on owned cards, each with a well-formed Verify on-chain link");
+await shot(a, "31-framed-collection");
+await tab(a, "Ranked");
+await a.locator('[data-ladder] tr[data-you="true"] [data-title]').waitFor({ timeout: 20_000 });
+await shot(a, "32-ladder-title");
+
 console.log("passed:", passed.join(", "));
 if (errors.length) { console.log("errors:\n" + errors.join("\n")); process.exitCode = 1; }
 await browser.close();

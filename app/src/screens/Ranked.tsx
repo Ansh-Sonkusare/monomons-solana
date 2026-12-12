@@ -2,6 +2,7 @@ import { useApp, NeedWallet } from "../App";
 import { createProfile, joinQueue, leaveQueue } from "../arena3";
 import { PROVISIONAL_GAMES, TIERS, bucketOf, tierOf, who, type Snapshot } from "../v4";
 import { BringPicker, useBring } from "./bring";
+import { TitleTag, useEquipped } from "../cosmetics";
 import "./ranked.css";
 
 export const TIER_FROM = [0, 925, 1015, 1100, 1180, 1300];
@@ -10,6 +11,7 @@ const day = (ts: number) => new Date(ts * 1000).toLocaleDateString(undefined, { 
 
 export default function RankedScreen() {
   const { w, snap, busy, run } = useApp();
+  const { title } = useEquipped();
   const bring = useBring(snap ?? ({ mine: [], heroes: new Map() } as unknown as Snapshot));
   if (!snap) return <div className="gx-empty gx">Loading…</div>;
   const { season, profile: p } = snap;
@@ -81,7 +83,7 @@ export default function RankedScreen() {
             <tbody>
               {rows.slice(0, 25).map((r, i) => {
                 const t = tierOf(r.rating), you = !!me && r.player.equals(me);
-                return <tr key={r.player.toBase58()} className={you ? "you" : ""} data-you={you}><td className="num">{i + 1}</td><td className="num">{who(snap, r.player)}{you ? " (you)" : ""}</td><td><Emblem tier={t} size={24} /> {t}</td><td className="r num">{r.rating}</td></tr>;
+                return <tr key={r.player.toBase58()} className={you ? "you" : ""} data-you={you}><td className="num">{i + 1}</td><td className="num">{who(snap, r.player)}{you && <TitleTag def={title} />}{you ? " (you)" : ""}</td><td><Emblem tier={t} size={24} /> {t}</td><td className="r num">{r.rating}</td></tr>;
               })}
             </tbody>
           </table>
