@@ -19,4 +19,5 @@ Proof: `17-pick-demo.png`, `18-direct-*.png` (stage, callout, replacement, finis
 ## Gotchas
 - A match round is two transactions per side (commit, reveal), about 4 to 8 s locally; a full match is a few minutes.
 - Locked heroes stay locked until `close_match`; if both players walk away, anyone can close it only once it is Finished.
-- Fixtures: demo's Brannoc (201) is ascended in the journey before the match, so its bring entry shows C1.
+- The journey ends with a timeout claim: the rival joins and never answers, and after about 5 minutes (775 slots) the demo player presses **Claim timeout** (`27-claim-timeout.png`, `28-timeout-won.png`).
+- `FAST=1 ./drive.sh` skips summon, market, PvP and PvE to iterate on the arena sections on a fresh stack.

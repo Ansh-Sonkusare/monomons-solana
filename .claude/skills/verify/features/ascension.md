@@ -5,4 +5,4 @@
 - Cards carry a **C n** tag after ascending, an element sigil by the name and a **Loaner** badge on the three free starter copies, which show "Loaner · not tradable" instead of a list control.
 
 ## Driving it with Playwright
-`[data-asc-hero="<id>"][data-level]`, button `Ascend to C1`; `.tcg-tag.loan`; filter **Loaners**. Demo owns two Brannoc (201), so the journey ascends it and then expects one card and level 1. Proof: `14-ascension-before.png`, `15-ascension-after.png`.
+`[data-asc-hero="<id>"][data-level]`, button `Ascend to C1`; `.tcg-tag.loan`; filter **Loaners**. The journey summons ×10 first, because a duplicate can only be burned while the banner slot has `minted > burned`, which preloaded fixture heroes (Brannoc) do not; it then ascends the first row whose button is enabled. Proof: `14-summon-x10.png`, `15-ascension-before.png`, `16-ascension-after.png`.
