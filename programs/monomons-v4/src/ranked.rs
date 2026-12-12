@@ -92,10 +92,12 @@ pub struct Settled {
     pub after: [u16; 2],
 }
 
-/// Elo for a finished match. `winner` None is a draw; `no_contest` (a repeat opponent, or settled
+/// Elo for a finished match. `winner` None is a draw; `no_contest` (a repeat opponent, or finished
 /// after the season's grace) sets K = 0. One K per match, the larger of the two sides' (so 40 when
 /// either side is provisional), gives one delta: side 0 gains what side 1 loses. The delta is clamped
-/// so neither rating leaves 0..=u16::MAX, which keeps the match zero-sum at the bounds too.
+/// so neither rating leaves 0..=u16::MAX, which keeps the match zero-sum at the bounds too. When
+/// exactly one side is provisional, a result that would raise the established side is also a
+/// no-contest, so free new accounts can't feed an established one rating.
 pub fn settle(sides: [Side; 2], winner: Option<u8>, no_contest: bool) -> Settled {
     let score = match winner {
         None => rating::DRAW,
@@ -106,6 +108,15 @@ pub fn settle(sides: [Side; 2], winner: Option<u8>, no_contest: bool) -> Settled
     let [a, b] = sides.map(|s| i32::from(s.rating));
     let max = i32::from(u16::MAX);
     let d = i32::from(delta(sides[0].rating, sides[1].rating, score, k)).clamp((-a).max(b - max), (max - a).min(b)) as i16;
+    let provisional = sides.map(|s| s.games < rating::PROVISIONAL_GAMES);
+    let lifts_established = match provisional {
+        [false, true] => d > 0,
+        [true, false] => d < 0,
+        _ => false,
+    };
+    if lifts_established {
+        return settle(sides, winner, true);
+    }
     Settled { k: [k; 2], delta: [d, -d], after: [apply(sides[0].rating, d), apply(sides[1].rating, -d)] }
 }
 
@@ -206,6 +217,26 @@ mod tests {
                 }
             }
         }
+    }
+
+    /// opus L2: free provisional accounts could feed an established account rating. Against a
+    /// provisional opponent an established player can lose rating but never gain it.
+    #[test]
+    fn a_provisional_opponent_never_lifts_an_established_rating() {
+        let s = |rating, games| Side { rating, games };
+        let (est, new) = (s(1_000, 25), s(1_000, 0));
+        let r = settle([est, new], Some(0), false);
+        assert_eq!((r.k, r.delta), ([0, 0], [0, 0]), "the established winner gains nothing");
+        let r = settle([new, est], Some(1), false);
+        assert_eq!((r.k, r.delta), ([0, 0], [0, 0]), "either side order");
+        let r = settle([est, new], Some(1), false);
+        assert_eq!((r.k, r.delta), ([40, 40], [-20, 20]), "the provisional winner gains");
+        let r = settle([s(1_000, 25), s(1_100, 0)], None, false);
+        assert_eq!(r.delta, [0, 0], "a draw that would lift the lower-rated established side");
+        let r = settle([s(1_100, 25), s(1_000, 0)], None, false);
+        assert_eq!((r.k, r.delta), ([40, 40], [-6, 6]), "a draw that costs the established side");
+        let r = settle([s(1_000, 25), s(1_000, 30)], Some(0), false);
+        assert_eq!(r.delta, [10, -10], "two established sides rate as before");
     }
 
     #[test]

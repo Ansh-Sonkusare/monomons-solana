@@ -593,8 +593,8 @@ fn a_played_ranked_match_rates_its_winner_and_the_board_orders_by_rating() {
         assert_eq!(r.profile(player).rating, *rating);
     }
     assert_eq!(board[0], (win, 1_020));
-    assert_eq!(board[1], (q[1].pubkey(), 1_020), "a provisional loser makes the match K = 40, and a tie keeps the earlier row first");
-    assert_eq!(board[2..], [(lose, 980), (q[0].pubkey(), 980)], "a tie keeps the earlier row first");
+    assert_eq!(board[1..3], [(q[0].pubkey(), 1_000), (q[1].pubkey(), 1_000)], "a provisional loser can't lift an established winner");
+    assert_eq!(board[3], (lose, 980));
 }
 
 #[test]
