@@ -24,7 +24,7 @@
 .mu.se { color: #ffd36b; border-color: #ffc857; } .mu.rs { color: #8fb4d6; border-color: #5a86b0; }
 .slots .lockin { align-self: center; margin-left: 10px; min-height: 60px; }
 .mt-bring, .mt-tiles { display: flex; gap: 8px; flex-wrap: wrap; margin: 6px 0; }
-.mt-tile, .mt-card { display: grid; justify-items: center; gap: 2px; width: 104px; padding: 6px 4px; background: #0e0a09; border: 1px solid rgba(168, 128, 62, .3); border-top: 2px solid var(--mid, #a8803e); color: var(--gx-ink); font-size: 12px; text-align: center; }
+.mt-tile, .mt-card { display: grid; justify-items: center; align-content: start; gap: 2px; width: 112px; padding: 6px 4px; background: #0e0a09; border: 1px solid rgba(168, 128, 62, .3); border-top: 2px solid var(--mid, #a8803e); color: var(--gx-ink); font-size: 12px; text-align: center; }
 .mt-tile[aria-pressed="true"] { border-color: #f0cf8e; box-shadow: 0 0 14px rgba(240, 207, 142, .4); }
 .mt-tile.foe[aria-pressed="true"] { border-color: #d8473b; box-shadow: 0 0 14px rgba(216, 71, 59, .5); }
 .mt-card.pick { border-color: #8fe8c0; box-shadow: 0 0 12px rgba(143, 232, 192, .4); } .mt-card.reserve { border-color: #b98cff; }
@@ -33,3 +33,6 @@
 .mt-role { min-height: 14px; font: 700 10px Cinzel, serif; letter-spacing: .1em; text-transform: uppercase; color: #f0cf8e; }
 .mt-btns { display: flex; gap: 4px; } .mt-btns .gx-btn { min-height: 26px; padding: 0 8px; } .mt-btns .gx-btn[aria-pressed="true"] { background: rgba(143, 232, 192, .25); border-color: #8fe8c0; }
 .mt-lockrow { display: flex; align-items: center; gap: 12px; justify-content: flex-end; } .mt-lockrow .dim { flex: 1; }
+.mt-card { width: 148px; }
+.mt-tile .art, .mt-card .art { width: 56px; height: 56px; max-width: none !important; object-fit: contain; justify-self: center; }
+.mt-card .mt-btns { width: 100%; } .mt-card .mt-btns .gx-btn { flex: 1; padding: 0 4px; min-width: 0; }

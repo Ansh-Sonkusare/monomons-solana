@@ -48,6 +48,8 @@ function Ascension({ snap }: { snap: Snapshot }) {
         const main = usable[0];
         const dup = usable.slice(1).sort((x, y) => x.constellation - y.constellation)[0];
         const level = Math.max(...copies.map((c) => c.constellation));
+        const slot = snap.banner?.slots.find((x) => x.heroId === heroId);
+        const noMint = !!slot && slot.burned >= slot.minted;
         return (
           <div className={`asc-row ${rarityClass(hero.stars)}`} key={heroId} data-asc-hero={heroId} data-level={level}>
             <HeroArt id={heroId} size={56} stars={hero.stars} />
@@ -56,7 +58,7 @@ function Ascension({ snap }: { snap: Snapshot }) {
               <div className="asc-pips" aria-label={`Constellation ${level}`}>{hero.constellations.map((_, i) => <i key={i} className={i < level ? "on" : ""} />)}<b className="num">C{level}</b></div>
               <ul className="asc-bonus">{hero.constellations.map((b, i) => <li key={i} className={i < level ? "on" : ""}><span className="num">C{i + 1}</span> {describeBonus(b)}</li>)}</ul>
             </div>
-            <button className="gx-btn ghost sm" disabled={busy || !main || !dup || level >= 6 || main.constellation >= 6} title={!dup ? "You need a second copy to burn" : level >= 6 ? "Already at C6" : `Burn copy #${dup.serial}`}
+            <button className="gx-btn ghost sm" disabled={busy || !main || !dup || level >= 6 || main.constellation >= 6 || noMint} title={noMint ? "The banner has no minted copy of this hero left to burn" : !dup ? "You need a second copy to burn" : level >= 6 ? "Already at C6" : `Burn copy #${dup.serial}`}
               onClick={() => run(`Ascend ${heroMeta(heroId).name.split(" ")[0]}`, () => ascend(w!, main, dup))}>{level >= 6 ? "Max C6" : dup ? `Ascend to C${main.constellation + 1}` : "Need a duplicate"}</button>
           </div>
         );

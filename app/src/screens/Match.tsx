@@ -114,14 +114,27 @@ function MatchView({ a, onDone }: { a: Arena; onDone: (o: Outcome) => void }) {
       </>
     );
   }
+  if (a.phase === "finished" && a.snaps[0][0].heroId === 0) return <Forfeited a={a} mySide={mySide} settle={settle} busy={busy} />;
   return <Stage a={a} s={s} mySide={mySide} settle={settle} />;
 }
 
 function PlaqueBar({ a, s, mySide }: { a: Arena; s: Snapshot; mySide: number }) {
+  const { w, busy, run } = useApp();
   const left = a.phaseStart + (a.phase === "pickReveal" ? REVEAL_SLOTS : FREE_SLOTS + a.bank[mySide]) - s.slot;
   return (
     <div className="ar-result" data-match-phase={a.phase}>
       <span>{a.ranked ? "Ranked match" : "Direct match"} vs <span className="num">{short(a.players[1 - mySide])}</span> · {a.phase === "pickReveal" ? "Both locked in. Revealing teams…" : "Team selection"} · <span className="num">{secs(left)}</span> left</span>
+      {lateSides(a, s.slot).some(Boolean) && <button className="gx-btn danger sm" disabled={busy} onClick={() => run("Claim timeout", () => claimMatchTimeout(w!, a))}>Claim timeout</button>}
+    </div>
+  );
+}
+
+/** A match that ended before the teams were revealed (a timeout in team selection): nothing to stage, only to close. */
+function Forfeited({ a, mySide, settle, busy }: { a: Arena; mySide: number; settle: () => void; busy: boolean }) {
+  return (
+    <div className="ar-result win" data-match-phase="finished">
+      <span><b>{a.winner === null ? "Draw." : a.winner === mySide ? "Victory by timeout." : "Defeat by timeout."}</b> The match ended during team selection.</span>
+      <button className="gx-btn" disabled={busy} onClick={settle}>{a.ranked ? "Settle ratings" : "Close match"}</button>
     </div>
   );
 }
@@ -149,6 +162,15 @@ function roundLog(p: Arena, n: Arena, mySide: number): Omit<LogLine, "id">[] {
   }
   return out.length ? out : [{ text: "Nothing connected.", kind: "sys" }];
 }
+
+/** Which sides missed their window, as `claim_match_timeout` judges it (two slots of slack for the clock read). */
+const lateSides = (a: Arena, slot: number): boolean[] => [0, 1].map((i) => {
+  if (a.phase === "pickCommit" || a.phase === "turnCommit") return !a.committed[i] && slot > a.phaseStart + FREE_SLOTS + a.bank[i] + 2;
+  if (a.phase === "replace") return a.field.team[i][a.field.active[i]].hp === 0 && slot > a.phaseStart + FREE_SLOTS + a.bank[i] + 2;
+  if (a.phase === "pickReveal") return !a.picked[i] && slot > a.phaseStart + REVEAL_SLOTS + 2;
+  if (a.phase === "turnReveal") return !a.revealed[i] && slot > a.phaseStart + REVEAL_SLOTS + 2;
+  return false;
+});
 
 const pct = (v: number, m: number) => `${Math.max(0, Math.min(100, (v / Math.max(m, 1)) * 100))}%`;
 
@@ -188,13 +210,7 @@ function Stage({ a, s, mySide, settle }: { a: Arena; s: Snapshot; mySide: 0 | 1;
   const pick = (i: number) => canSwitch(i) && (inCommit || inReplace) && setChoice({ kind: "switch", slot: i });
 
   const clockLeft = a.phaseStart + (a.phase === "turnReveal" ? REVEAL_SLOTS : FREE_SLOTS + a.bank[mySide]) - s.slot;
-  const late = [0, 1].map((i) => {
-    if (a.phase === "turnCommit") return !a.committed[i] && s.slot > a.phaseStart + FREE_SLOTS + a.bank[i] + 2;
-    if (a.phase === "replace") return a.field.team[i][a.field.active[i]].hp === 0 && s.slot > a.phaseStart + FREE_SLOTS + a.bank[i] + 2;
-    if (a.phase === "turnReveal") return !a.revealed[i] && s.slot > a.phaseStart + REVEAL_SLOTS + 2;
-    return false;
-  });
-  const canClaim = !finished && (late[0] || late[1]);
+  const canClaim = !finished && lateSides(a, s.slot).some(Boolean);
 
   const myEl = effect(mySnap.element, foeSnap.element), foeEl = effect(foeSnap.element, mySnap.element);
   useEffect(() => {

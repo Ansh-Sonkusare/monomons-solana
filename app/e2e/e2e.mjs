@@ -21,7 +21,7 @@ async function open(name, who) {
 const tab = async (p, name) => { await p.getByRole("navigation").getByRole("button", { name }).click(); await p.waitForTimeout(600); };
 async function act(p, button, label) {
   await button.click();
-  await p.locator(".status").filter({ hasText: new RegExp(`${label}(: done| failed)`) }).waitFor({ timeout: 90_000 });
+  await p.locator(".status").filter({ hasText: new RegExp(`${label}(: done| failed)`) }).waitFor({ timeout: 90_000 }).catch(async (err) => { await p.screenshot({ path: `${SHOTS}/FAIL-${label.replace(/\W+/g, "-")}.png` }); throw err; });
   const text = await p.locator(".status").innerText();
   if (text.includes("failed")) throw new Error(`${label}: ${text}`);
   passed.push(label);
@@ -34,6 +34,9 @@ const hero = (p, id, panel = 1) => p.locator(".mk .gx-panel").nth(panel).locator
 const expectCount = async (loc, n, what) => { await loc.first().waitFor({ timeout: 20_000 }); const got = await loc.count(); if (got !== n) throw new Error(`${what}: expected ${n}, got ${got}`); passed.push(what); };
 
 const a = await open("demo", "demo"), b = await open("rival", "rival");
+// FAST=1 skips the long early journey (summon, market, PvP, PvE) to iterate on the arena sections on a fresh stack.
+const FAST = !!process.env.FAST;
+if (!FAST) {
 
 await tab(a, "Summon");
 await expectCount(a.locator(".sm-row"), 16, "Summon deck lists 16 heroes");
@@ -141,28 +144,52 @@ if (!(await a.locator(".ar-result").count())) throw new Error(`PvE never settled
 passed.push(`PvE settled after ${rounds} rounds: ${(await a.locator(".ar-result").innerText()).split("\n")[0]}`);
 await shot(a, "13-pve-result");
 
-// ---------- ascension: burn demo's second Brannoc into the first ----------
-await a.reload(); await tab(a, "Collection");
-const asc = a.locator('[data-asc-hero="201"]');
+}
+
+// ---------- ascension: a 10-summon makes duplicates, then one is burned into its twin ----------
+await tab(a, "Summon");
+await act(a, a.getByRole("button", { name: /^Summon ×10 for/ }), "Summon ×10");
+const tenfold = a.getByRole("dialog", { name: "Summon result" });
+await tenfold.waitFor({ timeout: 30_000 });
+await tenfold.getByRole("button", { name: "Reveal all" }).click().catch(() => {});
+await tenfold.locator('.flip[data-flipped="true"] .tcg').nth(9).waitFor({ timeout: 15_000 });
+await shot(a, "14-summon-x10");
+await tenfold.getByRole("button", { name: "Done" }).click();
+passed.push("Summon ×10 revealed ten heroes");
+await tab(a, "Collection");
+const asc = a.locator("[data-asc-hero]").filter({ has: a.locator("button:not([disabled])", { hasText: "Ascend to C1" }) }).first();
 await asc.waitFor({ timeout: 20_000 });
-if ((await asc.getAttribute("data-level")) !== "0") throw new Error("Brannoc should start at C0");
-await shot(a, "14-ascension-before");
-await act(a, asc.getByRole("button", { name: "Ascend to C1" }), "Ascend Brannoc");
-await a.locator('[data-asc-hero="201"][data-level="1"]').waitFor({ timeout: 20_000 });
-await hero(a, 201).getByText("C1").first().waitFor();
-await expectCount(a.locator('.tcg[data-hero="201"]'), 1, "Ascension burned the duplicate");
-passed.push("Ascension raised Brannoc to C1 and listed its first bonus");
-await shot(a, "15-ascension-after");
+const ascHero = await asc.getAttribute("data-asc-hero");
+const copiesBefore = await a.locator(`.tcg[data-hero="${ascHero}"]`).count();
+await shot(a, "15-ascension-before");
+await act(a, asc.getByRole("button", { name: "Ascend to C1" }), "Ascend \\w+");
+await a.locator(`[data-asc-hero="${ascHero}"][data-level="1"]`).waitFor({ timeout: 20_000 });
+await a.locator(`.tcg[data-hero="${ascHero}"] .tcg-tag.con`).first().waitFor({ timeout: 20_000 });
+await expectCount(a.locator(`.tcg[data-hero="${ascHero}"]`), copiesBefore - 1, "Ascension burned the duplicate");
+passed.push(`Ascension raised hero ${ascHero} to C1`);
+await shot(a, "16-ascension-after");
 
 // ---------- 3v3 matches ----------
-const rivalKey = Keypair.fromSecretKey(Uint8Array.from(JSON.parse(readFileSync(new URL("../public/demo-player.json", import.meta.url), "utf8")).rival)).publicKey.toBase58();
+const rivalKey = Keypair.fromSecretKey(Uint8Array.from(JSON.parse(readFileSync(new globalThis.URL("../public/demo-player.json", import.meta.url), "utf8")).rival)).publicKey.toBase58();
 const setBring = async (p, wanted) => {
+  const seen = new Set();
   for (const tile of await p.locator(".mt-bring .mt-tile").all()) {
     const key = `${await tile.getAttribute("data-hero")}:${await tile.getAttribute("data-loaner")}`;
-    const on = (await tile.getAttribute("aria-pressed")) === "true";
-    if (on !== wanted.includes(key)) await tile.click();
+    const want = wanted.includes(key) && !seen.has(key);
+    if (want) seen.add(key);
+    if ((await tile.getAttribute("aria-pressed")) === "true" !== want) await tile.click();
   }
 };
+
+// The Reveal that follows a second Lock in replaces its status line within milliseconds, so wait on any sign it went through.
+async function lockClick(p) {
+  await p.getByRole("button", { name: "Lock in", exact: true }).click();
+  await p.waitForFunction(() => {
+    const t = document.querySelector(".status")?.textContent ?? "";
+    if (/Lock in failed/.test(t)) throw new Error(t);
+    return /Lock in: done|Reveal/.test(t) || /Locked in/.test(document.body.innerText) || !!document.querySelector(".stage.m3");
+  }, null, { timeout: 60_000 });
+}
 
 async function pickTeams(p, manual) {
   await p.locator('[data-phase="pick"]').waitFor({ timeout: 60_000 });
@@ -172,7 +199,7 @@ async function pickTeams(p, manual) {
     await p.locator(".mt-tile.foe").first().click();
     await shot(p, manual);
   } else await p.getByRole("button", { name: "Suggest team" }).click();
-  await act(p, p.getByRole("button", { name: "Lock in" }), "Lock in");
+  await lockClick(p);
 }
 
 let sawEffect = false, sawReplace = false, mrounds = 0;
@@ -196,8 +223,7 @@ async function playSide(p, who, tag) {
         for (const btn of move) if (await btn.count()) { await btn.click(); chose = true; break; }
         if (!chose && (await benchOn.count())) await benchOn.first().click();
         if (await lock.isEnabled()) {
-          await lock.click();
-          await p.locator(".status").filter({ hasText: /Lock in(: done| failed)/ }).waitFor({ timeout: 60_000 }).catch(() => {});
+          await lockClick(p);
           if (who === "demo") { mrounds++; if (mrounds === 3) await shot(p, `${tag}-mid`); }
         }
       }
@@ -229,9 +255,11 @@ passed.push("3v3 match: bring 5, pick 3 with a reserve and a ban, locked in blin
 await playMatch("18-direct");
 passed.push(`Direct 3v3 played to the end in ${mrounds} demo mrounds (callout seen: ${sawEffect}, replacement seen: ${sawReplace})`);
 await act(a, a.getByRole("button", { name: "Close match" }), "Close match");
+await b.locator(".stage.m3").waitFor({ state: "detached", timeout: 20_000 });
 await a.locator('[data-outcome]').waitFor({ timeout: 20_000 });
 passed.push(`Direct result: ${(await a.locator("[data-outcome]").innerText()).split("\n")[0]}`);
 await shot(a, "19-direct-result");
+await a.getByRole("button", { name: "Dismiss" }).first().click();
 
 // ---------- ranked ----------
 await tab(a, "Ranked"); await tab(b, "Ranked");
@@ -246,7 +274,7 @@ await act(b, b.getByRole("button", { name: /^Join ranked queue/ }), "Join queue"
 for (const p of [a, b]) await p.getByText("Your ranked match is live").waitFor({ timeout: 20_000 });
 passed.push("Ranked: second player joining the queue paired on the spot");
 for (const p of [a, b]) await tab(p, "Match");
-mrounds = 0; sawEffect = false; sawReplace = true;
+mrounds = 0; sawEffect = false; sawReplace = false;
 await Promise.all([pickTeams(a, null), pickTeams(b, null)]);
 await playMatch("22-ranked");
 await act(a, a.getByRole("button", { name: "Settle ratings" }), "Settle ratings");
@@ -262,6 +290,26 @@ if (/Victory|Defeat/.test(banner) && ra === 1000) throw new Error("a decided mat
 passed.push(`Ratings after the match: demo ${ra}, rival ${rb}`);
 await a.locator('[data-ladder] tr[data-you="true"]').waitFor({ timeout: 20_000 });
 await shot(a, "24-ladder-demo"); await shot(b, "25-ladder-rival");
+
+// ---------- timeout claim: rival joins a match and never answers ----------
+await a.getByRole("button", { name: "Dismiss" }).first().click().catch(() => {});
+await tab(a, "Match"); await tab(b, "Match");
+await a.locator(".mt-bring .mt-tile").first().waitFor({ timeout: 20_000 });
+await a.getByLabel("Opponent address").fill(rivalKey);
+await act(a, a.getByRole("button", { name: "Create match" }), "Create match");
+await b.locator("[data-invite]").waitFor({ timeout: 20_000 });
+await act(b, b.getByRole("button", { name: "Join with my bring" }), "Join match");
+await pickTeams(a, null);
+await a.locator("[data-match-phase]").getByText("Team selection").waitFor();
+await shot(a, "26-waiting-on-rival");
+await a.getByRole("button", { name: "Claim timeout" }).waitFor({ timeout: 480_000 });
+await shot(a, "27-claim-timeout");
+await act(a, a.getByRole("button", { name: "Claim timeout" }), "Claim timeout");
+await a.getByText("Victory by timeout").waitFor({ timeout: 20_000 });
+await act(a, a.getByRole("button", { name: "Close match" }), "Close match");
+await a.locator('[data-outcome="win"]').waitFor({ timeout: 20_000 });
+passed.push("Timeout claim: the silent rival forfeited team selection and the match closed");
+await shot(a, "28-timeout-won");
 
 console.log("passed:", passed.join(", "));
 if (errors.length) { console.log("errors:\n" + errors.join("\n")); process.exitCode = 1; }

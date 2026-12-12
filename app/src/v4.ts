@@ -58,7 +58,7 @@ export const matchup = (atk: Element, def: Element) => CHART[ELEMENTS.indexOf(at
 /** One constellation level, as Anchor decodes it: `{ stat: { stat: {atk:{}}, bps } }`, `{ cooldown: {} }`, `{ energyCost: { amount } }`, `{ effectPct: { bps } }`. */
 export type Bonus = Record<string, Record<string, any>>;
 export type Hero = { id: number; stars: Stars; stats: Stats; kit: Kit; element: Element; constellations: Bonus[] };
-export type Slot = { heroId: number; stars: Stars; supply: number; minted: number };
+export type Slot = { heroId: number; stars: Stars; supply: number; minted: number; burned: number };
 export type Banner = { pk: PublicKey; id: number; price: number; startTs: number; endTs: number; featured: number | null; slots: Slot[]; pending: number };
 export type Pity = { sinceFive: number; sinceFour: number; guaranteed: boolean; inFlight: PublicKey | null };
 /** A pull committed but not revealed: the randomness account it waits on and how long it has waited. */
@@ -95,7 +95,7 @@ export const nextRates = (p: Pity | null) => {
 const toHero = ({ heroId, rarity, stats, kit, element, constellations }: any): Hero => ({ id: heroId, stars: STARS[variant(rarity)], stats, kit, element: variant(element) as Element, constellations });
 const toBanner = (pk: PublicKey, a: any): Banner => ({
   pk, id: Number(a.bannerId), price: Number(a.price) / UNIT, startTs: Number(a.startTs), endTs: Number(a.endTs), featured: a.featured,
-  slots: a.slots.slice(0, a.slotCount).map((x: any) => ({ heroId: x.heroId, stars: ([3, 4, 5] as const)[x.rarity], supply: x.supply, minted: x.minted })),
+  slots: a.slots.slice(0, a.slotCount).map((x: any) => ({ heroId: x.heroId, stars: ([3, 4, 5] as const)[x.rarity], supply: x.supply, minted: x.minted, burned: x.burned })),
   pending: a.pending,
 });
 const toBattle = ({ publicKey, account: a }: any): Battle => ({
