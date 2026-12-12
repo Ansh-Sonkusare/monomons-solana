@@ -130,7 +130,7 @@ pub fn create_profile(ctx: Context<CreateProfile>) -> Result<()> {
 // ---------- queue ----------
 
 /// A neighbour bucket's queue, `None` until someone joins that bucket. The seeds constraint fixes
-/// which account this is; bucket 0's "below" and bucket 24's "above" (seeds 255 and 25) never exist.
+/// which account this is; bucket 0's "below" and bucket 5's "above" (seeds 255 and 6) never exist.
 /// Reads `entries` into one exact allocation: borsh starts a Vec at 4 KB and doubles it, and the bump
 /// heap never frees the outgrown buffer, so three queues read that way overflow the 32 KB heap.
 fn load_queue(info: &AccountInfo) -> Result<Option<Queue>> {
