@@ -83,6 +83,7 @@ pub fn initialize(
         bump: ctx.bumps.config,
         pve_cap,
         stardust_granted: 0,
+        stardust_burned: 0,
     });
     Ok(())
 }
@@ -196,6 +197,7 @@ pub fn create_banner<'info>(
         slot_count: n as u8,
         pending: 0,
         bump: ctx.bumps.banner,
+        accepts_soft: input.accepts_soft,
     });
     Ok(())
 }

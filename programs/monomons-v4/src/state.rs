@@ -23,6 +23,8 @@ pub struct Config {
     pub pve_cap: u64,
     /// Stardust ledger: every Stardust ever granted. Held by players = granted - burned.
     pub stardust_granted: u64,
+    /// Stardust ledger: every Stardust ever spent on pulls.
+    pub stardust_burned: u64,
 }
 
 #[account]
@@ -36,6 +38,8 @@ pub struct Player {
     pub pve_period: u32,
     /// Stardust won from PvE in `pve_period`, at most `config.pve_cap`.
     pub pve_won: u64,
+    /// The last `MONTH` period `claim_missions` paid for.
+    pub missions_period: Option<u32>,
 }
 
 #[derive(AnchorSerialize, AnchorDeserialize, Clone, Copy, PartialEq, Eq, Debug, Default, InitSpace)]
@@ -114,6 +118,8 @@ pub struct BannerInput {
     pub end_ts: i64,
     pub featured: Option<u16>,
     pub slots: Vec<SlotInput>,
+    /// Main banners take Stardust as well as MONO; premium banners take MONO only.
+    pub accepts_soft: bool,
 }
 
 /// ["banner", banner_id u64 LE]
@@ -133,6 +139,8 @@ pub struct Banner {
     /// Reserved by unrevealed pulls.
     pub pending: u32,
     pub bump: u8,
+    /// `pull` may be paid in Stardust, at `price` Stardust a pull.
+    pub accepts_soft: bool,
 }
 
 impl Banner {

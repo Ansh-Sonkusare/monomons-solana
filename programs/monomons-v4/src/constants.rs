@@ -4,3 +4,5 @@ pub const MONO_DECIMALS: u8 = 6;
 pub const MONO_UNIT: u64 = 1_000_000;
 /// Length of a Stardust period (PvE cap, missions): 30 days.
 pub const MONTH: i64 = 30 * 86_400;
+/// Stardust `claim_missions` pays once per `MONTH` period.
+pub const MISSIONS_GRANT: u64 = 200 * MONO_UNIT;

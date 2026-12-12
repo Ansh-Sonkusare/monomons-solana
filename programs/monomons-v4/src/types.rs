@@ -3,6 +3,13 @@ use anchor_lang::prelude::*;
 
 pub use crate::state::Stats;
 
+/// What a pull is paid with. Stardust and MONO share base units: a pull costs `banner.price` of either.
+#[derive(AnchorSerialize, AnchorDeserialize, Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Currency {
+    Mono,
+    Stardust,
+}
+
 #[derive(AnchorSerialize, AnchorDeserialize, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Debug, InitSpace)]
 pub enum Rarity {
     Three,

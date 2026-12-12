@@ -39,6 +39,11 @@ pub fn transfer_from_config<'info>(
     )
 }
 
+/// The 30-day period `now` falls in.
+pub fn period(now: i64) -> Result<u32> {
+    Ok(u32::try_from(now / crate::constants::MONTH).map_err(|_| ProgramError::ArithmeticOverflow)?)
+}
+
 /// `a * bps / 10_000`, rounded down.
 pub fn bps_of(a: u64, bps: u16) -> Result<u64> {
     let v = (a as u128)

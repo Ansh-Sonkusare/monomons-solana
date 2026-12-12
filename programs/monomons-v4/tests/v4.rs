@@ -691,3 +691,45 @@ fn a_pve_loss_or_timeout_pays_nothing() {
     assert_eq!((w.mono(&p.pubkey()), w.player_record(&p.pubkey()).stardust, w.vault_mono()), (GRANT, 0, 0));
     assert!(!w.character(&c).in_battle && !w.exists(&battle_pda(&c)));
 }
+
+// ---------- Stardust ----------
+
+fn shift_month(w: &mut World) {
+    let mut clock = w.svm.get_sysvar::<anchor_lang::prelude::Clock>();
+    clock.unix_timestamp += monomons_v4::constants::MONTH;
+    w.svm.set_sysvar(&clock);
+}
+
+#[test]
+fn claim_missions_pays_200_stardust_once_a_period() {
+    let mut w = World::with_banner();
+    let p = w.player(0);
+    w.claim_missions(&p).unwrap();
+    assert_eq!(w.player_record(&p.pubkey()).stardust, 200 * UNIT);
+    assert_error(w.claim_missions(&p), E::MissionsClaimed);
+    shift_month(&mut w);
+    w.claim_missions(&p).unwrap();
+    assert_eq!(w.player_record(&p.pubkey()).stardust, 400 * UNIT);
+    assert_eq!(w.config().stardust_granted, 400 * UNIT);
+    assert_eq!(w.mono(&p.pubkey()), GRANT, "Stardust is a counter, never MONO");
+}
+
+#[test]
+fn stardust_pays_for_pulls_only_on_banners_that_accept_it() {
+    let mut w = World::with_banner();
+    let mut premium = test_banner();
+    premium.accepts_soft = false;
+    w.create_banner(2, premium).unwrap();
+    let p = w.player(0);
+    let rnd = w.new_randomness();
+    assert_error(w.pull_paying(&p, 1, &rnd, 1, Currency::Stardust), E::NotEnoughStardust);
+    w.claim_missions(&p).unwrap();
+    let supply = w.mono_supply();
+    assert_error(w.pull_paying(&p, 2, &rnd, 1, Currency::Stardust), E::SoftNotAccepted);
+    w.pull_paying(&p, 1, &rnd, 1, Currency::Stardust).unwrap();
+    assert_eq!(w.player_record(&p.pubkey()).stardust, 200 * UNIT - PULL_PRICE);
+    assert_eq!((w.mono(&p.pubkey()), w.mono_supply()), (GRANT, supply), "no MONO burned");
+    let c = w.config();
+    assert_eq!((c.stardust_granted, c.stardust_burned), (200 * UNIT, PULL_PRICE));
+    assert_eq!(w.banner(1).pending, 1);
+}

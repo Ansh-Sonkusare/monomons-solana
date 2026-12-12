@@ -6,7 +6,6 @@ use crate::combat::{self, Fighter};
 use crate::errors::MonomonsError;
 use crate::gacha::sub_seed;
 use crate::randomness;
-use crate::constants::MONTH;
 use crate::state::{Battle, Character, Config, Enemy, HeroDef, Mode, Player, Status, CHALLENGER, OPPONENT};
 use crate::constellation::{effective_kit, effective_stats};
 use crate::types::{Duel, Kit, Move, Stats};
@@ -146,7 +145,7 @@ fn finish<'info>(
 
 /// Credits a PvE win: `reward` Stardust, cut to what is left of the player's cap this period.
 fn grant_pve(config: &mut Config, player: &mut Player, reward: u64, now: i64) -> Result<u64> {
-    let period = u32::try_from(now / MONTH).map_err(|_| ProgramError::ArithmeticOverflow)?;
+    let period = super::period(now)?;
     if player.pve_period != period {
         player.pve_period = period;
         player.pve_won = 0;

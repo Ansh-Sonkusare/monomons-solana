@@ -451,10 +451,15 @@ impl World {
     // ---------- v4: pull, reveal, abandon ----------
 
     pub fn pull(&mut self, player: &Keypair, banner_id: u64, randomness: &Pubkey, count: u8) -> TransactionResult {
+        self.pull_paying(player, banner_id, randomness, count, Currency::Mono)
+    }
+
+    pub fn pull_paying(&mut self, player: &Keypair, banner_id: u64, randomness: &Pubkey, count: u8, pay: Currency) -> TransactionResult {
         let banner = banner_pda(banner_id);
         let accounts = accounts::PullCtx {
             player: player.pubkey(),
             config: config_pda(),
+            player_record: player_pda(&player.pubkey()),
             banner,
             pity: pity_pda(&banner, &player.pubkey()),
             pull: pull_pda(randomness),
@@ -464,7 +469,12 @@ impl World {
             token_program: token::ID,
             system_program: system_program::ID,
         };
-        self.send(player, accounts, instruction::Pull { count })
+        self.send(player, accounts, instruction::Pull { count, pay })
+    }
+
+    pub fn claim_missions(&mut self, player: &Keypair) -> TransactionResult {
+        let accounts = accounts::ClaimMissions { player: player.pubkey(), config: config_pda(), player_record: player_pda(&player.pubkey()) };
+        self.send(player, accounts, instruction::ClaimMissions {})
     }
 
     pub fn reveal(&mut self, revealer: &Keypair, puller: &Pubkey, banner_id: u64, randomness: &Pubkey) -> TransactionResult {
@@ -812,5 +822,6 @@ pub fn test_banner() -> BannerInput {
         end_ts: T0 + DAY,
         featured: Some(FEATURED),
         slots: vec![slot(101, 6), slot(102, 4), slot(103, 4), slot(201, 40), slot(301, 100), slot(302, 50)],
+        accepts_soft: true,
     }
 }

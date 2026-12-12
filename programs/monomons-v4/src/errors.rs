@@ -111,4 +111,9 @@ pub enum MonomonsError {
     WrongProfile,
     /// Nonces with the top bit set belong to ranked matches.
     RankedNonce,
+    /// This banner takes MONO only.
+    SoftNotAccepted,
+    NotEnoughStardust,
+    /// `claim_missions` already paid this period.
+    MissionsClaimed,
 }

@@ -5,8 +5,8 @@ use crate::errors::MonomonsError;
 use crate::gacha;
 use crate::randomness;
 use crate::randomness::SlotHash;
-use crate::state::{Banner, Character, Config, Pity, Pull};
-use crate::types::MULTI;
+use crate::state::{Banner, Character, Config, Pity, Player, Pull};
+use crate::types::{Currency, MULTI};
 
 #[event]
 pub struct PullRevealed {
@@ -22,8 +22,10 @@ pub struct PullRevealed {
 pub struct PullCtx<'info> {
     #[account(mut)]
     pub player: Signer<'info>,
-    #[account(seeds = [b"config"], bump = config.bump)]
+    #[account(mut, seeds = [b"config"], bump = config.bump)]
     pub config: Box<Account<'info, Config>>,
+    #[account(mut, seeds = [b"player", player.key().as_ref()], bump = player_record.bump)]
+    pub player_record: Box<Account<'info, Player>>,
     #[account(mut, seeds = [b"banner", banner.banner_id.to_le_bytes().as_ref()], bump = banner.bump)]
     pub banner: Box<Account<'info, Banner>>,
     #[account(
@@ -53,8 +55,9 @@ pub struct PullCtx<'info> {
     pub system_program: Program<'info, System>,
 }
 
-/// `count` is 1 or 10. A 10-pull is one pull: one target slot, one reveal.
-pub fn pull(mut ctx: Context<PullCtx>, count: u8) -> Result<()> {
+/// `count` is 1 or 10. A 10-pull is one pull: one target slot, one reveal. `pay` burns MONO, or spends
+/// Stardust on a banner that `accepts_soft`.
+pub fn pull(mut ctx: Context<PullCtx>, count: u8, pay: Currency) -> Result<()> {
     let a = &mut ctx.accounts;
     require!(count == 1 || count == MULTI, MonomonsError::BadPullCount);
     let clock = Clock::get()?;
@@ -75,14 +78,23 @@ pub fn pull(mut ctx: Context<PullCtx>, count: u8) -> Result<()> {
         .ok_or(ProgramError::ArithmeticOverflow)?;
     require!(reserved <= banner.total_supply(), MonomonsError::SoldOut);
     let cost = banner.price.checked_mul(count as u64).ok_or(ProgramError::ArithmeticOverflow)?;
-    require!(a.player_mono.amount >= cost, MonomonsError::NotEnoughMono);
-
-    let accounts = Burn {
-        mint: a.mono_mint.to_account_info(),
-        from: a.player_mono.to_account_info(),
-        authority: a.player.to_account_info(),
-    };
-    token::burn(CpiContext::new(a.token_program.key(), accounts), cost)?;
+    match pay {
+        Currency::Mono => {
+            require!(a.player_mono.amount >= cost, MonomonsError::NotEnoughMono);
+            let accounts = Burn {
+                mint: a.mono_mint.to_account_info(),
+                from: a.player_mono.to_account_info(),
+                authority: a.player.to_account_info(),
+            };
+            token::burn(CpiContext::new(a.token_program.key(), accounts), cost)?;
+        }
+        Currency::Stardust => {
+            require!(banner.accepts_soft, MonomonsError::SoftNotAccepted);
+            let record = &mut a.player_record;
+            record.stardust = record.stardust.checked_sub(cost).ok_or(MonomonsError::NotEnoughStardust)?;
+            a.config.stardust_burned = a.config.stardust_burned.checked_add(cost).ok_or(ProgramError::ArithmeticOverflow)?;
+        }
+    }
 
     banner.pending = banner.pending.checked_add(count as u32).ok_or(ProgramError::ArithmeticOverflow)?;
     a.pity.in_flight = Some(a.pull.key());

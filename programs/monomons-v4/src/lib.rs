@@ -65,8 +65,12 @@ pub mod monomons_v4 {
         instructions::wallet::buy_mono(ctx, amount)
     }
 
-    pub fn pull(ctx: Context<PullCtx>, count: u8) -> Result<()> {
-        instructions::pull::pull(ctx, count)
+    pub fn pull(ctx: Context<PullCtx>, count: u8, pay: Currency) -> Result<()> {
+        instructions::pull::pull(ctx, count, pay)
+    }
+
+    pub fn claim_missions(ctx: Context<ClaimMissions>) -> Result<()> {
+        instructions::wallet::claim_missions(ctx)
     }
 
     pub fn reveal<'info>(ctx: Context<'info, Reveal<'info>>) -> Result<()> {

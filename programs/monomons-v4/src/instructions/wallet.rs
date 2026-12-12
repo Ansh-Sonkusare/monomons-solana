@@ -2,7 +2,7 @@ use anchor_lang::prelude::*;
 use anchor_spl::associated_token::AssociatedToken;
 use anchor_spl::token::{self, Mint, MintTo, Token, TokenAccount, Transfer};
 
-use crate::constants::MONO_UNIT;
+use crate::constants::{MISSIONS_GRANT, MONO_UNIT};
 use crate::errors::MonomonsError;
 use crate::state::{Character, Config, Player};
 
@@ -49,6 +49,7 @@ pub fn register<'info>(mut ctx: Context<'info, Register<'info>>) -> Result<()> {
         stardust: 0,
         pve_period: 0,
         pve_won: 0,
+        missions_period: None,
     });
     mint_mono(&a.token_program, &a.config, &a.mono_mint, &a.player_mono, a.config.starter_grant)?;
 
@@ -134,4 +135,24 @@ fn mint_mono<'info>(
         CpiContext::new_with_signer(token_program.key(), accounts, &[&[b"config", &[config.bump]]]),
         amount,
     )
+}
+
+#[derive(Accounts)]
+pub struct ClaimMissions<'info> {
+    pub player: Signer<'info>,
+    #[account(mut, seeds = [b"config"], bump = config.bump)]
+    pub config: Box<Account<'info, Config>>,
+    #[account(mut, seeds = [b"player", player.key().as_ref()], bump = player_record.bump)]
+    pub player_record: Box<Account<'info, Player>>,
+}
+
+/// Grants `MISSIONS_GRANT` Stardust once per 30-day period.
+pub fn claim_missions(ctx: Context<ClaimMissions>) -> Result<()> {
+    let a = ctx.accounts;
+    let period = super::period(Clock::get()?.unix_timestamp)?;
+    require!(a.player_record.missions_period != Some(period), MonomonsError::MissionsClaimed);
+    a.player_record.missions_period = Some(period);
+    a.player_record.stardust = a.player_record.stardust.checked_add(MISSIONS_GRANT).ok_or(ProgramError::ArithmeticOverflow)?;
+    a.config.stardust_granted = a.config.stardust_granted.checked_add(MISSIONS_GRANT).ok_or(ProgramError::ArithmeticOverflow)?;
+    Ok(())
 }
