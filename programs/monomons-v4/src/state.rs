@@ -118,6 +118,7 @@ pub struct BannerInput {
     pub end_ts: i64,
     pub featured: Option<u16>,
     pub slots: Vec<SlotInput>,
+    pub odds: Odds,
     /// Main banners take Stardust as well as MONO; premium banners take MONO only.
     pub accepts_soft: bool,
 }
@@ -141,6 +142,7 @@ pub struct Banner {
     pub bump: u8,
     /// `pull` may be paid in Stardust, at `price` Stardust a pull.
     pub accepts_soft: bool,
+    pub odds: Odds,
 }
 
 impl Banner {

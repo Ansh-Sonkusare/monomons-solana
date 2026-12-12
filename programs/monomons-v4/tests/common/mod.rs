@@ -824,5 +824,6 @@ pub fn test_banner() -> BannerInput {
         featured: Some(FEATURED),
         slots: vec![slot(101, 6), slot(102, 4), slot(103, 4), slot(201, 40), slot(301, 100), slot(302, 50)],
         accepts_soft: true,
+        odds: Odds::MAIN,
     }
 }

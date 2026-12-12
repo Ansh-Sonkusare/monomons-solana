@@ -173,8 +173,8 @@ pub fn reveal<'info>(mut ctx: Context<'info, Reveal<'info>>) -> Result<()> {
     require!(ctx.remaining_accounts.len() == count as usize, MonomonsError::WrongCharacterAccount);
 
     let banner = &mut a.banner;
-    let (featured, banner_key) = (banner.featured, banner.key());
-    let awards = gacha::draw_many(banner.slots_mut(), featured, &mut a.pity.track, &value, count);
+    let (featured, odds, banner_key) = (banner.featured, banner.odds, banner.key());
+    let awards = gacha::draw_many(banner.slots_mut(), featured, &odds, &mut a.pity.track, &value, count);
     require!(awards.len() == count as usize, MonomonsError::SoldOut);
 
     let mut heroes = Vec::with_capacity(awards.len());

@@ -116,4 +116,6 @@ pub enum MonomonsError {
     NotEnoughStardust,
     /// `claim_missions` already paid this period.
     MissionsClaimed,
+    /// A banner's odds: base 5★ rate > 0, base 5★ + 4★ ≤ 100%, 1 ≤ soft5 ≤ hard5, featured ≤ 100%.
+    BadOdds,
 }

@@ -4,7 +4,7 @@
 import { execFileSync } from "node:child_process";
 import path from "node:path";
 import { writeFileSync } from "node:fs";
-import { ROOT, KEYS, PROGRAM_ID, PDA, ROSTER, ENEMIES, PVE_CAP, SUPPLY, FEATURED, LOANERS, SEASON, idl, anchor, web3, spl, BN, keypair } from "./v4.mjs";
+import { ROOT, KEYS, PROGRAM_ID, PDA, ROSTER, ENEMIES, PVE_CAP, SUPPLY, FEATURED, MAIN_ODDS, PREMIUM, LOANERS, SEASON, idl, anchor, web3, spl, BN, keypair } from "./v4.mjs";
 
 const rpc = process.argv[2] ?? "http://127.0.0.1:8899";
 const conn = new web3.Connection(rpc, "confirmed");
@@ -50,11 +50,21 @@ if (!(await exists(PDA.banner(1)))) {
   const now = Math.floor(Date.now() / 1000);
   const input = {
     price: new BN(10_000_000), startTs: new BN(now - 86_400), endTs: new BN(now + 365 * 86_400), featured: FEATURED,
-    slots: ROSTER.map((h) => ({ heroId: h.id, supply: SUPPLY[h.id] })), acceptsSoft: true,
+    slots: ROSTER.map((h) => ({ heroId: h.id, supply: SUPPLY[h.id] })), odds: MAIN_ODDS, acceptsSoft: true,
   };
   await program.methods.createBanner(new BN(1), input).accountsStrict({ admin: admin.publicKey, config: PDA.config, banner: PDA.banner(1), systemProgram: web3.SystemProgram.programId })
     .remainingAccounts(ROSTER.map((h) => ({ pubkey: PDA.hero(h.id), isWritable: true, isSigner: false }))).rpc();
   log("banner 1");
+}
+if (!(await exists(PDA.banner(PREMIUM.id)))) {
+  const now = Math.floor(Date.now() / 1000);
+  const input = {
+    price: new BN(PREMIUM.price * 1_000_000), startTs: new BN(now - 86_400), endTs: new BN(now + 14 * 86_400), featured: PREMIUM.featured,
+    slots: ROSTER.map((h) => ({ heroId: h.id, supply: SUPPLY[h.id] })), odds: PREMIUM.odds, acceptsSoft: false,
+  };
+  await program.methods.createBanner(new BN(PREMIUM.id), input).accountsStrict({ admin: admin.publicKey, config: PDA.config, banner: PDA.banner(PREMIUM.id), systemProgram: web3.SystemProgram.programId })
+    .remainingAccounts(ROSTER.map((h) => ({ pubkey: PDA.hero(h.id), isWritable: true, isSigner: false }))).rpc();
+  log("premium banner", PREMIUM.id);
 }
 
 for (const e of ENEMIES) {

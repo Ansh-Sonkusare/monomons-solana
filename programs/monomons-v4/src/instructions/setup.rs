@@ -157,6 +157,7 @@ pub fn create_banner<'info>(
 ) -> Result<()> {
     let n = input.slots.len();
     require!(input.start_ts < input.end_ts, MonomonsError::BadWindow);
+    require!(input.odds.valid(), MonomonsError::BadOdds);
     require!(
         (1..=MAX_SLOTS).contains(&n) && ctx.remaining_accounts.len() == n,
         MonomonsError::BadRoster
@@ -198,6 +199,7 @@ pub fn create_banner<'info>(
         pending: 0,
         bump: ctx.bumps.banner,
         accepts_soft: input.accepts_soft,
+        odds: input.odds,
     });
     Ok(())
 }

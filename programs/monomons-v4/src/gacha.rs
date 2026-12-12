@@ -26,13 +26,13 @@ fn rate(n: u8, base: u16, soft: u8, step: u16, hard: u8) -> u16 {
 }
 
 /// 5★ probability in bps; `n` is the counter after incrementing for this pull.
-pub fn five_rate_bps(n: u8) -> u16 {
-    rate(n, BASE_FIVE_BPS, SOFT_FIVE, STEP_FIVE_BPS, HARD_FIVE)
+pub fn five_rate_bps(odds: &Odds, n: u8) -> u16 {
+    rate(n, odds.base5_bps, odds.soft5, odds.step5_bps, odds.hard5)
 }
 
 /// 4★ probability in bps; `n` is the counter after incrementing for this pull.
-pub fn four_rate_bps(n: u8) -> u16 {
-    rate(n, BASE_FOUR_BPS, SOFT_FOUR, STEP_FOUR_BPS, HARD_FOUR)
+pub fn four_rate_bps(odds: &Odds, n: u8) -> u16 {
+    rate(n, odds.base4_bps, SOFT_FOUR, STEP_FOUR_BPS, HARD_FOUR)
 }
 
 /// Independent seed for sub-draw `i` of a multi-pull.
@@ -70,14 +70,14 @@ fn pick(slots: &[HeroSlot], pred: impl Fn(&HeroSlot) -> bool, r: u64) -> Option<
 }
 
 /// One draw; mutates stock and pity. None only when the whole deck is empty.
-pub fn draw(slots: &mut [HeroSlot], featured: Option<u16>, pity: &mut PityTrack, seed: &[u8; 32]) -> Option<Award> {
+pub fn draw(slots: &mut [HeroSlot], featured: Option<u16>, odds: &Odds, pity: &mut PityTrack, seed: &[u8; 32]) -> Option<Award> {
     let r_rarity = (word(seed, 0) % 10_000) as u32;
     let r_pick = word(seed, 8);
-    let coin = word(seed, 16) & 1;
+    let wins_featured = word(seed, 16) % 10_000 < u64::from(odds.featured_bps);
     let n5 = pity.since_five.saturating_add(1);
     let n4 = pity.since_four.saturating_add(1);
-    let p5 = five_rate_bps(n5) as u32;
-    let p4 = four_rate_bps(n4) as u32;
+    let p5 = five_rate_bps(odds, n5) as u32;
+    let p4 = four_rate_bps(odds, n4) as u32;
     let wanted = if r_rarity < p5 {
         FIVE
     } else if r_rarity < p5 + p4 {
@@ -95,7 +95,7 @@ pub fn draw(slots: &mut [HeroSlot], featured: Option<u16>, pity: &mut PityTrack,
         Some(f) if rarity == FIVE => {
             let feat = |s: &HeroSlot| s.rarity == FIVE && s.hero_id == f && left(s) > 0;
             let other = |s: &HeroSlot| s.rarity == FIVE && s.hero_id != f && left(s) > 0;
-            if pity.guaranteed || coin == 0 {
+            if pity.guaranteed || wins_featured {
                 pick(slots, feat, r_pick).or_else(|| pick(slots, other, r_pick))
             } else {
                 pick(slots, other, r_pick).or_else(|| pick(slots, feat, r_pick))
@@ -114,11 +114,11 @@ pub fn draw(slots: &mut [HeroSlot], featured: Option<u16>, pity: &mut PityTrack,
             pity.guaranteed = featured.is_some() && Some(slots[slot].hero_id) != featured;
         }
         FOUR => {
-            pity.since_five = n5.min(HARD_FIVE);
+            pity.since_five = n5.min(odds.hard5);
             pity.since_four = 0;
         }
         _ => {
-            pity.since_five = n5.min(HARD_FIVE);
+            pity.since_five = n5.min(odds.hard5);
             pity.since_four = n4.min(HARD_FOUR);
         }
     }
@@ -129,6 +129,7 @@ pub fn draw(slots: &mut [HeroSlot], featured: Option<u16>, pity: &mut PityTrack,
 pub fn draw_many(
     slots: &mut [HeroSlot],
     featured: Option<u16>,
+    odds: &Odds,
     pity: &mut PityTrack,
     value: &[u8; 32],
     count: u8,
@@ -136,7 +137,7 @@ pub fn draw_many(
     let mut out = Vec::with_capacity(count as usize);
     for i in 0..count {
         let seed = if count == 1 { *value } else { sub_seed(value, i) };
-        match draw(slots, featured, pity, &seed) {
+        match draw(slots, featured, odds, pity, &seed) {
             Some(a) => out.push(a),
             None => break,
         }
@@ -147,6 +148,8 @@ pub fn draw_many(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    const M: Odds = Odds::MAIN;
 
     fn splitmix(mut z: u64) -> u64 {
         z = z.wrapping_add(0x9E37_79B9_7F4A_7C15);
@@ -178,15 +181,15 @@ mod tests {
 
     #[test]
     fn rates() {
-        assert_eq!(five_rate_bps(1), 60);
-        assert_eq!(five_rate_bps(73), 60);
-        assert_eq!(five_rate_bps(74), 660);
-        assert_eq!(five_rate_bps(89), 9_660);
-        assert_eq!(five_rate_bps(90), 10_000);
-        assert_eq!(four_rate_bps(1), 510);
-        assert_eq!(four_rate_bps(8), 510);
-        assert_eq!(four_rate_bps(9), 5_610);
-        assert_eq!(four_rate_bps(10), 10_000);
+        assert_eq!(five_rate_bps(&M, 1), 60);
+        assert_eq!(five_rate_bps(&M, 73), 60);
+        assert_eq!(five_rate_bps(&M, 74), 660);
+        assert_eq!(five_rate_bps(&M, 89), 9_660);
+        assert_eq!(five_rate_bps(&M, 90), 10_000);
+        assert_eq!(four_rate_bps(&M, 1), 510);
+        assert_eq!(four_rate_bps(&M, 8), 510);
+        assert_eq!(four_rate_bps(&M, 9), 5_610);
+        assert_eq!(four_rate_bps(&M, 10), 10_000);
     }
 
     #[test]
@@ -194,7 +197,7 @@ mod tests {
         for i in 0..500 {
             let mut d = deck(1_000);
             let mut p = PityTrack { since_five: 89, ..Default::default() };
-            let a = draw(&mut d, None, &mut p, &seed(i)).unwrap();
+            let a = draw(&mut d, None, &M, &mut p, &seed(i)).unwrap();
             assert_eq!(rarity_of(&d, &a), FIVE);
             assert_eq!((p.since_five, p.since_four), (0, 0));
         }
@@ -206,7 +209,7 @@ mod tests {
         for i in 0..2_000 {
             let mut d = deck(1_000);
             let mut p = PityTrack { since_four: 9, ..Default::default() };
-            let a = draw(&mut d, None, &mut p, &seed(i)).unwrap();
+            let a = draw(&mut d, None, &M, &mut p, &seed(i)).unwrap();
             let r = rarity_of(&d, &a);
             assert!(r >= FOUR, "got a 3★ at hard 4★ pity");
             fours += (r == FOUR) as u32;
@@ -216,11 +219,11 @@ mod tests {
 
     #[test]
     fn fifty_fifty() {
-        // Lose: coin = 1 and not guaranteed -> the other 5★ and guaranteed set.
-        let s = (0..).map(seed).find(|s| word(s, 16) & 1 == 1).unwrap();
+        // Lose: the featured roll misses and not guaranteed -> the other 5★ and guaranteed set.
+        let s = (0..).map(seed).find(|s| word(s, 16) % 10_000 >= 5_000).unwrap();
         let mut d = deck(1_000);
         let mut p = PityTrack { since_five: 89, ..Default::default() };
-        let a = draw(&mut d, Some(1), &mut p, &s).unwrap();
+        let a = draw(&mut d, Some(1), &M, &mut p, &s).unwrap();
         assert_eq!(d[a.slot].hero_id, 2);
         assert!(p.guaranteed);
 
@@ -228,16 +231,16 @@ mod tests {
         for i in 0..200 {
             let mut d = deck(1_000);
             let mut p = PityTrack { since_five: 89, guaranteed: true, ..Default::default() };
-            let a = draw(&mut d, Some(1), &mut p, &seed(i)).unwrap();
+            let a = draw(&mut d, Some(1), &M, &mut p, &seed(i)).unwrap();
             assert_eq!(d[a.slot].hero_id, 1);
             assert!(!p.guaranteed);
         }
 
-        // Win: coin = 0 -> featured, not guaranteed.
-        let s = (0..).map(seed).find(|s| word(s, 16) & 1 == 0).unwrap();
+        // Win: the featured roll hits -> featured, not guaranteed.
+        let s = (0..).map(seed).find(|s| word(s, 16) % 10_000 < 5_000).unwrap();
         let mut d = deck(1_000);
         let mut p = PityTrack { since_five: 89, ..Default::default() };
-        let a = draw(&mut d, Some(1), &mut p, &s).unwrap();
+        let a = draw(&mut d, Some(1), &M, &mut p, &s).unwrap();
         assert_eq!(d[a.slot].hero_id, 1);
         assert!(!p.guaranteed);
     }
@@ -249,15 +252,15 @@ mod tests {
             let mut d = deck(1_000);
             d[0].minted = d[0].supply;
             let mut p = PityTrack { since_five: 89, guaranteed: i % 2 == 0, ..Default::default() };
-            let a = draw(&mut d, Some(1), &mut p, &seed(i)).unwrap();
+            let a = draw(&mut d, Some(1), &M, &mut p, &seed(i)).unwrap();
             assert_eq!(d[a.slot].hero_id, 2);
         }
-        // Others sold out while the coin says "other": featured is awarded, guaranteed false.
-        let s = (0..).map(seed).find(|s| word(s, 16) & 1 == 1).unwrap();
+        // Others sold out while the roll says "other": featured is awarded, guaranteed false.
+        let s = (0..).map(seed).find(|s| word(s, 16) % 10_000 >= 5_000).unwrap();
         let mut d = deck(1_000);
         d[1].minted = d[1].supply;
         let mut p = PityTrack { since_five: 89, ..Default::default() };
-        let a = draw(&mut d, Some(1), &mut p, &s).unwrap();
+        let a = draw(&mut d, Some(1), &M, &mut p, &s).unwrap();
         assert_eq!(d[a.slot].hero_id, 1);
         assert!(!p.guaranteed);
 
@@ -268,7 +271,7 @@ mod tests {
             d[1].minted = d[1].supply;
             let mut p = PityTrack { since_five: start, ..Default::default() };
             for i in 0..20 {
-                let a = draw(&mut d, Some(1), &mut p, &seed(i)).unwrap();
+                let a = draw(&mut d, Some(1), &M, &mut p, &seed(i)).unwrap();
                 assert_eq!(rarity_of(&d, &a), FOUR);
                 assert_eq!(p.since_five, 90);
             }
@@ -283,7 +286,7 @@ mod tests {
         let mut got: Vec<Vec<u32>> = vec![vec![]; 4];
         let mut none_seen = false;
         for i in 0..5_000u64 {
-            match draw(&mut d, Some(4), &mut pities[(i % 10) as usize], &seed(i)) {
+            match draw(&mut d, Some(4), &M, &mut pities[(i % 10) as usize], &seed(i)) {
                 Some(a) => got[a.slot].push(a.serial),
                 None => none_seen = true,
             }
@@ -304,7 +307,7 @@ mod tests {
         let (mut fives, mut gap5, mut max5, mut gap4) = (0u32, 0u32, 0u32, 0u32);
         let n = 200_000u64;
         for i in 0..n {
-            let a = draw(&mut d, None, &mut p, &seed(i)).unwrap();
+            let a = draw(&mut d, None, &M, &mut p, &seed(i)).unwrap();
             let r = rarity_of(&d, &a);
             gap5 += 1;
             gap4 += 1;
@@ -327,22 +330,57 @@ mod tests {
     fn draw_many_uses_sub_seeds() {
         let v = seed(7);
         let mut d = deck(1_000);
-        let many = draw_many(&mut d, Some(1), &mut PityTrack::default(), &v, 10);
+        let many = draw_many(&mut d, Some(1), &M, &mut PityTrack::default(), &v, 10);
         assert_eq!(many.len(), 10);
 
         let mut d2 = deck(1_000);
         let mut p2 = PityTrack::default();
-        let same: Vec<_> = (0..10).map(|_| draw(&mut d2, Some(1), &mut p2, &v).unwrap()).collect();
+        let same: Vec<_> = (0..10).map(|_| draw(&mut d2, Some(1), &M, &mut p2, &v).unwrap()).collect();
         assert_ne!(many, same);
 
         let mut d3 = deck(1_000);
         let mut p3 = PityTrack::default();
-        let manual: Vec<_> = (0..10).map(|i| draw(&mut d3, Some(1), &mut p3, &sub_seed(&v, i)).unwrap()).collect();
+        let manual: Vec<_> = (0..10).map(|i| draw(&mut d3, Some(1), &M, &mut p3, &sub_seed(&v, i)).unwrap()).collect();
         assert_eq!(many, manual);
 
         let mut d4 = deck(1_000);
-        let one = draw_many(&mut d4, None, &mut PityTrack::default(), &v, 1);
-        let direct = draw(&mut deck(1_000), None, &mut PityTrack::default(), &v).unwrap();
+        let one = draw_many(&mut d4, None, &M, &mut PityTrack::default(), &v, 1);
+        let direct = draw(&mut deck(1_000), None, &M, &mut PityTrack::default(), &v).unwrap();
         assert_eq!(one, vec![direct]);
+    }
+
+    /// The premium banner: 1.2%, soft pity 50 (+500 bps a pull), hard 70, always featured.
+    const PREMIUM: Odds = Odds { base5_bps: 120, soft5: 50, step5_bps: 500, hard5: 70, base4_bps: 510, featured_bps: 10_000 };
+
+    #[test]
+    fn premium_odds_hit_hard_pity_at_70_and_are_always_featured() {
+        assert_eq!((five_rate_bps(&PREMIUM, 49), five_rate_bps(&PREMIUM, 50), five_rate_bps(&PREMIUM, 70)), (120, 620, 10_000));
+        let mut d = deck(u32::MAX / 2);
+        let mut p = PityTrack::default();
+        let (mut fives, mut gap, mut max_gap) = (0u32, 0u32, 0u32);
+        for i in 0..100_000u64 {
+            let a = draw(&mut d, Some(1), &PREMIUM, &mut p, &seed(i)).unwrap();
+            gap += 1;
+            if rarity_of(&d, &a) == FIVE {
+                assert_eq!(d[a.slot].hero_id, 1, "every premium 5-star is the featured hero");
+                assert!(!p.guaranteed);
+                fives += 1;
+                max_gap = max_gap.max(gap);
+                gap = 0;
+            }
+        }
+        let mean = 100_000.0 / fives as f64;
+        assert!(max_gap <= 70, "max gap {max_gap}");
+        assert!((38.5..=41.5).contains(&mean), "mean pulls per 5-star = {mean}, the sim says 40.03");
+    }
+
+    #[test]
+    fn odds_validation() {
+        assert!(M.valid() && PREMIUM.valid());
+        assert!(!Odds { base5_bps: 0, ..M }.valid());
+        assert!(!Odds { soft5: 91, ..M }.valid());
+        assert!(!Odds { soft5: 0, ..M }.valid());
+        assert!(!Odds { featured_bps: 10_001, ..M }.valid());
+        assert!(!Odds { base5_bps: 5_000, base4_bps: 5_001, ..M }.valid());
     }
 }

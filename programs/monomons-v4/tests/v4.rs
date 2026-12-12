@@ -236,7 +236,8 @@ fn expected(w: &World, player: &anchor_lang::prelude::Pubkey, value: [u8; 32], c
     let mut pity = w.pity(1, player);
     let slots_before = banner.slots().to_vec();
     let featured = banner.featured;
-    let awards = draw_many(banner.slots_mut(), featured, &mut pity.track, &value, count);
+    let odds = banner.odds;
+    let awards = draw_many(banner.slots_mut(), featured, &odds, &mut pity.track, &value, count);
     let heroes = awards.iter().map(|a| slots_before[a.slot].hero_id).collect();
     let serials = awards.iter().map(|a| a.serial).collect();
     (heroes, serials, banner, pity)
@@ -363,6 +364,58 @@ fn a_prefunded_character_account_does_not_block_reveal() {
     w.svm.airdrop(&target, 890_880).unwrap();
     w.reveal(&griefer, &p.pubkey(), 1, &rnd).unwrap();
     assert_eq!(w.character(&target).owner, p.pubkey());
+}
+
+fn set_pity(w: &mut World, banner_id: u64, player: &anchor_lang::prelude::Pubkey, track: PityTrack) {
+    let banner = banner_pda(banner_id);
+    let (_, bump) = anchor_lang::prelude::Pubkey::find_program_address(&[b"pity", banner.as_ref(), player.as_ref()], &monomons_v4::ID);
+    let pity = Pity { track, in_flight: None, bump };
+    let mut data = vec![];
+    anchor_lang::AccountSerialize::try_serialize(&pity, &mut data).unwrap();
+    data.resize(8 + <Pity as anchor_lang::Space>::INIT_SPACE, 0);
+    let lamports = w.svm.minimum_balance_for_rent_exemption(data.len());
+    let account = solana_account::Account { lamports, data, owner: monomons_v4::ID, executable: false, rent_epoch: 0 };
+    w.svm.set_account(pity_pda(&banner, player), account).unwrap();
+}
+
+/// The locked premium banner: 12 MONO, 1.2% 5-star, soft pity 50, hard 70, always the featured hero.
+fn premium_banner() -> BannerInput {
+    BannerInput {
+        price: 12 * UNIT,
+        accepts_soft: false,
+        odds: Odds { base5_bps: 120, soft5: 50, step5_bps: 500, hard5: 70, base4_bps: 510, featured_bps: 10_000 },
+        ..test_banner()
+    }
+}
+
+#[test]
+fn a_premium_banner_uses_its_own_odds_hard_pity_70_and_always_featured() {
+    let mut w = World::with_banner();
+    w.create_banner(2, premium_banner()).unwrap();
+    let p = w.player(0);
+    for i in 0..6u8 {
+        set_pity(&mut w, 2, &p.pubkey(), PityTrack { since_five: 69, since_four: 0, guaranteed: false });
+        let rnd = w.pull_and_reveal(&p, 2, 1, [i; 32]);
+        let c = w.character(&character_pda(&pull_pda(&rnd), 0));
+        assert_eq!(c.hero_id, FEATURED, "the 70th premium pull is always the featured 5-star (the banner stocks 6)");
+        assert_eq!(w.pity(2, &p.pubkey()).track, PityTrack::default());
+    }
+    assert_eq!(w.mono(&p.pubkey()), GRANT - 6 * 12 * UNIT);
+}
+
+#[test]
+fn create_banner_refuses_bad_odds() {
+    let mut w = World::new();
+    w.create_roster().unwrap();
+    let bad = [
+        Odds { base5_bps: 0, ..Odds::MAIN },
+        Odds { soft5: 91, ..Odds::MAIN },
+        Odds { featured_bps: 10_001, ..Odds::MAIN },
+        Odds { base5_bps: 9_000, base4_bps: 1_001, ..Odds::MAIN },
+    ];
+    for odds in bad {
+        assert_error(w.create_banner(1, BannerInput { odds, ..test_banner() }), E::BadOdds);
+    }
 }
 
 #[test]

@@ -84,7 +84,8 @@ fn a_ten_pull_reveals_from_sha256_of_the_target_hash_and_the_pull() {
     let mut pity = w.pity(1, &p.pubkey()).track;
     let slots = banner.slots().to_vec();
     let featured = banner.featured;
-    let awards = draw_many(banner.slots_mut(), featured, &mut pity, &value, 10);
+    let odds = banner.odds;
+    let awards = draw_many(banner.slots_mut(), featured, &odds, &mut pity, &value, 10);
 
     w.reveal(&revealer, &p.pubkey(), 1, &ticket).unwrap();
     for (i, a) in awards.iter().enumerate() {

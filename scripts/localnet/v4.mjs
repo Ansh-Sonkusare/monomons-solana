@@ -107,6 +107,10 @@ export const ROSTER = [
 /** Deck stock per hero on banner 1. 5★ 101 is the featured hero. */
 export const SUPPLY = { 101: 8, 102: 12, 103: 12, 104: 12, 201: 30, 202: 30, 203: 30, 204: 30, 205: 30, 206: 30, 301: 80, 302: 80, 303: 80, 304: 80, 305: 80, 306: 80 };
 export const FEATURED = 101;
+/** Main banner odds (DESIGN-v4 section 5): 0.6% 5-star, soft pity 74, hard 90, 50/50. */
+export const MAIN_ODDS = { base5Bps: 60, soft5: 74, step5Bps: 600, hard5: 90, base4Bps: 510, featuredBps: 5000 };
+/** Banner 2, the premium banner (econ sim): 12 MONO, 1.2% 5-star, soft 50, hard 70, always featured, MONO only. */
+export const PREMIUM = { id: 2, price: 12, featured: 103, odds: { base5Bps: 120, soft5: 50, step5Bps: 500, hard5: 70, base4Bps: 510, featuredBps: 10000 } };
 
 /** PvE opponents, weakest first: HeroDefs on no banner (ids 9xx) plus the Stardust a win pays (whole
  *  units; capped at PVE_CAP a wallet per 30 days) and the highest hero rarity allowed to fight. */
