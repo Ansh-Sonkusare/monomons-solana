@@ -13,3 +13,13 @@ target/
 /app/public/demo-player.json
 .vercel
 .env*
+
+# local noise
+.DS_Store
+.serena/
+__pycache__/
+marketing/art/pixel/out/*.log
+marketing/art/pixel/out/redo/
+marketing/art/v2/base/raw/
+marketing/art/v2/src/graft/
+docs/STUDY-NOTES*
