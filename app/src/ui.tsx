@@ -18,6 +18,12 @@ export function Sprite({ name, size = 48, color }: { name: SpriteName; size?: nu
   );
 }
 
+/** The MONO coin, shown by every MONO amount. */
+export const MonoIcon = ({ size = 16 }: { size?: number }) => <img className="mono-ico" src="/ui/mono.png" width={size} height={size} alt="" />;
+
+/** The six element sigils, one per on-chain element. */
+export const ElementSigil = ({ element, size = 20 }: { element: string; size?: number }) => <img className="elem-ico" src={`/elements/${element}.png`} width={size} height={size} alt={element} title={element[0].toUpperCase() + element.slice(1)} />;
+
 export function Bar({ value, max, color }: { value: number; max: number; color: string }) {
   return <div className="bar"><div style={{ width: `${Math.max(0, Math.min(100, (value / max) * 100))}%`, background: color }} /></div>;
 }

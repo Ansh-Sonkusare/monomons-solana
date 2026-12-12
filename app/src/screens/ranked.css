@@ -1,0 +1,13 @@
+.rk { display: grid; gap: 20px; }
+.rk-cols { display: grid; gap: 20px; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); align-items: start; }
+@media (max-width: 900px) { .rk-cols { grid-template-columns: 1fr; } }
+.rk-hero { display: flex; gap: 18px; align-items: center; }
+.rk-tier { font: 700 26px Cinzel, serif; letter-spacing: .1em; color: var(--gx-gold); text-transform: uppercase; }
+.rk-rating b { font-size: 30px; color: #fff4d6; }
+.emblem { image-rendering: pixelated; filter: drop-shadow(0 0 6px rgba(240, 207, 142, .35)); vertical-align: middle; }
+.rk-queue { display: flex; gap: 12px; align-items: center; justify-content: space-between; padding: 10px 14px; background: #0e0a09; border-left: 3px solid var(--gx-bronze); }
+.rk-tiers { display: grid; gap: 4px; }
+.rk-tier-row { display: grid; grid-template-columns: 52px 1fr auto; align-items: center; gap: 8px; padding: 2px 8px; background: #0e0a09; border-left: 2px solid transparent; }
+.rk-tier-row.me { border-left-color: #f0cf8e; background: rgba(168, 128, 62, .15); }
+.rk-table td, .rk-table th { border-color: rgba(168, 128, 62, .25); }
+.rk-table tr.you td { background: rgba(240, 207, 142, .1); color: #fff4d6; }

@@ -1,10 +1,13 @@
-import { createContext, useCallback, useContext, useEffect, useState } from "react";
+import { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
 import { RPC, burnerWallet, connectPhantom, demoWallet, describeError, explorer, short, type Wallet } from "./chain";
 import { load, type Snapshot } from "./v4";
-import { Sprite } from "./ui";
+import { autoReveal, sideOf, stored } from "./arena3";
+import { MonoIcon, Sprite } from "./ui";
 import SummonScreen from "./screens/Summon";
 import CollectionScreen from "./screens/Collection";
 import ArenaScreen from "./screens/Arena";
+import MatchScreen from "./screens/Match";
+import RankedScreen from "./screens/Ranked";
 import WalletScreen from "./screens/Wallet";
 
 type Status = { text: string; sig?: string; error?: boolean } | null;
@@ -19,7 +22,7 @@ export const useApp = () => useContext(AppCtx);
 const LOCAL = /127\.0\.0\.1|localhost/.test(RPC);
 const CHAINS = [["http://127.0.0.1:8899", "live :8899"], ["http://127.0.0.1:8901", "demo :8901"]] as const;
 
-const SCREENS = { Summon: SummonScreen, Collection: CollectionScreen, Arena: ArenaScreen, Wallet: WalletScreen } as const;
+const SCREENS = { Summon: SummonScreen, Collection: CollectionScreen, Arena: ArenaScreen, Match: MatchScreen, Ranked: RankedScreen, Wallet: WalletScreen } as const;
 type Tab = keyof typeof SCREENS;
 
 export default function App() {
@@ -33,7 +36,8 @@ export default function App() {
   const refresh = useCallback(async () => {
     try { setSnap(await load(w?.publicKey ?? null)); } catch (e) { setStatus({ text: `Could not load chain state: ${describeError(e)}`, error: true }); }
   }, [w]);
-  useEffect(() => { refresh(); const t = setInterval(refresh, 6_000); return () => clearInterval(t); }, [refresh]);
+  const inMatch = !!w && !!snap?.matches.some((a) => sideOf(a, w.publicKey) >= 0 && a.phase !== "open");
+  useEffect(() => { refresh(); const t = setInterval(refresh, inMatch ? 1_500 : 6_000); return () => clearInterval(t); }, [refresh, inMatch]);
   useEffect(() => { location.hash = tab; }, [tab]);
   useEffect(() => { const on = () => setTab(fromHash()); addEventListener("hashchange", on); return () => removeEventListener("hashchange", on); }, []);
 
@@ -53,6 +57,23 @@ export default function App() {
       refresh();
     }
   };
+
+  // A Lock in commits; once both sides have, the reveal is sent here so the player never sees a second step.
+  const revealing = useRef(new Set<string>());
+  useEffect(() => {
+    if (!w || !snap) return;
+    for (const a of snap.matches) {
+      const found = sideOf(a, w.publicKey);
+      if (found < 0) continue;
+      const side = found as 0 | 1;
+      const need = (a.phase === "pickReveal" && !a.picked[side]) || (a.phase === "turnReveal" && !a.revealed[side]);
+      const key = `${a.pk.toBase58()}:${a.round}:${a.phase}`;
+      if (!need || !stored(a) || revealing.current.has(key)) continue;
+      revealing.current.add(key);
+      run("Reveal", () => autoReveal(w, a)).then((ok) => { if (ok === undefined) setTimeout(() => revealing.current.delete(key), 4_000); });
+    }
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [snap, w]);
 
   useEffect(() => {
     const saved = localStorage.getItem("monomons-wallet");
@@ -85,7 +106,7 @@ export default function App() {
             </select>
           )}
           {w && snap && <>
-            <span><span className="dim">MONO </span><b className="num">{snap.mono.toFixed(2)}</b></span>
+            <span className="bal"><MonoIcon /><b className="num">{snap.mono.toFixed(2)}</b><span className="dim"> MONO</span></span>
             <span><span className="dim">SOL </span><b className="num">{snap.sol.toFixed(3)}</b></span>
           </>}
           {w ? (
@@ -107,7 +128,7 @@ export default function App() {
       <main>
         {snap && !snap.config && <div className="notice">The program is not initialized on <span className="num">{RPC}</span>. Run <span className="num">scripts/localnet/seed-v4.mjs</span> first.</div>}
         {w && snap?.config && !snap.registered && tab !== "Wallet" && (
-          <div className="notice">New here? <a href="#Wallet" onClick={() => setTab("Wallet")}>Register in Wallet</a> to claim your free starter MONO.</div>
+          <div className="notice">New here? <a href="#Wallet" onClick={() => setTab("Wallet")}>Register in Wallet</a> to get your three loaner heroes, then buy MONO to summon.</div>
         )}
         <Screen />
       </main>

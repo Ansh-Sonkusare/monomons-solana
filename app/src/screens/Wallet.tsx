@@ -2,7 +2,7 @@ import { useState } from "react";
 import { useApp, NeedWallet } from "../App";
 import { airdrop, buyMono, register } from "../actions";
 import { short } from "../chain";
-import { Panel } from "../ui";
+import { MonoIcon, Panel } from "../ui";
 
 export default function WalletScreen() {
   const { w, snap, busy, run } = useApp();
@@ -19,7 +19,7 @@ export default function WalletScreen() {
             <tbody>
               <tr><td>SOL <span className="dim">(fees)</span></td><td className="r num">{snap?.sol.toFixed(4)}</td>
                 <td className="r"><button className="btn2" disabled={busy} onClick={() => run("Airdrop 1 SOL", () => airdrop(w))}>Airdrop</button></td></tr>
-              <tr><td>MONO <span className="dim">(game token)</span></td><td className="r num">{snap?.mono.toFixed(2)}</td><td /></tr>
+              <tr><td><MonoIcon /> MONO <span className="dim">(game token)</span></td><td className="r num">{snap?.mono.toFixed(2)}</td><td /></tr>
             </tbody>
           </table>
           <div className="label">Address <span className="num">{w.publicKey.toBase58()}</span></div>

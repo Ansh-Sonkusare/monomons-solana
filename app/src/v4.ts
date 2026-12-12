@@ -28,6 +28,11 @@ export const PDA = {
   pull: (key: PublicKey) => pda(s("pull"), key.toBuffer()),
   character: (pull: PublicKey, i: number) => pda(s("character"), pull.toBuffer(), Uint8Array.of(i)),
   loaner: (w: PublicKey, i: number) => pda(s("loaner"), w.toBuffer(), Uint8Array.of(i)),
+  season: (id: number) => pda(s("season"), u16(id)),
+  leaderboard: (id: number) => pda(s("leaderboard"), u16(id)),
+  rank: (id: number, w: PublicKey) => pda(s("rank"), u16(id), w.toBuffer()),
+  queue: (id: number, bucket: number) => pda(s("queue"), u16(id), Uint8Array.of(bucket)),
+  match: (creator: PublicKey, nonce: BN) => pda(s("match"), creator.toBuffer(), nonce.toArrayLike(Buffer, "le", 8)),
 };
 export const SLOT_HASHES = new PublicKey("SysvarS1otHashes111111111111111111111111111");
 export const BANNER_ID = 1;
@@ -42,8 +47,18 @@ export type Stats = { hp: number; atk: number; def: number; spd: number };
 export type Effect = Record<string, Record<string, any>>;
 export type Ability = { cooldown: number; cost: number; effects: Effect[] };
 export type Kit = { basic: Ability; skill: Ability; burst: Ability };
-export type Hero = { id: number; stars: Stars; stats: Stats; kit: Kit };
-export type Slot = { heroId: number; stars: Stars; supply: number; minted: number };
+export type Element = "fire" | "water" | "wind" | "earth" | "light" | "shadow";
+export const ELEMENTS: Element[] = ["fire", "water", "wind", "earth", "light", "shadow"];
+/** The program's CHART in bps: attacker row, defender column, in ELEMENTS order. */
+export const CHART = [
+  [10000, 7500, 15000, 10000, 10000, 10000], [15000, 10000, 10000, 7500, 10000, 10000], [7500, 10000, 10000, 15000, 10000, 10000],
+  [10000, 15000, 7500, 10000, 10000, 10000], [10000, 10000, 10000, 10000, 10000, 15000], [10000, 10000, 10000, 10000, 15000, 10000],
+];
+export const matchup = (atk: Element, def: Element) => CHART[ELEMENTS.indexOf(atk)][ELEMENTS.indexOf(def)] / 10000;
+/** One constellation level, as Anchor decodes it: `{ stat: { stat: {atk:{}}, bps } }`, `{ cooldown: {} }`, `{ energyCost: { amount } }`, `{ effectPct: { bps } }`. */
+export type Bonus = Record<string, Record<string, any>>;
+export type Hero = { id: number; stars: Stars; stats: Stats; kit: Kit; element: Element; constellations: Bonus[] };
+export type Slot = { heroId: number; stars: Stars; supply: number; minted: number; burned: number };
 export type Banner = { pk: PublicKey; id: number; price: number; startTs: number; endTs: number; featured: number | null; slots: Slot[]; pending: number };
 export type Pity = { sinceFive: number; sinceFour: number; guaranteed: boolean; inFlight: PublicKey | null };
 /** A pull committed but not revealed: the randomness account it waits on and how long it has waited. */
@@ -59,7 +74,7 @@ export type Battle = {
   target: PublicKey | null; enemy: PublicKey; wager: number; duel: Duel; deadlineSlot: number; pendingMove: string; pendingTargetSlot: number;
 };
 export type Enemy = { pk: PublicKey; enemyId: number; heroId: number; rewardBps: number; minWager: number; maxWager: number; maxStars: Stars };
-export type Character = { pk: PublicKey; owner: PublicKey; banner: PublicKey; heroId: number; serial: number; listed: boolean; inBattle: boolean };
+export type Character = { pk: PublicKey; owner: PublicKey; banner: PublicKey; heroId: number; serial: number; listed: boolean; inBattle: boolean; constellation: number; loaner: boolean };
 export type Listing = { pk: PublicKey; seller: PublicKey; price: number; character: Character };
 export type Config = { admin: PublicKey; treasury: PublicKey; usdcMint: PublicKey; monoPrice: number; starterGrant: number; resaleFeeBps: number; battleFeeBps: number; turnTimeoutSlots: number; loaners: number[] | null };
 
@@ -77,10 +92,10 @@ export const nextRates = (p: Pity | null) => {
   return { five: five / 100, fourUp: Math.min(100, (five + four) / 100) };
 };
 
-const toHero = ({ heroId, rarity, stats, kit }: any): Hero => ({ id: heroId, stars: STARS[variant(rarity)], stats, kit });
+const toHero = ({ heroId, rarity, stats, kit, element, constellations }: any): Hero => ({ id: heroId, stars: STARS[variant(rarity)], stats, kit, element: variant(element) as Element, constellations });
 const toBanner = (pk: PublicKey, a: any): Banner => ({
   pk, id: Number(a.bannerId), price: Number(a.price) / UNIT, startTs: Number(a.startTs), endTs: Number(a.endTs), featured: a.featured,
-  slots: a.slots.slice(0, a.slotCount).map((x: any) => ({ heroId: x.heroId, stars: ([3, 4, 5] as const)[x.rarity], supply: x.supply, minted: x.minted })),
+  slots: a.slots.slice(0, a.slotCount).map((x: any) => ({ heroId: x.heroId, stars: ([3, 4, 5] as const)[x.rarity], supply: x.supply, minted: x.minted, burned: x.burned })),
   pending: a.pending,
 });
 const toBattle = ({ publicKey, account: a }: any): Battle => ({
@@ -91,7 +106,49 @@ const toEnemy = ({ publicKey, account: a }: any): Enemy => ({
 });
 const toChar = ({ publicKey, account }: any): Character => ({ ...account, pk: publicKey });
 
+// ---------- 3v3 arena ----------
+export type Phase = "open" | "pickCommit" | "pickReveal" | "turnCommit" | "turnReveal" | "replace" | "finished";
+export type Brought = { character: PublicKey; heroId: number; constellation: number };
+export type Snap = { heroId: number; element: Element; stats: Stats; kit: Kit };
+export type Arena = {
+  pk: PublicKey; phase: Phase; players: [PublicKey, PublicKey]; sessions: [PublicKey, PublicKey]; bring: [Brought[], Brought[]];
+  picked: [boolean, boolean]; snaps: [Snap[], Snap[]];
+  field: { team: [Side[], Side[]]; active: [number, number]; turn: number };
+  round: number; committed: [boolean, boolean]; revealed: [boolean, boolean]; phaseStart: number; bank: [number, number]; rulesHash: number[];
+  winner: number | null; nonce: BN; ranked: boolean; season: number; rated: boolean; payer: PublicKey;
+};
+export const FREE_SLOTS = 25, REVEAL_SLOTS = 75;
+const toArena = ({ publicKey, account: a }: any): Arena => ({
+  pk: publicKey, phase: variant(a.phase) as Phase, players: a.players, sessions: a.sessions,
+  bring: [0, 1].map((i) => a.bring[i].slice(0, a.bringLen[i]).map((b: any) => ({ character: b.character, heroId: b.heroId, constellation: b.constellation }))) as [Brought[], Brought[]],
+  picked: [a.picks[0] !== null, a.picks[1] !== null], snaps: [a.snaps[0].map(toSnap), a.snaps[1].map(toSnap)],
+  field: { team: a.field.team, active: a.field.active, turn: a.field.turn },
+  round: a.round, committed: a.committed, revealed: [a.revealed[0] !== null, a.revealed[1] !== null], phaseStart: Number(a.phaseStart), bank: a.bank, rulesHash: a.rulesHash,
+  winner: a.winner, nonce: a.nonce, ranked: a.ranked, season: a.season, rated: a.rated, payer: a.payer,
+});
+const toSnap = (s: any): Snap => ({ heroId: s.heroId, element: variant(s.element) as Element, stats: s.stats, kit: s.kit });
+
+export const TIERS = ["Bronze", "Silver", "Gold", "Platinum", "Diamond", "Master"] as const;
+export type Tier = (typeof TIERS)[number];
+/** The program's `rating::tier`. */
+export const tierOf = (r: number): Tier => TIERS[r < 1100 ? 0 : r < 1300 ? 1 : r < 1500 ? 2 : r < 1700 ? 3 : r < 1900 ? 4 : 5];
+export const PROVISIONAL_GAMES = 20;
+export const RATING_BUCKETS = 25;
+export const bucketOf = (rating: number) => Math.min(Math.floor(rating / 100), RATING_BUCKETS - 1);
+export type Season = { id: number; startTs: number; endTs: number };
+export type Profile = { pk: PublicKey; player: PublicKey; rating: number; peak: number; games: number; wins: number; losses: number; draws: number; recent: PublicKey[]; nonce: BN; queued: boolean; activeMatch: PublicKey | null };
+export type QEntry = { player: PublicKey; sinceSlot: number; recent: PublicKey[]; rating: number; bring: PublicKey[] };
+export type Queue = { pk: PublicKey; bucket: number; entries: QEntry[] };
+export type Row = { player: PublicKey; rating: number };
+
+const toProfile = (pk: PublicKey, a: any): Profile => ({ pk, ...a });
+const toQueue = ({ publicKey, account: a }: any): Queue => ({
+  pk: publicKey, bucket: a.bucket,
+  entries: a.entries.map((e: any) => ({ player: e.player, sinceSlot: Number(e.sinceSlot), recent: e.recent, rating: e.rating, bring: e.bring.slice(0, e.bringLen).map((b: any) => b.character) })),
+});
+
 export type Snapshot = {
+  matches: Arena[]; season: Season | null; profile: Profile | null; board: Row[]; queues: Queue[];
   slot: number; config: Config | null; heroes: Map<number, Hero>; banner: Banner | null; pity: Pity | null; pending: PendingPull | null;
   characters: Map<string, Character>; mine: Character[]; listings: Listing[]; enemies: Enemy[]; battles: Battle[];
   registered: boolean; sol: number; mono: number; usdc: number;
@@ -106,10 +163,16 @@ const tokenUi = async (k: PublicKey) => {
 export async function load(me: PublicKey | null): Promise<Snapshot> {
   const configRaw = await acc.config.fetchNullable(PDA.config);
   const bannerPk = PDA.banner(BANNER_ID);
-  const [slot, heroesRaw, bannerRaw, charsRaw, listingsRaw, enemiesRaw, battlesRaw, pityRaw] = await Promise.all([
+  const [slot, heroesRaw, bannerRaw, charsRaw, listingsRaw, enemiesRaw, battlesRaw, pityRaw, matchesRaw, seasonsRaw, queuesRaw] = await Promise.all([
     connection.getSlot(), acc.heroDef.all(), acc.banner.fetchNullable(bannerPk), acc.character.all(), acc.listing.all(), acc.enemy.all(), acc.battle.all(),
-    me ? acc.pity.fetchNullable(PDA.pity(bannerPk, me)) : null,
+    me ? acc.pity.fetchNullable(PDA.pity(bannerPk, me)) : null, acc.match.all(), acc.season.all(), acc.queue.all(),
   ]);
+  const now = Date.now() / 1000;
+  const seasons: Season[] = seasonsRaw.map(({ account: a }: any) => ({ id: a.id, startTs: Number(a.startTs), endTs: Number(a.endTs) })).sort((a: Season, b: Season) => b.id - a.id);
+  const season = seasons.find((x) => x.startTs <= now && now < x.endTs) ?? seasons[0] ?? null;
+  const [profileRaw, boardRaw] = season
+    ? await Promise.all([me ? acc.rankedProfile.fetchNullable(PDA.rank(season.id, me)) : null, acc.leaderboard.fetchNullable(PDA.leaderboard(season.id))])
+    : [null, null];
   const characters = new Map<string, Character>(charsRaw.map((c: any) => [c.publicKey.toBase58(), toChar(c)]));
   const listings: Listing[] = listingsRaw.flatMap(({ publicKey, account }: any) => {
     const character = [...characters.values()].find((c) => PDA.listing(c.pk).equals(publicKey));
@@ -128,6 +191,8 @@ export async function load(me: PublicKey | null): Promise<Snapshot> {
     characters, listings, enemies: enemiesRaw.map(toEnemy).sort((a: Enemy, b: Enemy) => a.enemyId - b.enemyId), battles: battlesRaw.map(toBattle),
     mine: me ? [...characters.values()].filter((c) => c.owner.equals(me)) : [],
     registered: false, sol: 0, mono: 0, usdc: 0,
+    matches: matchesRaw.map(toArena), season, profile: profileRaw && season && me ? toProfile(PDA.rank(season.id, me), profileRaw) : null,
+    board: boardRaw ? boardRaw.rows.map((r: any) => ({ player: r.player, rating: r.rating })) : [], queues: queuesRaw.map(toQueue),
   };
   if (me) {
     const [player, sol, mono, usdc] = await Promise.all([

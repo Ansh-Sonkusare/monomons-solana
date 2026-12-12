@@ -21,7 +21,13 @@ export const HEROES: Record<number, Meta> = {
   304: H("Bristlefang", "Tusked boar", "Earth", "creatures/bristlefang"),
   305: H("Puddlewisp", "Water sprite", "Water", "creatures/puddlewisp"),
   306: H("Galeling", "Gust fox kit", "Wind", "creatures/galeling"),
+  // PvE enemies (HeroDefs 9xx, on no banner), each with its own art.
+  901: H("Slime", "Bog slime", "Water", "monsters/enemy-slime"),
+  902: H("Fox Spirit", "Shade fox", "Shadow", "monsters/enemy-foxspirit"),
+  903: H("Stone Golem", "Rock guardian", "Earth", "monsters/enemy-golem"),
+  904: H("Wyrm", "Cinder drake", "Fire", "monsters/enemy-wyrm"),
 };
+export const cap = (s: string) => s[0].toUpperCase() + s.slice(1);
 export const heroMeta = (id: number): Meta => HEROES[id] ?? H(`Hero #${id}`, "Unknown", "", "creatures/emberpup");
 export const artUrl = (id: number) => `/${heroMeta(id).art}.png`;
 /** Card rarity palette (cards.css .r1 blue, .r2 violet, .r3 gold). */
@@ -61,4 +67,17 @@ export function kitRows(kit: Kit): Slot[] {
     { key: "skill", name: "Skill", meta: `cd ${kit.skill.cooldown}`, text: abilityText(kit.skill) },
     { key: "burst", name: "Burst", meta: `${kit.burst.cost} energy`, text: abilityText(kit.burst) },
   ];
+}
+
+const STAT = { atk: "ATK", def: "DEF", hp: "HP", spd: "SPD" } as const;
+/** One constellation level as a phrase: "+3% ATK", "Skill cooldown -1", "Burst cost -10", "+3% effect power". */
+export function describeBonus(b: Record<string, Record<string, any>>): string {
+  const k = Object.keys(b)[0], a = b[k];
+  switch (k) {
+    case "stat": return `+${a.bps / 100}% ${STAT[Object.keys(a.stat)[0] as keyof typeof STAT]}`;
+    case "cooldown": return "Skill cooldown -1";
+    case "energyCost": return `Burst cost -${a.amount}`;
+    case "effectPct": return `+${a.bps / 100}% effect power`;
+    default: return k;
+  }
 }

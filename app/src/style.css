@@ -129,3 +129,5 @@ td.r, th.r { text-align: right; }
 .wait { display: flex; gap: 14px; align-items: center; flex-wrap: wrap; justify-content: center; color: var(--dim); font-size: 13px; text-align: center; }
 .hint { font-size: 11px; color: #7d725f; text-align: center; }
 @media (max-width: 900px) { .stage { height: 700px; } .arena { padding: 0; } .duelist .art { width: 150px; height: 150px; } .nameplate { width: 220px; } .combatlog { display: none; } .orb { width: 76px; height: 76px; } .slot { width: 60px; height: 60px; } }
+
+.status { z-index: 50; }

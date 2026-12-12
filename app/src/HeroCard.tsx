@@ -1,7 +1,7 @@
 import type { CSSProperties, ReactNode } from "react";
 import "./cards.css";
-import { artUrl, heroMeta, kitRows, rarityClass } from "./heroes";
-import { TIER_COLOR } from "./ui";
+import { artUrl, cap, heroMeta, kitRows, rarityClass } from "./heroes";
+import { ElementSigil, TIER_COLOR } from "./ui";
 import type { Character, Hero } from "./v4";
 
 const Star = () => (
@@ -38,7 +38,7 @@ export const HeroArt = ({ id, size, stars }: { id: number; size: number; stars: 
  * One hero as a trading card: art, stars, base stats and the three ability slots.
  * `c` is the owned copy (adds the serial and its tags); `children` render in a tray under the card.
  */
-export function HeroCard({ hero, c, supply, art = 150, kit = true, children }: { hero: Hero; c?: Pick<Character, "serial" | "listed" | "inBattle">; supply?: number; art?: number; kit?: boolean; children?: ReactNode }) {
+export function HeroCard({ hero, c, supply, art = 150, kit = true, children }: { hero: Hero; c?: Pick<Character, "serial" | "listed" | "inBattle"> & Partial<Pick<Character, "constellation" | "loaner">>; supply?: number; art?: number; kit?: boolean; children?: ReactNode }) {
   const meta = heroMeta(hero.id);
   return (
     <div className={`gx card tcg ${rarityClass(hero.stars)}`} style={{ "--art": `${art}px` } as CSSProperties} data-hero={hero.id}>
@@ -46,13 +46,13 @@ export function HeroCard({ hero, c, supply, art = 150, kit = true, children }: {
         <div className="tcg-face">
           <div className="tcg-top">
             <span className="tcg-name">{meta.name}</span>
-            <span className="tcg-gem" aria-hidden="true" />
+            <ElementSigil element={hero.element} size={22} />
           </div>
           <div className="tcg-stars" role="img" aria-label={`${hero.stars} star`}>{Array.from({ length: hero.stars }, (_, i) => <Star key={i} />)}</div>
           <div className="tcg-art">
             <HeroArt id={hero.id} size={art} stars={hero.stars} />
             {hero.stars >= 4 && <div className="tcg-holo" />}
-            <div className="tcg-ribbon">{meta.role} · {meta.element}</div>
+            <div className="tcg-ribbon">{meta.role} · {cap(hero.element)}</div>
           </div>
           <div className="tcg-stats">
             <Stat k="hp" v={hero.stats.hp} /><Stat k="atk" v={hero.stats.atk} /><Stat k="def" v={hero.stats.def} /><Stat k="spd" v={hero.stats.spd} />
@@ -70,6 +70,8 @@ export function HeroCard({ hero, c, supply, art = 150, kit = true, children }: {
           <div className="tcg-foot">
             <span className="num">{c ? `#${c.serial}${supply ? ` of ${supply}` : ""}` : `${hero.stars}★ hero`}</span>
             <span style={{ display: "flex", gap: 4 }}>
+              {c?.loaner && <span className="tcg-tag loan" title="A free starter copy: it can battle, but never be listed, wagered or ascended">Loaner</span>}
+              {c && (c.constellation ?? 0) > 0 && <span className="tcg-tag con" title={`Constellation ${c.constellation}`}>C{c.constellation}</span>}
               {c?.listed && <span className="tcg-tag">Listed</span>}
               {c?.inBattle && <span className="tcg-tag bat">In battle</span>}
             </span>

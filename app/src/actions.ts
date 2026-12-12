@@ -28,11 +28,11 @@ async function waitPast(slot: number, stage: Stage) {
   while ((await connection.getSlot("confirmed")) <= slot) await new Promise((r) => setTimeout(r, 400));
 }
 
-/** A SlotHashes pull of `count` (1 or 10) on banner 1, then the reveal. */
+/** A SlotHashes summon of `count` (1 or 10) on banner 1, then the reveal. */
 export async function pull(w: Wallet, count: 1 | 10, stage: Stage = () => {}): Promise<PullResult> {
   const key = Keypair.generate().publicKey;
   const banner = PDA.banner(BANNER_ID);
-  stage("Pulling");
+  stage("Summoning");
   await send(w, [await m.pull(count).accountsStrict({ player: w.publicKey, config: PDA.config, banner, pity: PDA.pity(banner, w.publicKey), pull: PDA.pull(key), randomnessAccount: key, monoMint: PDA.monoMint, playerMono: monoOf(w.publicKey), tokenProgram: TOKEN.tokenProgram, systemProgram: TOKEN.systemProgram }).instruction()]);
   return reveal(w, PDA.pull(key), stage);
 }
@@ -63,7 +63,7 @@ export async function reveal(w: Wallet, pullPk: PublicKey, stage: Stage = () => 
       if (!/RandomnessExpired/.test(msg)) throw e;
       stage("Forfeiting the expired pull");
       await send(w, [await m.forfeitPull().accountsStrict({ pull: pullPk, player: p.player, banner: p.banner, pity: PDA.pity(p.banner, p.player), slotHashes: SLOT_HASHES }).instruction()]);
-      throw new Error("This pull expired before it was revealed, so it was forfeited. The MONO stays burned.");
+      throw new Error("This summon expired before it was revealed, so it was forfeited. The MONO stays burned.");
     }
   }
   throw new Error("The target slot was skipped repeatedly; try Reveal again.");
