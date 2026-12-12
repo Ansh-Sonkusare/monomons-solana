@@ -87,8 +87,10 @@ export function describeError(e: unknown): string {
   if (wallet) return wallet;
   const logs: string[] = (e as SendTransactionError)?.logs ?? (e as any)?.transactionLogs ?? [];
   const anchor = logs.map((l) => /Error Code: (\w+)\. Error Number: \d+\. Error Message: (.*)\./.exec(l)).find(Boolean);
+  if (anchor?.[1] === "InstructionFallbackNotFound") return "The live program doesn't support this yet. It arrives with the next program upgrade.";
   if (anchor) return `${anchor[1]}: ${anchor[2]}`;
   const custom = /custom program error: 0x([0-9a-f]+)/.exec(String((e as Error)?.message ?? e));
+  if (custom && parseInt(custom[1], 16) === 101) return "The live program doesn't support this yet. It arrives with the next program upgrade.";
   if (custom) return ERRORS.get(parseInt(custom[1], 16)) ?? `program error ${parseInt(custom[1], 16)}`;
   const msg = String((e as Error)?.message ?? e);
   if (/insufficient lamports|insufficient funds for (fee|rent)|Attempt to debit an account but found no record/.test(msg)) return "Not enough SOL for fees or rent. Get devnet SOL at faucet.solana.com (burners can use Airdrop in Wallet).";
