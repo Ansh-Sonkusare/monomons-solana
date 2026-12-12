@@ -1,7 +1,7 @@
 use anchor_lang::prelude::*;
 use anchor_spl::token::{Mint, Token, TokenAccount};
 
-use crate::constants::{MAX_FEE_BPS, MONO_DECIMALS};
+use crate::constants::{FUSE_REWARD, MAX_FEE_BPS, MONO_DECIMALS};
 use crate::errors::MonomonsError;
 use crate::state::{Banner, BannerInput, Config, Enemy, HeroDef, HeroInput, Table, TABLES};
 use crate::types::{HeroSlot, Rarity, MAX_SLOTS};
@@ -76,7 +76,7 @@ pub fn initialize(
         stardust_burned: 0,
         tables,
         rake_cap,
-        fuse_reward: [0; 3],
+        fuse_reward: FUSE_REWARD,
     });
     Ok(())
 }

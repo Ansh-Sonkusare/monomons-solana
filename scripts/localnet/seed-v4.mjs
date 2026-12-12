@@ -4,7 +4,7 @@
 import { execFileSync } from "node:child_process";
 import path from "node:path";
 import { writeFileSync } from "node:fs";
-import { ROOT, KEYS, PROGRAM_ID, PDA, ROSTER, ENEMIES, PVE_CAP, TABLES, RAKE_CAP, FUSE_REWARD, SUPPLY, FEATURED, MAIN_ODDS, PREMIUM, LOANERS, SEASON, idl, anchor, web3, spl, BN, keypair } from "./v4.mjs";
+import { ROOT, KEYS, PROGRAM_ID, PDA, ROSTER, ENEMIES, PVE_CAP, TABLES, RAKE_CAP, SUPPLY, FEATURED, MAIN_ODDS, PREMIUM, LOANERS, SEASON, idl, anchor, web3, spl, BN, keypair } from "./v4.mjs";
 
 const rpc = process.argv[2] ?? "http://127.0.0.1:8899";
 const conn = new web3.Connection(rpc, "confirmed");
@@ -85,10 +85,6 @@ for (const [id, mono, shards] of [[1, 60, 250], [2, 25, 100], [3, 0, 600]]) {
   if (await exists(key)) continue;
   await program.methods.createCosmetic(id, new BN(mono * 1_000_000), new BN(shards)).accountsStrict({ admin: admin.publicKey, config: PDA.config, cosmetic: key, systemProgram: web3.SystemProgram.programId }).rpc();
   log("cosmetic", id);
-}
-if (config.fuseReward.every((r) => r === 0)) {
-  await program.methods.setFuseReward(FUSE_REWARD).accountsStrict({ admin: admin.publicKey, config: PDA.config }).rpc();
-  log("fuse reward", FUSE_REWARD.join(", "));
 }
 if (!config.loaners) {
   await program.methods.setLoaners(LOANERS).accountsStrict({ admin: admin.publicKey, config: PDA.config })

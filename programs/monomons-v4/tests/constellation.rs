@@ -111,6 +111,17 @@ fn ascend_refusals() {
 
 // ---------- fuse ----------
 
+/// opus L4: `initialize` left `fuse_reward` at 0, so until the admin called `set_fuse_reward` a fuse
+/// destroyed a copy for nothing.
+#[test]
+fn fuse_pays_the_default_reward_without_set_fuse_reward() {
+    let mut w = World::with_banner();
+    let me = w.player(0);
+    let cs = copies(&mut w, &me.pubkey(), 2);
+    w.fuse(&me, &cs[0], &cs[1]).unwrap();
+    assert_eq!(w.player_record(&me.pubkey()).shards, 9, "a 3-star fuses for the default fuse_reward[0]");
+}
+
 #[test]
 fn fuse_burns_a_duplicate_for_shards_and_counts_the_burn() {
     let mut w = World::with_banner();

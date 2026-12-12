@@ -4,7 +4,7 @@
 // The roster and economy numbers come from scripts/localnet/v4.mjs, the same data the local seed uses.
 import { PublicKey, SystemProgram } from "@solana/web3.js";
 import { createAssociatedTokenAccountIdempotentInstruction, createMint } from "@solana/spl-token";
-import { ENEMIES, FEATURED, FUSE_REWARD, LOANERS, MAIN_ODDS, PREMIUM, PVE_CAP, RAKE_CAP, ROSTER, SEASON, SUPPLY, TABLES } from "../localnet/v4.mjs";
+import { ENEMIES, FEATURED, LOANERS, MAIN_ODDS, PREMIUM, PVE_CAP, RAKE_CAP, ROSTER, SEASON, SUPPLY, TABLES } from "../localnet/v4.mjs";
 import { PDA, TOKEN, acct, admin, ata, bn, connection, ID, m, send } from "./lib.ts";
 
 const log = (...a: unknown[]) => console.log("[setup]", ...a);
@@ -60,10 +60,6 @@ log("enemies", ENEMIES.length);
 for (const [id, mono, shards] of [[1, 60, 250], [2, 25, 100], [3, 0, 600]]) {
   if (await exists(PDA.cosmetic(id))) continue;
   await adminSend(await m.createCosmetic(id, bn(mono * MONO), bn(shards)).accountsStrict({ admin: admin.publicKey, config: PDA.config, cosmetic: PDA.cosmetic(id), systemProgram: SystemProgram.programId }).instruction());
-}
-if ((config.fuseReward as number[]).every((r) => r === 0)) {
-  await adminSend(await m.setFuseReward(FUSE_REWARD).accountsStrict({ admin: admin.publicKey, config: PDA.config }).instruction());
-  log("fuse reward", FUSE_REWARD.join(", "));
 }
 if (!config.loaners) {
   await adminSend(await m.setLoaners(LOANERS).accountsStrict({ admin: admin.publicKey, config: PDA.config }).remainingAccounts(LOANERS.map((id: number) => ({ pubkey: PDA.hero(id), isWritable: false, isSigner: false }))).instruction());
