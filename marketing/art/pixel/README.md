@@ -37,7 +37,7 @@ uv run test_pixel.py                     # invariant check
 | card     | 300x300 | x4      | 1200x1200 | opaque                                     |
 | hero     | 105x157 | x4      | 420x630   | magenta keyed out; 2px top pad to 630      |
 | creature | 96x96   | x4      | 384x384   | generated on flat magenta, keyed out       |
-| monster  | 64x64   | x4      | 256x256   | generated on flat magenta, keyed out       |
+| monster  | 128x128 | x2      | 256x256   | generated on flat magenta, keyed out       |
 | logo     | 120x40  | x6      | 720x240   | keeps the source alpha (banner: 168x56 x5) |
 
 Override any preset with `--native WxH --scale N`. `--native auto` keeps the grid that proper-pixel-art detects

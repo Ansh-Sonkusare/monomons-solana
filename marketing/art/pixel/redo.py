@@ -4,6 +4,7 @@ usage:
   uv run redo.py gen  [name...] [--cap 12]   # generate candidates for queued sprites (default: all not yet generated)
   uv run redo.py ship <name> <NN>            # move the app's current file to old/, install out/redo/<name>-NN.png
   uv run redo.py status                      # which sprites have candidates / are shipped
+  uv run redo.py reprocess [name...]         # re-run processing on every raw candidate (after a pipeline change)
 
 Resumable: a sprite that already has candidates in out/redo/ is skipped by `gen` unless named explicitly.
 If any Codex run reports a usage limit, no new sprite starts; runs already in flight finish.
@@ -68,7 +69,7 @@ def shipped():
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("cmd", choices=["gen", "ship", "status"])
+    ap.add_argument("cmd", choices=["gen", "ship", "status", "reprocess"])
     ap.add_argument("args", nargs="*")
     ap.add_argument("--cap", type=int, default=12, help="max concurrent Codex generations")
     ap.add_argument("-n", type=int, help="candidates per sprite (default: the queue's)")
@@ -77,6 +78,11 @@ def main():
         s = shipped()
         for name in QUEUE:
             print(f"{name:16} candidates {len(candidates(name))}  {'shipped ' + s[name] if name in s else ''}")
+    elif a.cmd == "reprocess":
+        for name in a.args or QUEUE:
+            for raw in sorted((OUT / "raw").glob(f"{name}-[0-9][0-9].png")):
+                subprocess.run(["uv", "run", "pixel.py", "process", QUEUE[name][0], str(raw),
+                                str(OUT / raw.name)], cwd=HERE, stdout=subprocess.DEVNULL)
     elif a.cmd == "ship":
         name, nn = a.args
         rel = QUEUE[name][1]

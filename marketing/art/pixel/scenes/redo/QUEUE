@@ -1,0 +1,6 @@
+# Remaining redo work. Codex usage limit hit at the Kael/Galeling retry (resets ~10:21 PM local).
+# Resume:  cd marketing/art/pixel && uv run redo.py gen quill kael galeling --cap 9
+# then review out/redo/<name>-NN.png at full size and: uv run redo.py ship <name> <NN>
+quill     # 6 candidates rejected: face lost in shadow, coat reads purple instead of black (brief now says so)
+kael      # 3 candidates rejected: read female; brief now spells out male build, charcoal trousers
+galeling  # 3 candidates rejected: fur came out grey/white, not sea-green (brief now says so)

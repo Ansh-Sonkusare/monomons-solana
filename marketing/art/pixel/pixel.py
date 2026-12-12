@@ -39,8 +39,10 @@ PRESETS = {
         "Compact readable silhouette with a generous empty margin on every side, nothing touching the canvas edge; "
         "clean 1-2 pixel dark outline, flat colour clusters, a clear expressive face")),
     "logo": dict(native=(120, 40), scale=6, alpha=True, dither=0.0, brief="a game logo"),
-    "monster": dict(native=(64, 64), scale=4, alpha=True, dither=0.0, exclude=PINKS, brief=(
-        "a single creature sprite, about 52 pixels tall on a 64x64 pixel canvas, three-quarter view. Compact "
+    # 128 x2, not 64 x4: in a card slot a 256px monster then shows about the same art-pixel size as a 630px hero,
+    # and the generator's own ~100-cell grid survives instead of being squeezed to 64
+    "monster": dict(native=(128, 128), scale=2, alpha=True, dither=0.0, exclude=PINKS, fill=0.6, brief=(
+        "a single creature sprite, about 100 pixels tall on a 128x128 pixel canvas, three-quarter view. Compact "
         "readable silhouette with a generous empty margin on every side, nothing touching the canvas edge; clean "
         "1-2 pixel dark outline, flat colour clusters, a clear face")),
 }
@@ -116,11 +118,11 @@ def downsample(rgb, alpha, xs, ys, pal, dither):
     lab = oklab(rgb)
     # Apollo has no pure yellow: saturated yellows (fire, gold) would land on the lime d0da91, so turn them to gold
     hue, ch = np.degrees(np.arctan2(lab[..., 2], lab[..., 1])), np.hypot(lab[..., 1], lab[..., 2])
-    yel = (ch > 0.1) & (hue > 88) & (hue < 112)
+    yel = (ch > 0.1) & (hue > 88) & (hue < 104) & (lab[..., 0] > 0.8)  # bright only: olive moss stays green
     lab[yel, 1], lab[yel, 2] = ch[yel] * np.cos(np.radians(84)), ch[yel] * np.sin(np.radians(84))
     idx = nearest(lab, pal_lab)  # full-res palette map
     greys = np.flatnonzero(np.hypot(pal_lab[:, 1], pal_lab[:, 2]) < GREY_CHROMA)
-    neutral = np.hypot(lab[..., 1], lab[..., 2]) < GREY_CHROMA
+    neutral = (ch < GREY_CHROMA) & (hue > -10) & (hue < 110)  # warm near-neutrals only; cool ones map freely
     idx[neutral] = greys[nearest(lab[neutral], pal_lab[greys])]
     H, W = idx.shape
     cx = np.clip(np.searchsorted(xs, np.arange(W), side="right") - 1, 0, len(xs) - 2)
@@ -202,9 +204,9 @@ def outline(rgba, pal):
 FIT_MARGIN = (3, 3, 2)  # sides, top, bottom: native pixels kept empty around a sprite
 
 
-def fit_grid(im, alpha, native):
+def fit_grid(im, alpha, native, fill=0.85):
     """Cell edges for a generated sprite. The generator draws on its own pixel grid, which varies per image
-    (8-12 px cells seen). When that grid puts the subject at 85-100% of the free canvas height it is used as is,
+    (8-12 px cells seen). When that grid puts the subject at `fill`-100% of the free canvas height it is used as is,
     so every pixel stays crisp; otherwise the subject is resampled to fill the free height."""
     W, H = native
     aw, ah = W - 2 * FIT_MARGIN[0], H - FIT_MARGIN[1] - FIT_MARGIN[2]
@@ -212,7 +214,7 @@ def fit_grid(im, alpha, native):
     l, r, t, b = xs_.min(), xs_.max() + 1, ys_.min(), ys_.max() + 1
     gx, gy = detect_grid(im)
     c = float(np.median(np.diff(gx)))
-    if (b - t) / c <= ah and (r - l) / c <= aw and (b - t) / c >= 0.85 * ah:
+    if (b - t) / c <= ah and (r - l) / c <= aw and (b - t) / c >= fill * ah:
         l, t = gx[gx <= l].max(initial=0), gy[gy <= t].max(initial=0)  # snap to the generator's grid
         how = f"native grid {c:.0f}px"
     else:
@@ -249,7 +251,7 @@ def process(preset, raw, out, native=None, scale=None, dither=None, line=False):
     if native == "auto":
         xs, ys = detect_grid(im)
     elif cfg["alpha"] and not native_override and "A" not in src.getbands():
-        im, alpha, xs, ys, fit = fit_grid(im, alpha, native)
+        im, alpha, xs, ys, fit = fit_grid(im, alpha, native, cfg.get("fill", 0.85))
     else:
         aspect = native[0] / native[1]
         w, h = im.size
