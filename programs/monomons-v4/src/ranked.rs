@@ -10,7 +10,7 @@ pub const BUCKETS: u8 = 25;
 pub const WIDEN_SLOTS: u64 = 600;
 /// A queue entry older than this can't be paired, and anyone may remove it.
 pub const EXPIRE_SLOTS: u64 = 1_500;
-/// After `season.end_ts + SEASON_GRACE`, an unrated match settles as a no-contest (K = 0).
+/// A match that finishes after `season.end_ts + SEASON_GRACE` settles as a no-contest (K = 0).
 pub const SEASON_GRACE: i64 = 3_600;
 /// Ranked match nonces have the top bit set, which `create_match` refuses for direct matches.
 pub const RANKED_NONCE: u64 = 1 << 63;
@@ -42,22 +42,25 @@ fn by_age(q: &[QEntry], now: u64) -> Vec<usize> {
     idx
 }
 
-/// Which pair `pair_queue` must form, as `(index in own, (in_other, index))`. The oldest entry of the
-/// own bucket that has any eligible partner is paired with its oldest eligible partner in the own
-/// bucket, else in the neighbour bucket once either side has waited `WIDEN_SLOTS`. Pure, so any
-/// client can compute the same answer and nobody picks their opponent.
-pub fn choose_pair(own: &[QEntry], other: &[QEntry], now: u64) -> Option<(usize, (bool, usize))> {
-    let (own_age, other_age) = (by_age(own, now), by_age(other, now));
-    for &a in &own_age {
-        if let Some(&b) = own_age.iter().find(|&&b| b != a && eligible(&own[a], &own[b])) {
-            return Some((a, (false, b)));
-        }
-        let waited = |e: &QEntry| now.saturating_sub(e.since_slot) > WIDEN_SLOTS;
-        if let Some(&b) = other_age.iter().find(|&&b| eligible(&own[a], &other[b]) && (waited(&own[a]) || waited(&other[b]))) {
-            return Some((a, (true, b)));
-        }
+/// The entry `e` must be paired with, as `(pool, index)` into `pools` = [its own bucket, the bucket
+/// below, the bucket above]: the oldest live eligible entry of its own bucket, else the oldest live
+/// eligible neighbour once either side has waited `WIDEN_SLOTS`. Ties keep pool then queue order.
+/// Pure, so any client computes the same answer and nobody picks their opponent.
+pub fn partner(e: &QEntry, pools: [&[QEntry]; 3], now: u64) -> Option<(usize, usize)> {
+    let live = |p: usize| by_age(pools[p], now).into_iter().map(move |i| (p, i));
+    if let Some(own) = live(0).find(|&(p, i)| eligible(e, &pools[p][i])) {
+        return Some(own);
     }
-    None
+    let waited = |x: &QEntry| now.saturating_sub(x.since_slot) > WIDEN_SLOTS;
+    let mut near: Vec<(usize, usize)> = live(1).chain(live(2)).collect();
+    near.sort_by_key(|&(p, i)| pools[p][i].since_slot);
+    near.into_iter().find(|&(p, i)| eligible(e, &pools[p][i]) && (waited(e) || waited(&pools[p][i])))
+}
+
+/// The pair `pair_queue` must form: the oldest entry of the own bucket (`pools[0]`) that has a
+/// `partner`, with that partner.
+pub fn choose_pair(pools: [&[QEntry]; 3], now: u64) -> Option<(usize, (usize, usize))> {
+    by_age(pools[0], now).into_iter().find_map(|a| partner(&pools[0][a], pools, now).map(|b| (a, b)))
 }
 
 /// Writes `player`'s new rating into the top-N board. A player already on it moves; a new one enters
@@ -89,10 +92,12 @@ pub struct Settled {
     pub after: [u16; 2],
 }
 
-/// Elo for a finished match. `winner` None is a draw; `no_contest` (a repeat opponent, or settled
+/// Elo for a finished match. `winner` None is a draw; `no_contest` (a repeat opponent, or finished
 /// after the season's grace) sets K = 0. One K per match, the larger of the two sides' (so 40 when
 /// either side is provisional), gives one delta: side 0 gains what side 1 loses. The delta is clamped
-/// so neither rating leaves 0..=u16::MAX, which keeps the match zero-sum at the bounds too.
+/// so neither rating leaves 0..=u16::MAX, which keeps the match zero-sum at the bounds too. When
+/// exactly one side is provisional, a result that would raise the established side is also a
+/// no-contest, so free new accounts can't feed an established one rating.
 pub fn settle(sides: [Side; 2], winner: Option<u8>, no_contest: bool) -> Settled {
     let score = match winner {
         None => rating::DRAW,
@@ -103,6 +108,15 @@ pub fn settle(sides: [Side; 2], winner: Option<u8>, no_contest: bool) -> Settled
     let [a, b] = sides.map(|s| i32::from(s.rating));
     let max = i32::from(u16::MAX);
     let d = i32::from(delta(sides[0].rating, sides[1].rating, score, k)).clamp((-a).max(b - max), (max - a).min(b)) as i16;
+    let provisional = sides.map(|s| s.games < rating::PROVISIONAL_GAMES);
+    let lifts_established = match provisional {
+        [false, true] => d > 0,
+        [true, false] => d < 0,
+        _ => false,
+    };
+    if lifts_established {
+        return settle(sides, winner, true);
+    }
     Settled { k: [k; 2], delta: [d, -d], after: [apply(sides[0].rating, d), apply(sides[1].rating, -d)] }
 }
 
@@ -129,26 +143,38 @@ mod tests {
     #[test]
     fn pairs_the_two_oldest_eligible_in_the_own_bucket() {
         let q = [entry(1, 30, &[]), entry(2, 10, &[]), entry(3, 20, &[])];
-        assert_eq!(choose_pair(&q, &[], 100), Some((1, (false, 2))), "2 (slot 10) with 3 (slot 20)");
+        assert_eq!(choose_pair([&q, &[], &[]], 100), Some((1, (0, 2))), "2 (slot 10) with 3 (slot 20)");
     }
 
     #[test]
     fn recent_opponents_are_skipped_both_ways() {
         let q = [entry(1, 10, &[2]), entry(2, 20, &[]), entry(3, 30, &[])];
-        assert_eq!(choose_pair(&q, &[], 100), Some((0, (false, 2))));
+        assert_eq!(choose_pair([&q, &[], &[]], 100), Some((0, (0, 2))));
         let q = [entry(1, 10, &[]), entry(2, 20, &[1])];
-        assert_eq!(choose_pair(&q, &[], 100), None, "2 played 1 recently");
+        assert_eq!(choose_pair([&q, &[], &[]], 100), None, "2 played 1 recently");
     }
 
     #[test]
     fn the_neighbour_bucket_opens_after_the_wait_and_expired_entries_never_pair() {
         let own = [entry(1, 1_000, &[])];
         let other = [entry(2, 1_000, &[])];
-        assert_eq!(choose_pair(&own, &other, 1_000 + WIDEN_SLOTS), None, "nobody has waited long enough");
-        assert_eq!(choose_pair(&own, &other, 1_001 + WIDEN_SLOTS), Some((0, (true, 0))));
+        assert_eq!(choose_pair([&own, &[], &other], 1_000 + WIDEN_SLOTS), None, "nobody has waited long enough");
+        assert_eq!(choose_pair([&own, &[], &other], 1_001 + WIDEN_SLOTS), Some((0, (2, 0))));
+        let below = [entry(4, 990, &[])];
+        assert_eq!(choose_pair([&own, &below, &other], 1_001 + WIDEN_SLOTS), Some((0, (1, 0))), "the older neighbour, either side");
         let own = [entry(1, 0, &[]), entry(3, 10, &[])];
-        assert_eq!(choose_pair(&own, &[], EXPIRE_SLOTS + 5), None, "1 expired, 3 is alone");
-        assert_eq!(choose_pair(&own, &[], EXPIRE_SLOTS), Some((0, (false, 1))));
+        assert_eq!(choose_pair([&own, &[], &[]], EXPIRE_SLOTS + 5), None, "1 expired, 3 is alone");
+        assert_eq!(choose_pair([&own, &[], &[]], EXPIRE_SLOTS), Some((0, (0, 1))));
+    }
+
+    #[test]
+    fn a_joiner_takes_the_oldest_eligible_entry_of_its_own_bucket_first() {
+        let joiner = entry(9, 2_000, &[1]);
+        let own = [entry(1, 10, &[]), entry(2, 30, &[]), entry(3, 20, &[])];
+        let below = [entry(4, 0, &[])];
+        assert_eq!(partner(&joiner, [&own, &below, &[]], 1_000), Some((0, 2)), "1 is a recent opponent; 3 is older than 2");
+        assert_eq!(partner(&joiner, [&[], &below, &[]], 1_000), Some((1, 0)), "4 has waited past WIDEN_SLOTS");
+        assert_eq!(partner(&joiner, [&[], &below, &[]], 500), None, "neither side has waited");
     }
 
     #[test]
@@ -191,6 +217,26 @@ mod tests {
                 }
             }
         }
+    }
+
+    /// opus L2: free provisional accounts could feed an established account rating. Against a
+    /// provisional opponent an established player can lose rating but never gain it.
+    #[test]
+    fn a_provisional_opponent_never_lifts_an_established_rating() {
+        let s = |rating, games| Side { rating, games };
+        let (est, new) = (s(1_000, 25), s(1_000, 0));
+        let r = settle([est, new], Some(0), false);
+        assert_eq!((r.k, r.delta), ([0, 0], [0, 0]), "the established winner gains nothing");
+        let r = settle([new, est], Some(1), false);
+        assert_eq!((r.k, r.delta), ([0, 0], [0, 0]), "either side order");
+        let r = settle([est, new], Some(1), false);
+        assert_eq!((r.k, r.delta), ([40, 40], [-20, 20]), "the provisional winner gains");
+        let r = settle([s(1_000, 25), s(1_100, 0)], None, false);
+        assert_eq!(r.delta, [0, 0], "a draw that would lift the lower-rated established side");
+        let r = settle([s(1_100, 25), s(1_000, 0)], None, false);
+        assert_eq!((r.k, r.delta), ([40, 40], [-6, 6]), "a draw that costs the established side");
+        let r = settle([s(1_000, 25), s(1_000, 30)], Some(0), false);
+        assert_eq!(r.delta, [10, -10], "two established sides rate as before");
     }
 
     #[test]

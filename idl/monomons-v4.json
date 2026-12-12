@@ -1545,6 +1545,9 @@
           "writable": true
         },
         {
+          "name": "previous"
+        },
+        {
           "name": "system_program"
         }
       ],
@@ -1604,8 +1607,32 @@
           "writable": true
         },
         {
+          "name": "below",
+          "writable": true
+        },
+        {
+          "name": "above",
+          "writable": true
+        },
+        {
           "name": "leaderboard",
           "writable": true
+        },
+        {
+          "name": "opponent",
+          "docs": [
+            "The profile of the entry `partner` picks, when it picks one."
+          ],
+          "writable": true,
+          "optional": true
+        },
+        {
+          "name": "arena_match",
+          "docs": [
+            "The match, passed exactly when `opponent` is."
+          ],
+          "writable": true,
+          "optional": true
         },
         {
           "name": "system_program"
@@ -1678,6 +1705,14 @@
         },
         {
           "name": "queue",
+          "writable": true
+        },
+        {
+          "name": "below",
+          "writable": true
+        },
+        {
+          "name": "above",
           "writable": true
         },
         {
@@ -2761,6 +2796,13 @@
               "Paid the rent; `close_match` and `cancel_match` return it here."
             ],
             "type": "pubkey"
+          },
+          {
+            "name": "finished_ts",
+            "docs": [
+              "Unix time the match finished. Ranked grace is judged by it, not by when `rate_match` runs."
+            ],
+            "type": "i64"
           }
         ]
       }
@@ -2928,7 +2970,7 @@
             "type": {
               "array": [
                 "pubkey",
-                5
+                10
               ]
             }
           },
@@ -2956,7 +2998,7 @@
       "name": "Queue",
       "docs": [
         "[\"queue\", season u16 LE, bucket u8], bucket = min(rating / 100, 24). Vecs keep the entries on the",
-        "heap: a 3.5 KB array would overflow the 4 KB SBF stack frame on deserialize."
+        "heap: as an array they would overflow the 4 KB SBF stack frame on deserialize."
       ],
       "type": {
         "kind": "struct",
@@ -3041,7 +3083,7 @@
             "type": {
               "array": [
                 "pubkey",
-                5
+                10
               ]
             }
           },
@@ -3106,7 +3148,7 @@
     {
       "name": "Season",
       "docs": [
-        "[\"season\", id u16 LE]. Matches pair before `end_ts`; ratings settle normally until `end_ts + SEASON_GRACE`."
+        "[\"season\", id u16 LE]. Matches pair before `end_ts`; a match that finishes by `end_ts + SEASON_GRACE` rates normally."
       ],
       "type": {
         "kind": "struct",
@@ -3909,6 +3951,41 @@
       }
     },
     {
+      "name": "BattleFinished",
+      "type": {
+        "fields": [
+          {
+            "name": "battle",
+            "type": "pubkey"
+          },
+          {
+            "name": "mode",
+            "type": {
+              "defined": {
+                "name": "Mode"
+              }
+            }
+          },
+          {
+            "name": "winner",
+            "type": "u8"
+          },
+          {
+            "name": "turns",
+            "type": "u16"
+          },
+          {
+            "docs": [
+              "MONO paid to the winning player (0 when a PvE enemy wins)."
+            ],
+            "name": "payout",
+            "type": "u64"
+          }
+        ],
+        "kind": "struct"
+      }
+    },
+    {
       "name": "MatchRated",
       "type": {
         "fields": [
@@ -3977,41 +4054,6 @@
             ],
             "name": "repeat",
             "type": "bool"
-          }
-        ],
-        "kind": "struct"
-      }
-    },
-    {
-      "name": "BattleFinished",
-      "type": {
-        "fields": [
-          {
-            "name": "battle",
-            "type": "pubkey"
-          },
-          {
-            "name": "mode",
-            "type": {
-              "defined": {
-                "name": "Mode"
-              }
-            }
-          },
-          {
-            "name": "winner",
-            "type": "u8"
-          },
-          {
-            "name": "turns",
-            "type": "u16"
-          },
-          {
-            "docs": [
-              "MONO paid to the winning player (0 when a PvE enemy wins)."
-            ],
-            "name": "payout",
-            "type": "u64"
           }
         ],
         "kind": "struct"
@@ -4392,19 +4434,6 @@
     },
     {
       "discriminator": [
-        144,
-        145,
-        192,
-        190,
-        79,
-        12,
-        232,
-        61
-      ],
-      "name": "MatchRated"
-    },
-    {
-      "discriminator": [
         216,
         198,
         118,
@@ -4415,6 +4444,19 @@
         109
       ],
       "name": "BattleFinished"
+    },
+    {
+      "discriminator": [
+        144,
+        145,
+        192,
+        190,
+        79,
+        12,
+        232,
+        61
+      ],
+      "name": "MatchRated"
     },
     {
       "discriminator": [

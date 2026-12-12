@@ -285,11 +285,13 @@ pub struct Match {
     pub rated: bool,
     /// Paid the rent; `close_match` and `cancel_match` return it here.
     pub payer: Pubkey,
+    /// Unix time the match finished. Ranked grace is judged by it, not by when `rate_match` runs.
+    pub finished_ts: i64,
 }
 
 // ---------- Ranked (docs/DESIGN-v4-arena.md section 2) ----------
 
-/// ["season", id u16 LE]. Matches pair before `end_ts`; ratings settle normally until `end_ts + SEASON_GRACE`.
+/// ["season", id u16 LE]. Matches pair before `end_ts`; a match that finishes by `end_ts + SEASON_GRACE` rates normally.
 #[account]
 #[derive(InitSpace)]
 pub struct Season {
@@ -299,7 +301,7 @@ pub struct Season {
     pub bump: u8,
 }
 
-pub const RECENT: usize = 5;
+pub const RECENT: usize = 10;
 
 /// ["rank", season u16 LE, player]. Tier and provisional status are derived from `rating` and `games`.
 #[account]
@@ -347,10 +349,12 @@ pub struct QEntry {
     pub bring_len: u8,
 }
 
-pub const QUEUE_SLOTS: usize = 8;
+/// The most a join can hold on the 32 KB heap with three full queues and a full leaderboard
+/// (`a_join_that_reads_three_full_queues_fits_the_heap_and_compute_budget`); 12 runs out.
+pub const QUEUE_SLOTS: usize = 10;
 
 /// ["queue", season u16 LE, bucket u8], bucket = min(rating / 100, 24). Vecs keep the entries on the
-/// heap: a 3.5 KB array would overflow the 4 KB SBF stack frame on deserialize.
+/// heap: as an array they would overflow the 4 KB SBF stack frame on deserialize.
 #[account]
 #[derive(InitSpace)]
 pub struct Queue {

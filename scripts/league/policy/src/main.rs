@@ -4,7 +4,8 @@
 //!   pick <policy> <side> <seed> <match_key> <salt_hex> <match_hex> -> <borsh(Pick)_hex> <commitment_hex>
 //!   turn <policy> <side> <seed> <match_key> <salt_hex> <match_hex> -> <borsh(Action)_hex> <commitment_hex>
 //!   replace <policy> <side> <seed> <match_hex>                     -> <slot>
-//!   pair <slot> <queue_hex> [<neighbour_queue_hex>]               -> <a> <b> <0|1> | none
+//!   partner <slot> <profile_hex> <queue_hex|-> <below_hex|-> <above_hex|-> -> <opponent> | none
+//!   pair <slot> <queue_hex> <below_hex|-> <above_hex|->          -> <a> <b> | none
 //!   tier <rating>                                                 -> <0..5>
 use std::collections::HashMap;
 use std::io::{self, BufRead, Write};
@@ -15,9 +16,9 @@ use monomons_v4::{
     arena::{self, can_switch, legal, new_field, replace, resolve_turn, Snaps},
     commit::{apply_ban, commitment, pick_valid},
     constellation::{effective_kit, effective_stats},
-    ranked::choose_pair,
+    ranked::{choose_pair, partner},
     rating,
-    state::{HeroDef, Match, Phase, Queue},
+    state::{HeroDef, Match, Phase, QEntry, Queue, RankedProfile},
     types::*,
 };
 
@@ -375,17 +376,20 @@ fn main() {
                 let (f, s) = snaps_field(&m);
                 replacement(p, &f, &s, side, &mut rng).to_string()
             }
-            Some("pair") => {
+            Some(op @ ("partner" | "pair")) => {
                 let slot: u64 = w[1].parse().unwrap();
-                let q = |s: &str| Queue::try_deserialize(&mut unhex(s).as_slice()).expect("queue account");
-                let own = q(w[2]);
-                let other = w.get(3).map(|s| q(s)).map(|q| q.entries).unwrap_or_default();
-                match choose_pair(&own.entries, &other, slot) {
-                    None => "none".into(),
-                    Some((a, (in_other, b))) => {
-                        let bp = if in_other { other[b].player } else { own.entries[b].player };
-                        format!("{} {} {}", own.entries[a].player, bp, u8::from(in_other))
-                    }
+                let rest = if op == "partner" { &w[3..6] } else { &w[2..5] };
+                let pools: Vec<Vec<QEntry>> = rest
+                    .iter()
+                    .map(|s| if *s == "-" { vec![] } else { Queue::try_deserialize(&mut unhex(s).as_slice()).expect("queue account").entries })
+                    .collect();
+                let pools = [&pools[0][..], &pools[1][..], &pools[2][..]];
+                if op == "partner" {
+                    let p = RankedProfile::try_deserialize(&mut unhex(w[2]).as_slice()).expect("profile account");
+                    let me = QEntry { player: p.player, recent: p.recent, since_slot: slot, ..QEntry::default() };
+                    partner(&me, pools, slot).map_or("none".into(), |(q, i)| pools[q][i].player.to_string())
+                } else {
+                    choose_pair(pools, slot).map_or("none".into(), |(a, (q, b))| format!("{} {}", pools[0][a].player, pools[q][b].player))
                 }
             }
             Some("tier") => (rating::tier(w[1].parse().unwrap()) as u8).to_string(),
