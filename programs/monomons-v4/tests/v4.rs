@@ -501,7 +501,7 @@ fn accept_challenge_with_the_wrong_hero_def_is_refused() {
     let b = w.player(0);
     let ca = w.grant_character(&a.pubkey(), 103);
     let cb = w.grant_character(&b.pubkey(), 102);
-    w.create_challenge(&a, &ca, UNIT, None).unwrap();
+    w.create_challenge(&a, &ca, 10 * UNIT, None).unwrap();
     let battle = battle_pda(&ca);
     let accounts = monomons_v4::accounts::AcceptChallenge {
         accepter: b.pubkey(),
@@ -520,7 +520,7 @@ fn accept_challenge_with_the_wrong_hero_def_is_refused() {
 
 #[test]
 fn a_turn_applies_the_hero_basic_and_hands_over() {
-    let (mut w, a, b, ca, _) = duel_world(UNIT);
+    let (mut w, a, b, ca, _) = duel_world(10 * UNIT);
     assert_error(w.take_turn(&b, &ca, Move::Basic), E::NotYourTurn);
     w.take_turn(&a, &ca, Move::Basic).unwrap();
     let duel = w.battle(&battle_pda(&ca)).duel;
@@ -531,7 +531,7 @@ fn a_turn_applies_the_hero_basic_and_hands_over() {
 
 #[test]
 fn skill_cooldown_energy_and_extra_turn_follow_the_kit() {
-    let (mut w, a, _, ca, _) = duel_world(UNIT);
+    let (mut w, a, _, ca, _) = duel_world(10 * UNIT);
     w.take_turn(&a, &ca, Move::Skill).unwrap();
     let duel = w.battle(&battle_pda(&ca)).duel;
     assert_eq!(duel.to_move, 0, "103's skill grants an extra turn");
@@ -549,9 +549,10 @@ fn a_late_move_is_refused_and_the_stalled_side_loses_on_timeout() {
     assert_error(w.claim_timeout(&anyone, &ca), E::NotExpired);
     w.warp(TIMEOUT + 1);
     assert_error(w.take_turn(&a, &ca, Move::Basic), E::TurnExpired);
+    let supply = w.mono_supply();
     w.claim_timeout(&anyone, &ca).unwrap();
-    assert_eq!(w.mono(&b.pubkey()), GRANT - 10 * UNIT + 19 * UNIT, "side 0 stalled, so 102's owner takes 2w minus the 5% fee");
-    assert_eq!(w.vault_mono(), UNIT);
+    assert_eq!(w.mono(&b.pubkey()), GRANT - 10 * UNIT + 18_400_000, "side 0 stalled, so 102's owner takes 2w minus the 8% rake");
+    assert_eq!((w.season_mono(), supply - w.mono_supply()), (640_000, 960_000), "40% of the rake to the vault, 60% burned");
     assert!(!w.character(&ca).in_battle && !w.character(&cb).in_battle);
     assert!(!w.exists(&battle_pda(&ca)) && !w.exists(&escrow_pda(&battle_pda(&ca))));
 }
@@ -570,14 +571,14 @@ fn a_pvp_duel_plays_to_a_ko_and_settles() {
     }
     assert!(!w.exists(&battle_pda(&ca)), "the battle settles and closes");
     let total = w.mono(&a.pubkey()) + w.mono(&b.pubkey());
-    assert_eq!(total, 2 * GRANT - w.vault_mono(), "the wagers stay with the players except the vault fee");
-    assert_eq!(w.vault_mono(), UNIT);
-    assert_eq!(w.mono_supply(), supply, "battles never mint or burn");
+    assert_eq!(total, 2 * GRANT - 1_600_000, "the wagers stay with the players except the 8% rake");
+    assert_eq!(w.season_mono(), 640_000);
+    assert_eq!(w.mono_supply(), supply - 960_000, "60% of the rake is burned");
     assert!(!w.character(&ca).in_battle && !w.character(&cb).in_battle);
 }
 
 /// codex H2: one unsolicited MONO base unit in a battle escrow made its close fail, which rolled back
-/// cancel, settle and timeout. The surplus is swept to the arena vault.
+/// cancel, settle and timeout. The surplus is swept to the season vault.
 #[test]
 fn a_tip_into_the_escrow_does_not_freeze_cancel_settle_or_timeout() {
     fn tip(w: &mut World, ca: &anchor_lang::prelude::Pubkey) {
@@ -592,7 +593,7 @@ fn a_tip_into_the_escrow_does_not_freeze_cancel_settle_or_timeout() {
     w.create_challenge(&a, &ca, 10 * UNIT, None).unwrap();
     tip(&mut w, &ca);
     w.cancel_challenge(&a, &ca).unwrap();
-    assert_eq!((w.mono(&a.pubkey()), w.vault_mono()), (GRANT, 1));
+    assert_eq!((w.mono(&a.pubkey()), w.season_mono()), (GRANT, 1));
 
     let (mut w, a, b, ca, _) = duel_world(10 * UNIT);
     tip(&mut w, &ca);
@@ -604,14 +605,36 @@ fn a_tip_into_the_escrow_does_not_freeze_cancel_settle_or_timeout() {
         w.take_turn(who, &ca, Move::Basic).unwrap();
     }
     assert!(!w.exists(&battle_pda(&ca)));
-    assert_eq!(w.vault_mono(), UNIT + 1, "the fee plus the swept tip");
+    assert_eq!(w.season_mono(), 640_000 + 1, "the rake share plus the swept tip");
 
     let (mut w, a, _, ca, _) = duel_world(10 * UNIT);
     tip(&mut w, &ca);
     w.warp(TIMEOUT + 1);
     w.claim_timeout(&a, &ca).unwrap();
     assert!(!w.exists(&battle_pda(&ca)));
-    assert_eq!(w.vault_mono(), UNIT + 1);
+    assert_eq!(w.season_mono(), 640_000 + 1);
+}
+
+/// Wagers are table stakes only, and the rake on a big table stops at the cap.
+#[test]
+fn wagers_are_table_stakes_and_the_rake_is_capped() {
+    let mut w = World::with_banner();
+    let a = w.player(300 * UNIT);
+    let b = w.player(300 * UNIT);
+    w.buy_mono(&a, 3_000 * UNIT).unwrap();
+    w.buy_mono(&b, 3_000 * UNIT).unwrap();
+    let ca = w.grant_character(&a.pubkey(), 103);
+    let cb = w.grant_character(&b.pubkey(), 102);
+    for bad in [0, UNIT, 11 * UNIT, 3_001 * UNIT] {
+        assert_error(w.create_challenge(&a, &ca, bad, None), E::NotATableStake);
+    }
+    w.create_challenge(&a, &ca, 3_000 * UNIT, None).unwrap();
+    w.accept_challenge(&b, &ca, &cb).unwrap();
+    let supply = w.mono_supply();
+    w.warp(TIMEOUT + 1);
+    w.claim_timeout(&a, &ca).unwrap();
+    assert_eq!(w.mono(&b.pubkey()), GRANT + 6_000 * UNIT - 150 * UNIT, "3% of 6,000 is 180, capped at 150");
+    assert_eq!((w.season_mono(), supply - w.mono_supply()), (60 * UNIT, 90 * UNIT));
 }
 
 // ---------- PvE ----------
@@ -725,7 +748,7 @@ fn a_pve_win_pays_capped_stardust_and_never_moves_mono() {
     assert_eq!(wins, vec![30 * UNIT, 30 * UNIT, 30 * UNIT, 10 * UNIT, 0], "30 a win until the 100 cap");
     assert_eq!(w.player_record(&p.pubkey()).stardust, PVE_CAP);
     assert_eq!(w.config().stardust_granted, PVE_CAP);
-    assert_eq!((w.mono(&p.pubkey()), w.mono_supply(), w.vault_mono()), (GRANT, supply, 0), "no MONO moves");
+    assert_eq!((w.mono(&p.pubkey()), w.mono_supply(), w.season_mono()), (GRANT, supply, 0), "no MONO moves");
 
     let mut clock = w.svm.get_sysvar::<anchor_lang::prelude::Clock>();
     clock.unix_timestamp += monomons_v4::constants::MONTH;
@@ -741,7 +764,7 @@ fn a_pve_loss_or_timeout_pays_nothing() {
     let anyone = w.wallet();
     w.warp(TIMEOUT + 1);
     w.claim_timeout(&anyone, &c).unwrap();
-    assert_eq!((w.mono(&p.pubkey()), w.player_record(&p.pubkey()).stardust, w.vault_mono()), (GRANT, 0, 0));
+    assert_eq!((w.mono(&p.pubkey()), w.player_record(&p.pubkey()).stardust, w.season_mono()), (GRANT, 0, 0));
     assert!(!w.character(&c).in_battle && !w.exists(&battle_pda(&c)));
 }
 

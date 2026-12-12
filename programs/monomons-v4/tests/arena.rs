@@ -2,7 +2,7 @@
 //! LiteSVM tests for direct 3v3 matches (docs/DESIGN-v4-arena.md phase A3).
 mod common;
 
-use anchor_lang::{prelude::Pubkey, system_program, AnchorSerialize};
+use anchor_lang::{prelude::Pubkey, AnchorSerialize};
 use common::*;
 use litesvm::types::TransactionResult;
 use monomons_v4::{
@@ -18,6 +18,7 @@ use solana_keypair::Keypair;
 use solana_signer::Signer;
 
 const NONCE: u64 = 7;
+const STAKE: u64 = 10 * UNIT;
 const BASIC: Action = Action::Use(Move::Basic);
 
 fn match_pda(creator: &Pubkey, nonce: u64) -> Pubkey {
@@ -51,7 +52,7 @@ fn arena() -> Arena {
 
 fn arena_with(ids: [[u16; 4]; 2]) -> Arena {
     let mut w = World::with_banner();
-    let p = [w.wallet(), w.wallet()];
+    let p = [w.player(0), w.player(0)];
     let session = w.wallet();
     let chars = ids
         .iter()
@@ -79,14 +80,14 @@ impl Arena {
 
     fn create(&mut self, session: Pubkey) -> TransactionResult {
         let a = self.p[0].insecure_clone();
-        let accounts = accounts::CreateMatch { creator: a.pubkey(), arena_match: self.key, system_program: system_program::ID };
-        let data = instruction::CreateMatch { nonce: NONCE, opponent: self.p[1].pubkey(), session };
+        let accounts = create_match_accounts(&a.pubkey(), self.key);
+        let data = instruction::CreateMatch { nonce: NONCE, opponent: self.p[1].pubkey(), session, stake: STAKE };
         let chars = self.chars[0].clone();
         self.w.send_remaining(&a, &[], accounts, &chars, data)
     }
 
     fn join_with(&mut self, joiner: &Keypair, chars: &[Pubkey]) -> TransactionResult {
-        let accounts = accounts::JoinMatch { joiner: joiner.pubkey(), arena_match: self.key };
+        let accounts = join_match_accounts(&joiner.pubkey(), self.key);
         self.w.send_remaining(joiner, &[], accounts, chars, instruction::JoinMatch { session: Pubkey::default() })
     }
 
@@ -130,7 +131,7 @@ impl Arena {
     }
 
     fn close(&mut self, signer: &Keypair) -> TransactionResult {
-        let accounts = accounts::CloseMatch { arena_match: self.key, payer: self.p[0].pubkey() };
+        let accounts = close_match_accounts(&self.m(), self.key);
         let chars: Vec<Pubkey> = self.chars.iter().flatten().copied().collect();
         self.w.send_remaining(signer, &[], accounts, &chars, instruction::CloseMatch {})
     }
@@ -271,13 +272,19 @@ fn full_match_settles_replays_and_closes() {
     assert_eq!(m.snaps[0].map(|s| s.hero_id), [101, 302, 301], "B's ban swapped A's reserve in");
     assert_eq!(m.snaps[1].map(|s| s.hero_id), [102, 103, 301]);
     assert_eq!(m.round, 1);
-    let (_, replaced) = play_out(&mut a);
+    let (m, replaced) = play_out(&mut a);
     assert!(replaced > 0, "the match exercised a replacement");
     assert!(a.max_cu < 200_000, "a turn fits one transaction with room to spare");
 
     let stranger = a.w.wallet();
     let creator_lamports = a.w.svm.get_account(&a.p[0].pubkey()).unwrap().lamports;
+    let supply = a.w.mono_supply();
     a.close(&stranger).unwrap();
+    let w = m.winner.expect("decided") as usize;
+    assert_eq!(a.w.mono(&a.p[w].pubkey()), GRANT - STAKE + 18_400_000, "the winner takes both stakes less the 8% rake");
+    assert_eq!(a.w.mono(&a.p[1 - w].pubkey()), GRANT - STAKE);
+    assert_eq!((a.w.season_mono(), supply - a.w.mono_supply()), (640_000, 960_000), "rake: 40% to the vault, 60% burned");
+    assert!(!a.w.exists(&match_escrow_pda(&a.key)));
     assert!(!a.w.exists(&a.key));
     assert!(a.w.svm.get_account(&a.p[0].pubkey()).unwrap().lamports > creator_lamports, "rent back to the creator");
     for c in a.chars.iter().flatten() {
@@ -293,24 +300,29 @@ fn create_and_join_lock_the_brings_and_cancel_unlocks() {
     // two characters is not a bring
     let short = a.chars[0][..2].to_vec();
     let creator = a.p[0].insecure_clone();
-    let accounts = accounts::CreateMatch { creator: creator.pubkey(), arena_match: a.key, system_program: system_program::ID };
-    let data = instruction::CreateMatch { nonce: NONCE, opponent: b.pubkey(), session: Pubkey::default() };
+    let accounts = create_match_accounts(&creator.pubkey(), a.key);
+    let data = instruction::CreateMatch { nonce: NONCE, opponent: b.pubkey(), session: Pubkey::default(), stake: STAKE };
     assert_error(a.w.send_remaining(&creator, &[], accounts, &short, data), E::BadBring);
-    let accounts = accounts::CreateMatch { creator: creator.pubkey(), arena_match: a.key, system_program: system_program::ID };
-    let data = instruction::CreateMatch { nonce: NONCE, opponent: b.pubkey(), session: Pubkey::default() };
+    let accounts = create_match_accounts(&creator.pubkey(), a.key);
+    let data = instruction::CreateMatch { nonce: NONCE, opponent: b.pubkey(), session: Pubkey::default(), stake: STAKE };
     assert_error(a.w.send_remaining(&creator, &[], accounts, &theirs, data), E::NotOwner);
+    let mine = a.chars[0].clone();
+    let accounts = create_match_accounts(&creator.pubkey(), a.key);
+    let data = instruction::CreateMatch { nonce: NONCE, opponent: b.pubkey(), session: Pubkey::default(), stake: STAKE + 1 };
+    assert_error(a.w.send_remaining(&creator, &[], accounts, &mine, data), E::NotATableStake);
 
     a.create(Pubkey::default()).unwrap();
     assert!(a.chars[0].iter().all(|c| a.w.character(c).in_battle));
-    let stranger = a.w.wallet();
+    let stranger = a.w.player(0);
     assert_error(a.join_with(&stranger, &theirs), E::NotTarget);
-    let mine = a.chars[0].clone();
     assert_error(a.join_with(&b, &mine), E::NotOwner);
 
     let creator = a.p[0].insecure_clone();
-    let accounts = accounts::CancelMatch { creator: creator.pubkey(), arena_match: a.key };
+    let accounts = cancel_match_accounts(&creator.pubkey(), a.key);
+    assert_eq!(a.w.mono(&creator.pubkey()), GRANT - STAKE, "the stake is escrowed");
     a.w.send_remaining(&creator, &[], accounts, &mine, instruction::CancelMatch {}).unwrap();
-    assert!(!a.w.exists(&a.key));
+    assert!(!a.w.exists(&a.key) && !a.w.exists(&match_escrow_pda(&a.key)));
+    assert_eq!(a.w.mono(&creator.pubkey()), GRANT, "cancel refunds the stake");
     assert!(a.chars[0].iter().all(|c| !a.w.character(c).in_battle));
 }
 
@@ -448,6 +460,8 @@ fn both_missing_is_a_draw() {
     a.claim(&anyone).unwrap();
     let m = a.m();
     assert_eq!((m.phase, m.winner), (Phase::Finished, None));
+    a.close(&anyone).unwrap();
+    assert_eq!((a.w.mono(&a.p[0].pubkey()), a.w.mono(&a.p[1].pubkey()), a.w.season_mono()), (GRANT, GRANT, 0), "a draw refunds both stakes, no rake");
 }
 
 #[test]
@@ -524,9 +538,9 @@ fn a_player_can_bring_their_three_loaners_but_still_cannot_wager_them() {
 
     let l0 = a.chars[0][0];
     assert!(a.w.character(&l0).loaner && !a.w.character(&l0).in_battle);
-    assert_error(a.w.create_challenge(&me, &l0, UNIT, None), E::LoanerLocked);
+    assert_error(a.w.create_challenge(&me, &l0, STAKE, None), E::LoanerLocked);
     let foe = a.w.player(0);
     let theirs = a.w.grant_character(&foe.pubkey(), 301);
-    a.w.create_challenge(&foe, &theirs, UNIT, None).unwrap();
+    a.w.create_challenge(&foe, &theirs, STAKE, None).unwrap();
     assert_error(a.w.accept_challenge(&me, &theirs, &l0), E::LoanerLocked);
 }

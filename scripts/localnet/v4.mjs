@@ -20,7 +20,6 @@ const pda = (...seeds) => web3.PublicKey.findProgramAddressSync(seeds, PROGRAM_I
 export const PDA = {
   config: pda(Buffer.from("config"))[0],
   monoMint: pda(Buffer.from("mono_mint"))[0],
-  arenaVault: pda(Buffer.from("arena_vault"))[0],
   seasonVault: pda(Buffer.from("season_vault"))[0],
   hero: (id) => pda(Buffer.from("hero"), u16(id))[0],
   banner: (id) => pda(Buffer.from("banner"), u64(id))[0],
@@ -125,3 +124,6 @@ export const ENEMIES = [
 ];
 /** Stardust one wallet can win from PvE per 30 days (econ sim pve_cap). */
 export const PVE_CAP = 100;
+/** Wager tables (econ sim): MONO a side and the rake on the pot, capped at RAKE_CAP MONO. */
+export const TABLES = [[10, 800], [50, 700], [200, 500], [1000, 400], [3000, 300]];
+export const RAKE_CAP = 150;

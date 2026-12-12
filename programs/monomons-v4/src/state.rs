@@ -14,7 +14,6 @@ pub struct Config {
     /// MONO base units.
     pub starter_grant: u64,
     pub resale_fee_bps: u16,
-    pub battle_fee_bps: u16,
     pub turn_timeout_slots: u64,
     /// The three 3★ heroes `register` grants as loaners. `None` until the admin calls `set_loaners`.
     pub loaners: Option<[u16; 3]>,
@@ -25,6 +24,30 @@ pub struct Config {
     pub stardust_granted: u64,
     /// Stardust ledger: every Stardust ever spent on pulls.
     pub stardust_burned: u64,
+    /// The wager tables: a PvP duel or arena match stakes exactly one of these `stake`s per side.
+    pub tables: [Table; TABLES],
+    /// Most MONO one settled pot pays in rake.
+    pub rake_cap: u64,
+}
+
+pub const TABLES: usize = 5;
+
+#[derive(AnchorSerialize, AnchorDeserialize, Clone, Copy, PartialEq, Eq, Debug, Default, InitSpace)]
+pub struct Table {
+    /// MONO base units per side.
+    pub stake: u64,
+    /// Rake on the pot (both stakes), before `rake_cap`.
+    pub rake_bps: u16,
+}
+
+impl Config {
+    /// The rake on a pot of two `stake`s, or `None` when `stake` is not a table's.
+    pub fn rake(&self, stake: u64) -> Option<u64> {
+        let t = self.tables.iter().find(|t| t.stake == stake && stake > 0)?;
+        let pot = u128::from(stake) * 2;
+        let rake = pot * u128::from(t.rake_bps) / u128::from(crate::constants::BPS);
+        Some(u64::try_from(rake).ok()?.min(self.rake_cap))
+    }
 }
 
 #[account]
@@ -297,6 +320,8 @@ pub struct Match {
     pub winner: Option<u8>,
     pub nonce: u64,
     pub bump: u8,
+    /// MONO per side, escrowed at `["match_escrow", match]`. 0 for ranked matches, which are never staked.
+    pub stake: u64,
     /// Ranked matches are created by `pair_queue` and rated once by `rate_match` before they close.
     pub ranked: bool,
     pub season: u16,

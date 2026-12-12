@@ -30,11 +30,12 @@ pub mod monomons_v4 {
         mono_price: u64,
         starter_grant: u64,
         resale_fee_bps: u16,
-        battle_fee_bps: u16,
         turn_timeout_slots: u64,
         pve_cap: u64,
+        tables: [Table; TABLES],
+        rake_cap: u64,
     ) -> Result<()> {
-        instructions::setup::initialize(ctx, mono_price, starter_grant, resale_fee_bps, battle_fee_bps, turn_timeout_slots, pve_cap)
+        instructions::setup::initialize(ctx, mono_price, starter_grant, resale_fee_bps, turn_timeout_slots, pve_cap, tables, rake_cap)
     }
 
     pub fn create_hero(ctx: Context<CreateHero>, hero_id: u16, def: HeroInput) -> Result<()> {
@@ -144,8 +145,9 @@ pub mod monomons_v4 {
         nonce: u64,
         opponent: Pubkey,
         session: Pubkey,
+        stake: u64,
     ) -> Result<()> {
-        instructions::arena_match::create_match(ctx, nonce, opponent, session)
+        instructions::arena_match::create_match(ctx, nonce, opponent, session, stake)
     }
 
     pub fn join_match<'info>(ctx: Context<'info, JoinMatch<'info>>, session: Pubkey) -> Result<()> {

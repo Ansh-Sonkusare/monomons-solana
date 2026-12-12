@@ -4,7 +4,7 @@
 import { execFileSync } from "node:child_process";
 import path from "node:path";
 import { writeFileSync } from "node:fs";
-import { ROOT, KEYS, PROGRAM_ID, PDA, ROSTER, ENEMIES, PVE_CAP, SUPPLY, FEATURED, MAIN_ODDS, PREMIUM, LOANERS, SEASON, idl, anchor, web3, spl, BN, keypair } from "./v4.mjs";
+import { ROOT, KEYS, PROGRAM_ID, PDA, ROSTER, ENEMIES, PVE_CAP, TABLES, RAKE_CAP, SUPPLY, FEATURED, MAIN_ODDS, PREMIUM, LOANERS, SEASON, idl, anchor, web3, spl, BN, keypair } from "./v4.mjs";
 
 const rpc = process.argv[2] ?? "http://127.0.0.1:8899";
 const conn = new web3.Connection(rpc, "confirmed");
@@ -34,8 +34,9 @@ if (!(await exists(PDA.config))) {
   log("initialize");
   usdcMint = await spl.createMint(conn, admin, admin.publicKey, null, 6);
   treasury = (await spl.getOrCreateAssociatedTokenAccount(conn, admin, usdcMint, admin.publicKey)).address;
-  await program.methods.initialize(new BN(100_000), new BN(0), 500, 500, new BN(150), new BN(PVE_CAP * 1_000_000))
-    .accountsStrict({ admin: admin.publicKey, config: PDA.config, monoMint: PDA.monoMint, arenaVault: PDA.arenaVault, seasonVault: PDA.seasonVault, usdcMint, treasury, tokenProgram: spl.TOKEN_PROGRAM_ID, systemProgram: web3.SystemProgram.programId }).rpc();
+  const tables = TABLES.map(([stake, rakeBps]) => ({ stake: new BN(stake * 1_000_000), rakeBps }));
+  await program.methods.initialize(new BN(100_000), new BN(0), 500, new BN(150), new BN(PVE_CAP * 1_000_000), tables, new BN(RAKE_CAP * 1_000_000))
+    .accountsStrict({ admin: admin.publicKey, config: PDA.config, monoMint: PDA.monoMint, seasonVault: PDA.seasonVault, usdcMint, treasury, tokenProgram: spl.TOKEN_PROGRAM_ID, systemProgram: web3.SystemProgram.programId }).rpc();
 }
 let config = await program.account.config.fetch(PDA.config);
 usdcMint = config.usdcMint;

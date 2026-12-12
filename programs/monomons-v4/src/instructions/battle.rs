@@ -1,7 +1,7 @@
 use anchor_lang::prelude::*;
-use anchor_spl::token::{self, CloseAccount, Mint, Token, TokenAccount, Transfer};
+use anchor_spl::token::{Mint, Token, TokenAccount};
 
-use super::{bps_of, transfer_from_config};
+use super::{escrow_stake, Pot};
 use crate::combat::{self, Fighter};
 use crate::errors::MonomonsError;
 use crate::gacha::sub_seed;
@@ -53,70 +53,11 @@ fn lockable(character: &Character) -> Result<()> {
     Ok(())
 }
 
-fn escrow_wager<'info>(
-    token_program: &Program<'info, Token>,
-    player: &Signer<'info>,
-    from: &Account<'info, TokenAccount>,
-    escrow: &Account<'info, TokenAccount>,
-    wager: u64,
-) -> Result<()> {
-    require!(from.amount >= wager, MonomonsError::NotEnoughMono);
-    let accounts = Transfer {
-        from: from.to_account_info(),
-        to: escrow.to_account_info(),
-        authority: player.to_account_info(),
-    };
-    token::transfer(CpiContext::new(token_program.key(), accounts), wager)
-}
-
 fn deadline(config: &Config) -> Result<u64> {
     Ok(Clock::get()?
         .slot
         .checked_add(config.turn_timeout_slots)
         .ok_or(ProgramError::ArithmeticOverflow)?)
-}
-
-/// The battle's MONO: its escrow, the arena vault, and who gets the rent back.
-pub struct Pot<'a, 'info> {
-    pub config: &'a Account<'info, Config>,
-    pub escrow: &'a Account<'info, TokenAccount>,
-    pub vault: &'a Account<'info, TokenAccount>,
-    pub token_program: &'a Program<'info, Token>,
-    pub rent_to: AccountInfo<'info>,
-}
-
-impl<'a, 'info> Pot<'a, 'info> {
-    fn pay(&self, from: &Account<'info, TokenAccount>, to: AccountInfo<'info>, amount: u64) -> Result<()> {
-        transfer_from_config(self.token_program, self.config, from.to_account_info(), to, amount)
-    }
-
-    /// PvP: the winner takes both wagers minus the battle fee, which goes to the arena vault.
-    fn settle_pvp(&self, wager: u64, winner_mono: AccountInfo<'info>) -> Result<u64> {
-        let pot = wager.checked_mul(2).ok_or(ProgramError::ArithmeticOverflow)?;
-        let fee = bps_of(pot, self.config.battle_fee_bps)?;
-        let payout = pot.checked_sub(fee).ok_or(ProgramError::ArithmeticOverflow)?;
-        self.pay(self.escrow, winner_mono, payout)?;
-        self.pay(self.escrow, self.vault.to_account_info(), fee)?;
-        Ok(payout)
-    }
-
-    /// Sweeps whatever MONO is left (anyone can send tokens to the escrow) to the arena vault, then closes it.
-    fn close_escrow(&self) -> Result<()> {
-        let left = token::accessor::amount(&self.escrow.to_account_info())?;
-        if left > 0 {
-            self.pay(self.escrow, self.vault.to_account_info(), left)?;
-        }
-        let accounts = CloseAccount {
-            account: self.escrow.to_account_info(),
-            destination: self.rent_to.clone(),
-            authority: self.config.to_account_info(),
-        };
-        token::close_account(CpiContext::new_with_signer(
-            self.token_program.key(),
-            accounts,
-            &[&[b"config", &[self.config.bump]]],
-        ))
-    }
 }
 
 /// Ends the battle: unlock its characters, emit the result, close the battle with rent to the challenger.
@@ -199,12 +140,13 @@ pub struct CreateChallenge<'info> {
     pub system_program: Program<'info, System>,
 }
 
+/// `wager` must be one of `config.tables`' stakes.
 pub fn create_challenge(mut ctx: Context<CreateChallenge>, wager: u64, target: Option<Pubkey>) -> Result<()> {
     let a = &mut ctx.accounts;
     not_loaner(&a.character)?;
     lockable(&a.character)?;
-    require!(wager > 0, MonomonsError::ZeroWager);
-    escrow_wager(&a.token_program, &a.challenger, &a.challenger_mono, &a.escrow, wager)?;
+    require!(a.config.rake(wager).is_some(), MonomonsError::NotATableStake);
+    escrow_stake(&a.token_program, a.challenger.to_account_info(), &a.challenger_mono, a.escrow.to_account_info(), wager)?;
     a.character.in_battle = true;
     a.battle.set_inner(Battle {
         mode: Mode::Pvp,
@@ -242,9 +184,11 @@ pub struct CancelChallenge<'info> {
     pub battle: Box<Account<'info, Battle>>,
     #[account(mut, seeds = [b"battle_escrow", battle.key().as_ref()], bump)]
     pub escrow: Box<Account<'info, TokenAccount>>,
+    #[account(seeds = [b"mono_mint"], bump)]
+    pub mono_mint: Box<Account<'info, Mint>>,
     /// Receives any surplus swept from the escrow.
-    #[account(mut, seeds = [b"arena_vault"], bump)]
-    pub arena_vault: Box<Account<'info, TokenAccount>>,
+    #[account(mut, seeds = [b"season_vault"], bump)]
+    pub season_vault: Box<Account<'info, TokenAccount>>,
     #[account(mut, address = battle.challenger_char)]
     pub character: Box<Account<'info, Character>>,
     #[account(mut, token::authority = challenger)]
@@ -258,12 +202,13 @@ pub fn cancel_challenge(mut ctx: Context<CancelChallenge>) -> Result<()> {
     let pot = Pot {
         config: &a.config,
         escrow: &a.escrow,
-        vault: &a.arena_vault,
+        mono_mint: &a.mono_mint,
+        season_vault: &a.season_vault,
         token_program: &a.token_program,
         rent_to: a.challenger.to_account_info(),
     };
-    pot.pay(&a.escrow, a.challenger_mono.to_account_info(), a.battle.wager)?;
-    pot.close_escrow()?;
+    pot.pay(a.challenger_mono.to_account_info(), a.battle.wager)?;
+    pot.close()?;
     a.character.in_battle = false;
     Ok(())
 }
@@ -300,7 +245,7 @@ pub fn accept_challenge(mut ctx: Context<AcceptChallenge>) -> Result<()> {
     require_keys_neq!(battle.challenger, a.accepter.key(), MonomonsError::OwnChallenge);
     not_loaner(&a.character)?;
     lockable(&a.character)?;
-    escrow_wager(&a.token_program, &a.accepter, &a.accepter_mono, &a.escrow, battle.wager)?;
+    escrow_stake(&a.token_program, a.accepter.to_account_info(), &a.accepter_mono, a.escrow.to_account_info(), battle.wager)?;
 
     a.character.in_battle = true;
     battle.opponent = a.accepter.key();
@@ -324,8 +269,11 @@ pub struct TakeTurn<'info> {
     pub battle: Box<Account<'info, Battle>>,
     #[account(mut, seeds = [b"battle_escrow", battle.key().as_ref()], bump)]
     pub escrow: Box<Account<'info, TokenAccount>>,
-    #[account(mut, seeds = [b"arena_vault"], bump)]
-    pub arena_vault: Box<Account<'info, TokenAccount>>,
+    /// The rake's burned share leaves the supply.
+    #[account(mut, seeds = [b"mono_mint"], bump)]
+    pub mono_mint: Box<Account<'info, Mint>>,
+    #[account(mut, seeds = [b"season_vault"], bump)]
+    pub season_vault: Box<Account<'info, TokenAccount>>,
     #[account(mut, address = battle.challenger_char @ MonomonsError::WrongBattleAccount)]
     pub challenger_char: Box<Account<'info, Character>>,
     /// `Option` so a battle with no opponent yet reaches the handler and fails with `NotActive`.
@@ -376,13 +324,14 @@ pub fn take_turn(mut ctx: Context<TakeTurn>, mv: Move) -> Result<()> {
     let pot = Pot {
         config: &a.config,
         escrow: &a.escrow,
-        vault: &a.arena_vault,
+        mono_mint: &a.mono_mint,
+        season_vault: &a.season_vault,
         token_program: &a.token_program,
         rent_to: a.challenger.to_account_info(),
     };
     let winner_mono = if winner == CHALLENGER { &a.challenger_mono } else { opponent_mono };
-    let payout = pot.settle_pvp(battle.wager, winner_mono.to_account_info())?;
-    pot.close_escrow()?;
+    let payout = pot.settle(battle.wager, winner_mono.to_account_info())?;
+    pot.close()?;
     finish(battle, pot.rent_to, &mut [&mut a.challenger_char, opponent_char], winner, payout)
 }
 
@@ -566,8 +515,10 @@ pub struct ClaimTimeout<'info> {
     /// PvP only.
     #[account(mut, seeds = [b"battle_escrow", battle.key().as_ref()], bump)]
     pub escrow: Option<Box<Account<'info, TokenAccount>>>,
-    #[account(mut, seeds = [b"arena_vault"], bump)]
-    pub arena_vault: Box<Account<'info, TokenAccount>>,
+    #[account(mut, seeds = [b"mono_mint"], bump)]
+    pub mono_mint: Box<Account<'info, Mint>>,
+    #[account(mut, seeds = [b"season_vault"], bump)]
+    pub season_vault: Box<Account<'info, TokenAccount>>,
     #[account(mut, address = battle.challenger_char @ MonomonsError::WrongBattleAccount)]
     pub challenger_char: Box<Account<'info, Character>>,
     /// PvP only.
@@ -605,11 +556,18 @@ pub fn claim_timeout(mut ctx: Context<ClaimTimeout>) -> Result<()> {
             else {
                 return err!(MonomonsError::WrongBattleAccount);
             };
-            let pot = Pot { config: &a.config, escrow, vault: &a.arena_vault, token_program: &a.token_program, rent_to };
+            let pot = Pot {
+                config: &a.config,
+                escrow,
+                mono_mint: &a.mono_mint,
+                season_vault: &a.season_vault,
+                token_program: &a.token_program,
+                rent_to,
+            };
             let winner = 1 - battle.duel.to_move;
             let winner_mono = if winner == CHALLENGER { challenger_mono } else { opponent_mono };
-            let payout = pot.settle_pvp(battle.wager, winner_mono.to_account_info())?;
-            pot.close_escrow()?;
+            let payout = pot.settle(battle.wager, winner_mono.to_account_info())?;
+            pot.close()?;
             finish(battle, pot.rent_to, &mut [&mut a.challenger_char, opponent_char], winner, payout)
         }
     }

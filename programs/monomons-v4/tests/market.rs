@@ -168,7 +168,7 @@ fn fuzz_mono_supply_and_usdc_invariants() {
         }
         assert_eq!(w.mono_supply(), 4 * GRANT + bought, "supply = grants + bought");
         assert_eq!(usdc_total(&w), usdc0, "USDC only moves between players and the treasury");
-        let held: u64 = players.iter().map(|p| w.mono(&p.pubkey())).sum::<u64>() + w.season_mono() + w.vault_mono();
+        let held: u64 = players.iter().map(|p| w.mono(&p.pubkey())).sum::<u64>() + w.season_mono();
         assert_eq!(held, w.mono_supply(), "every MONO sits in a known account");
     }
     assert!(sales > 0, "the loop exercised sales");

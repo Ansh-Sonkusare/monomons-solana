@@ -233,6 +233,7 @@ fn start(
         winner: None,
         nonce: match_nonce(season, pa.nonce),
         bump,
+        stake: 0,
         ranked: true,
         season,
         rated: false,

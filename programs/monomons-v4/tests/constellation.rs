@@ -90,7 +90,7 @@ fn ascend_refusals() {
     assert_error(w.ascend(&me, &dup, &cs[2]), E::CharacterListed);
     w.cancel(&me, &dup).unwrap();
 
-    w.create_challenge(&me, &cs[2], UNIT, None).unwrap();
+    w.create_challenge(&me, &cs[2], 10 * UNIT, None).unwrap();
     assert_error(w.ascend(&me, &main, &cs[2]), E::AlreadyInBattle);
     assert_error(w.ascend(&me, &cs[2], &cs[3]), E::AlreadyInBattle);
 
@@ -183,10 +183,10 @@ fn loaners_cannot_be_listed_ascended_or_wagered_in_pvp() {
     let l0 = loaner_pda(&me.pubkey(), 0);
     assert_error(w.list(&me, &l0, 1_000), E::LoanerLocked);
     assert!(!w.exists(&listing_pda(&l0)));
-    assert_error(w.create_challenge(&me, &l0, UNIT, None), E::LoanerLocked);
+    assert_error(w.create_challenge(&me, &l0, 10 * UNIT, None), E::LoanerLocked);
 
     let normal = w.grant_character(&foe.pubkey(), 301);
-    w.create_challenge(&foe, &normal, UNIT, None).unwrap();
+    w.create_challenge(&foe, &normal, 10 * UNIT, None).unwrap();
     assert_error(w.accept_challenge(&me, &normal, &l0), E::LoanerLocked);
 
     let main = w.grant_character(&me.pubkey(), 301);
@@ -214,7 +214,7 @@ fn fresh_duel(c_main: u8, c_foe: u8) -> (World, Keypair, Keypair, Pubkey, Pubkey
     let cb = w.grant_character(&b.pubkey(), HERO);
     w.edit_character(&ca, |c| c.constellation = c_main);
     w.edit_character(&cb, |c| c.constellation = c_foe);
-    w.create_challenge(&a, &ca, UNIT, None).unwrap();
+    w.create_challenge(&a, &ca, 10 * UNIT, None).unwrap();
     w.accept_challenge(&b, &ca, &cb).unwrap();
     (w, a, b, ca, cb)
 }

@@ -118,4 +118,8 @@ pub enum MonomonsError {
     MissionsClaimed,
     /// A banner's odds: base 5★ rate > 0, base 5★ + 4★ ≤ 100%, 1 ≤ soft5 ≤ hard5, featured ≤ 100%.
     BadOdds,
+    /// A wager must be one of the config's table stakes.
+    NotATableStake,
+    /// A table needs a stake > 0 and a rake of at most 20%.
+    BadTables,
 }

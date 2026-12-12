@@ -3,7 +3,7 @@ use anchor_spl::token::{Mint, Token, TokenAccount};
 
 use crate::constants::{MAX_FEE_BPS, MONO_DECIMALS};
 use crate::errors::MonomonsError;
-use crate::state::{Banner, BannerInput, Config, Enemy, HeroDef, HeroInput};
+use crate::state::{Banner, BannerInput, Config, Enemy, HeroDef, HeroInput, Table, TABLES};
 use crate::types::{HeroSlot, Rarity, MAX_SLOTS};
 use crate::validate::{validate_constellations, validate_hero};
 
@@ -29,15 +29,6 @@ pub struct Initialize<'info> {
         mint::authority = config
     )]
     pub mono_mint: Box<Account<'info, Mint>>,
-    #[account(
-        init_if_needed,
-        payer = admin,
-        seeds = [b"arena_vault"],
-        bump,
-        token::mint = mono_mint,
-        token::authority = config
-    )]
-    pub arena_vault: Box<Account<'info, TokenAccount>>,
     /// The season pool: marketplace fees land here, and it pays season rewards.
     #[account(
         init_if_needed,
@@ -60,16 +51,15 @@ pub fn initialize(
     mono_price: u64,
     starter_grant: u64,
     resale_fee_bps: u16,
-    battle_fee_bps: u16,
     turn_timeout_slots: u64,
     pve_cap: u64,
+    tables: [Table; TABLES],
+    rake_cap: u64,
 ) -> Result<()> {
     let a = &mut ctx.accounts;
     require!(a.config.admin == Pubkey::default(), MonomonsError::AlreadyInitialized);
-    require!(
-        resale_fee_bps <= MAX_FEE_BPS && battle_fee_bps <= MAX_FEE_BPS,
-        MonomonsError::FeeTooHigh
-    );
+    require!(resale_fee_bps <= MAX_FEE_BPS, MonomonsError::FeeTooHigh);
+    require!(tables.iter().all(|t| t.stake > 0 && t.rake_bps <= MAX_FEE_BPS), MonomonsError::BadTables);
     a.config.set_inner(Config {
         admin: a.admin.key(),
         treasury: a.treasury.key(),
@@ -77,13 +67,14 @@ pub fn initialize(
         mono_price,
         starter_grant,
         resale_fee_bps,
-        battle_fee_bps,
         turn_timeout_slots,
         loaners: None,
         bump: ctx.bumps.config,
         pve_cap,
         stardust_granted: 0,
         stardust_burned: 0,
+        tables,
+        rake_cap,
     });
     Ok(())
 }

@@ -5,6 +5,8 @@ mod common;
 
 use anchor_lang::{prelude::Pubkey, system_program, AccountDeserialize, AccountSerialize, AnchorSerialize, Space};
 use common::*;
+
+const STAKE: u64 = 10 * UNIT;
 use litesvm::types::TransactionResult;
 use monomons_v4::{
     accounts, arena,
@@ -195,7 +197,7 @@ impl Ranked {
     fn close(&mut self, key: &Pubkey) -> TransactionResult {
         let m = self.m(key);
         let chars: Vec<Pubkey> = (0..2).flat_map(|s| m.bring[s][..m.bring_len[s] as usize].iter().map(|b| b.character)).collect();
-        let accounts = accounts::CloseMatch { arena_match: *key, payer: m.payer };
+        let accounts = close_match_accounts(&m, *key);
         let anyone = self.w.wallet();
         self.w.send_remaining(&anyone, &[], accounts, &chars, instruction::CloseMatch {})
     }
@@ -681,8 +683,9 @@ fn opus_a_direct_match_must_not_squat_the_next_ranked_match_pda() {
     let squat: Vec<Pubkey> = [102u16, 202, 302].iter().map(|&h| r.w.grant_character(&b.pubkey(), h)).collect();
     let nonce = u64::from_le_bytes(r.profile(&b.pubkey()).match_seed());
     let key = pda(&[b"match", b.pubkey().as_ref(), &nonce.to_le_bytes()]);
-    let accounts = accounts::CreateMatch { creator: b.pubkey(), arena_match: key, system_program: system_program::ID };
-    let data = instruction::CreateMatch { nonce, opponent: decoy.pubkey(), session: Pubkey::default() };
+    r.w.register(&b).unwrap();
+    let accounts = create_match_accounts(&b.pubkey(), key);
+    let data = instruction::CreateMatch { nonce, opponent: decoy.pubkey(), session: Pubkey::default(), stake: STAKE };
     assert_error(r.w.send_remaining(&b, &[], accounts, &squat, data), E::RankedNonce);
     r.join(&a, &ca, 10).unwrap();
     r.w.warp(1);
