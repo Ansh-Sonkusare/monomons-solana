@@ -1,0 +1,35 @@
+.stage.m3 { height: 740px; }
+.stage.m3 .crypt { display: none; }
+.m3-bg { position: absolute; inset: 0; background: url(/ui/arena.png) center 30% / cover no-repeat; image-rendering: pixelated; filter: brightness(.75); }
+.stage.m3 .arena { top: 170px; }
+.stage.m3 .dock { height: 150px; }
+.stage.m3 .nameplate .np-name { display: flex; align-items: center; gap: 4px; }
+.stage.m3 .boss-name { display: flex; align-items: center; justify-content: flex-end; gap: 6px; }
+.stage.m3 .turnflag { right: auto; left: 50%; transform: translateX(-50%); bottom: 158px; z-index: 12; text-align: center; }
+.stage.m3 .combatlog { left: auto; right: 16px; bottom: 160px; width: 280px; text-align: right; }
+.stage.m3 .combatlog .se { color: #ffd36b; font-weight: 700; } .stage.m3 .combatlog .rs { color: #8fb4d6; }
+.bench { position: absolute; z-index: 12; display: flex; gap: 6px; }
+.bench.me { left: 16px; bottom: 164px; }
+.bench.foe { right: 16px; top: 128px; }
+.bench-tile { position: relative; width: 62px; height: 72px; display: grid; place-items: center; align-content: center; gap: 1px; padding: 2px; background: rgba(10, 8, 7, .85); border: 1px solid #6b5232; border-radius: 2px; color: inherit; }
+.bench-tile .art { height: 40px; width: auto; }
+.bench-tile .elem-ico { position: absolute; top: 2px; right: 2px; }
+.bench-tile.active { border-color: #f0cf8e; box-shadow: 0 0 10px rgba(240, 207, 142, .5); }
+.bench-tile.chosen { border-color: #8fe8c0; box-shadow: 0 0 12px rgba(143, 232, 192, .7); }
+.bench-tile.down { opacity: .45; filter: grayscale(1); }
+.bench-tile:disabled { cursor: default; }
+.bt-hp { width: 52px; height: 5px; background: #050403; border: 1px solid #3a2d22; } .bt-hp b { display: block; height: 100%; background: #d8473b; }
+.matchup { position: absolute; z-index: 12; left: 50%; transform: translateX(-50%); top: 118px; display: flex; gap: 8px; }
+.mu { display: inline-flex; align-items: center; gap: 4px; padding: 2px 8px; font: 600 11px Inter, sans-serif; background: rgba(10, 8, 7, .85); border: 1px solid #6b5232; color: var(--dim); }
+.mu.se { color: #ffd36b; border-color: #ffc857; } .mu.rs { color: #8fb4d6; border-color: #5a86b0; }
+.slots .lockin { align-self: center; margin-left: 10px; min-height: 60px; }
+.mt-bring, .mt-tiles { display: flex; gap: 8px; flex-wrap: wrap; margin: 6px 0; }
+.mt-tile, .mt-card { display: grid; justify-items: center; gap: 2px; width: 104px; padding: 6px 4px; background: #0e0a09; border: 1px solid rgba(168, 128, 62, .3); border-top: 2px solid var(--mid, #a8803e); color: var(--gx-ink); font-size: 12px; text-align: center; }
+.mt-tile[aria-pressed="true"] { border-color: #f0cf8e; box-shadow: 0 0 14px rgba(240, 207, 142, .4); }
+.mt-tile.foe[aria-pressed="true"] { border-color: #d8473b; box-shadow: 0 0 14px rgba(216, 71, 59, .5); }
+.mt-card.pick { border-color: #8fe8c0; box-shadow: 0 0 12px rgba(143, 232, 192, .4); } .mt-card.reserve { border-color: #b98cff; }
+.mt-tile .art, .mt-card .art { height: 56px; width: auto; }
+.mt-meta { display: inline-flex; align-items: center; gap: 3px; font-size: 11px; color: var(--gx-dim); }
+.mt-role { min-height: 14px; font: 700 10px Cinzel, serif; letter-spacing: .1em; text-transform: uppercase; color: #f0cf8e; }
+.mt-btns { display: flex; gap: 4px; } .mt-btns .gx-btn { min-height: 26px; padding: 0 8px; } .mt-btns .gx-btn[aria-pressed="true"] { background: rgba(143, 232, 192, .25); border-color: #8fe8c0; }
+.mt-lockrow { display: flex; align-items: center; gap: 12px; justify-content: flex-end; } .mt-lockrow .dim { flex: 1; }

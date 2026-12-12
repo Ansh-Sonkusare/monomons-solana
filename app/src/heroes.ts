@@ -68,3 +68,16 @@ export function kitRows(kit: Kit): Slot[] {
     { key: "burst", name: "Burst", meta: `${kit.burst.cost} energy`, text: abilityText(kit.burst) },
   ];
 }
+
+const STAT = { atk: "ATK", def: "DEF", hp: "HP", spd: "SPD" } as const;
+/** One constellation level as a phrase: "+3% ATK", "Skill cooldown -1", "Burst cost -10", "+3% effect power". */
+export function describeBonus(b: Record<string, Record<string, any>>): string {
+  const k = Object.keys(b)[0], a = b[k];
+  switch (k) {
+    case "stat": return `+${a.bps / 100}% ${STAT[Object.keys(a.stat)[0] as keyof typeof STAT]}`;
+    case "cooldown": return "Skill cooldown -1";
+    case "energyCost": return `Burst cost -${a.amount}`;
+    case "effectPct": return `+${a.bps / 100}% effect power`;
+    default: return k;
+  }
+}

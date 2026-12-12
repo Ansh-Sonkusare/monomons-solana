@@ -16,3 +16,14 @@
 .mk-price b { font: 700 16px/1 Inter, sans-serif; font-variant-numeric: tabular-nums; color: #f0cf8e; }
 .mk-price span { font-size: 11px; color: #a89c86; }
 .mk-tray > .gx-btn { width: 100%; }
+
+.mk-loaner { padding: 6px 10px; text-align: center; font-size: 11px; color: #cfe6ff; background: #14202c; border: 1px solid #5aa9ff; letter-spacing: .06em; }
+.asc-row { display: grid; grid-template-columns: 64px minmax(0, 1fr) auto; gap: 14px; align-items: center; padding: 8px 10px; background: #0e0a09; border-left: 3px solid var(--mid, #a8803e); }
+.asc-row .art { height: 56px; width: auto; }
+.asc-pips { display: flex; align-items: center; gap: 4px; margin: 4px 0; }
+.asc-pips i { width: 12px; height: 12px; transform: rotate(45deg); border: 1px solid #a8803e; background: #050403; }
+.asc-pips i.on { background: #ffc857; box-shadow: 0 0 8px #ffc857; }
+.asc-pips b { margin-left: 8px; color: #ffe29a; }
+.asc-bonus { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 2px 14px; margin: 0; padding: 0; list-style: none; font-size: 11px; color: #6b5f4c; }
+.asc-bonus li.on { color: #ece3d0; } .asc-bonus li.on .num { color: #ffc857; }
+@media (max-width: 900px) { .asc-bonus { grid-template-columns: 1fr 1fr; } }
