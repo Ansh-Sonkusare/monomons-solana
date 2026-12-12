@@ -14,7 +14,7 @@
 ## Driving it with Playwright
 `.mt-bring .mt-tile[data-hero][data-loaner]` toggles the bring; `[data-invite]`; pick panel `[data-phase="pick"]` with `.mt-card[data-hero]` (**Pick**, **Reserve**) and `.mt-tile.foe` (ban); stage `.stage.m3[data-phase]`; moves `.slot[data-move]`; bench `.bench.me .bench-tile`; status line `[data-status]`; result `[data-outcome="win|loss|draw"]`. See the "3v3 matches" block of `app/e2e/e2e.mjs`; both pages are driven concurrently.
 
-Proof: `17-pick-demo.png`, `18-direct-*.png` (stage, callout, replacement, finished), `19-direct-result.png`.
+Proof: `17-pick-*.png`, `18-direct-*.png` (stage, callout, faint, replace-rival, sent-in-rival, finished), `19-direct-result.png`. The direct match is lopsided on purpose (demo 101/201/301 against the rival's three 3★ loaners) so a rival hero always faints and the journey asserts the Send in path.
 
 ## Gotchas
 - A match round is two transactions per side (commit, reveal), about 4 to 8 s locally; a full match is a few minutes.

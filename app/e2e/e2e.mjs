@@ -302,18 +302,18 @@ async function lockClick(p) {
   }, null, { timeout: 60_000 });
 }
 
-async function pickTeams(p, manual) {
+async function pickTeams(p, manual, { picks = [101, 201, 301], reserve = 305, ban = null } = {}) {
   await p.locator('[data-phase="pick"]').waitFor({ timeout: 60_000 });
   if (manual) {
-    for (const id of [101, 201, 301]) await p.locator(`.mt-card[data-hero="${id}"]`).getByRole("button", { name: "Pick", exact: true }).click();
-    await p.locator('.mt-card[data-hero="305"]').getByRole("button", { name: "Reserve" }).click();
-    await p.locator(".mt-tile.foe").first().click();
+    for (const id of picks) await p.locator(`.mt-card[data-hero="${id}"]`).getByRole("button", { name: "Pick", exact: true }).click();
+    if (reserve) await p.locator(`.mt-card[data-hero="${reserve}"]`).getByRole("button", { name: "Reserve" }).click();
+    await p.locator(ban ? `.mt-tile.foe[data-ban="${ban}"]` : ".mt-tile.foe").first().click();
     await shot(p, manual);
   } else await p.getByRole("button", { name: "Suggest team" }).click();
   await lockClick(p);
 }
 
-let sawEffect = false, sawReplace = false, mrounds = 0;
+let sawEffect = false, sawFaint = false, sawReplace = false, mrounds = 0;
 async function playSide(p, who, tag) {
   for (let i = 0; i < 600; i++) {
     const stage = p.locator(".stage.m3");
@@ -321,13 +321,16 @@ async function playSide(p, who, tag) {
       const phase = await stage.getAttribute("data-phase");
       if (phase === "finished") return;
       if (!sawEffect && who === "demo" && (await p.locator(".combatlog .se").count())) { sawEffect = true; await shot(p, `${tag}-callout`); }
+      if (!sawFaint && who === "demo" && (await p.locator(".combatlog .dmg", { hasText: "faints!" }).count())) { sawFaint = true; await shot(p, `${tag}-faint`); }
       const send = p.getByRole("button", { name: "Send in", exact: true });
       const lock = p.getByRole("button", { name: "Lock in", exact: true });
       const benchOn = stage.locator(".bench.me .bench-tile:not([disabled])");
       if ((await send.count()) && (await benchOn.count())) {
-        if (!sawReplace && who === "demo") { sawReplace = true; await shot(p, `${tag}-replace`); }
+        const first = !sawReplace;
+        if (first) { sawReplace = true; await shot(p, `${tag}-replace-${who}`); }
         await benchOn.first().click(); await send.click();
         await p.locator(".status").filter({ hasText: /Send in(: done| failed)/ }).waitFor({ timeout: 60_000 }).catch(() => {});
+        if (first) await shot(p, `${tag}-sent-in-${who}`);
       } else if (await lock.count()) {
         const move = ["Burst", "Skill", "Basic"].map((m) => stage.locator(`.slot[data-move="${m}"]:not([disabled])`));
         let chose = false;
@@ -352,9 +355,13 @@ const playMatch = async (tag) => {
   await shot(a, `${tag}-finished-demo`); await shot(b, `${tag}-finished-rival`);
 };
 
+// The 10-summon above spends all of a fresh stack's 100 MONO; the full journey bought 50 earlier.
+if (FAST) { await tab(a, "Wallet"); await act(a, a.getByRole("button", { name: /^Buy 50 MONO$/ }), "Buy 50 MONO"); }
 await a.reload(); await b.reload();
 await tab(a, "Match"); await tab(b, "Match");
 await a.locator(".mt-bringbox > summary").first().waitFor({ timeout: 20_000 });
+// Lopsided on purpose so a hero faints and the rival must Send in a replacement: demo fields its 5★ and 4★ strikers,
+// the rival brings only its three 3★ loaners (a bring of 3, so demo's ban changes nothing) and bans the 302 demo left out.
 await setBring(a, ["101:false", "201:false", "301:false", "305:false", "302:true"]);
 await a.getByLabel("Opponent address").fill(rivalKey);
 await a.getByLabel("Stake in MONO").selectOption("10");
@@ -364,11 +371,14 @@ const staked0 = [await monoOf(demoKey), await monoOf(rivalPk), await tokens(VAUL
 await act(a, a.getByRole("button", { name: "Create match" }), "Create match");
 await b.locator('[data-invite] [data-stake="10"]').waitFor({ timeout: 20_000 });
 await shot(b, "16-invite");
+await b.locator(".mt-bringbox > summary").first().waitFor({ timeout: 20_000 });
+await setBring(b, ["301:true", "302:true", "305:true"]);
 await act(b, b.getByRole("button", { name: "Join with my bring" }), "Join match");
-await Promise.all([pickTeams(a, "17-pick-demo"), pickTeams(b, null)]);
+await Promise.all([pickTeams(a, "17-pick-demo"), pickTeams(b, "17-pick-rival", { picks: [301, 302, 305], reserve: null, ban: 302 })]);
 passed.push("3v3 match: bring 5, pick 3 with a reserve and a ban, locked in blind");
 await playMatch("18-direct");
-passed.push(`Direct 3v3 played to the end in ${mrounds} demo mrounds (callout seen: ${sawEffect}, replacement seen: ${sawReplace})`);
+passed.push(`Direct 3v3 played to the end in ${mrounds} demo mrounds (callout seen: ${sawEffect}, faint seen: ${sawFaint}, replacement seen: ${sawReplace})`);
+if (!sawFaint || !sawReplace) throw new Error(`direct 3v3: faint seen ${sawFaint}, replacement seen ${sawReplace}`);
 await act(a, a.getByRole("button", { name: "Close match" }), "Close match");
 await b.locator(".stage.m3").waitFor({ state: "detached", timeout: 20_000 });
 await a.locator('[data-outcome]').waitFor({ timeout: 20_000 });
@@ -376,8 +386,8 @@ passed.push(`Direct result: ${(await a.locator("[data-outcome]").innerText()).sp
 {
   const [d, r, v] = [await monoOf(demoKey) - staked0[0], await monoOf(rivalPk) - staked0[1], await tokens(VAULT) - staked0[2]];
   const round = (x) => Math.round(x * 1e6) / 1e6;
-  const ok = (round(d) === 8.4 && round(r) === -10) || (round(d) === -10 && round(r) === 8.4) || (round(d) === 0 && round(r) === 0);
-  if (!ok || ![0.64, 0].includes(round(v))) throw new Error(`10 MONO table settled demo ${d}, rival ${r}, vault ${v}`);
+  // The lopsided teams make this a demo win, never a turn-cap decision or a draw.
+  if (round(d) !== 8.4 || round(r) !== -10 || round(v) !== 0.64) throw new Error(`10 MONO table settled demo ${d}, rival ${r}, vault ${v}`);
   passed.push(`Staked 3v3 at 10 MONO settled on-chain: demo ${round(d)}, rival ${round(r)}, season vault +${round(v)} (8% rake, 40% kept)`);
 }
 await shot(a, "19-direct-result");
@@ -396,7 +406,7 @@ await act(b, b.getByRole("button", { name: /^Join ranked queue/ }), "Join queue"
 for (const p of [a, b]) await p.getByText("Your ranked match is live").waitFor({ timeout: 20_000 });
 passed.push("Ranked: second player joining the queue paired on the spot");
 for (const p of [a, b]) await tab(p, "Match");
-mrounds = 0; sawEffect = false; sawReplace = false;
+mrounds = 0; sawEffect = false; sawFaint = false; sawReplace = false;
 await Promise.all([pickTeams(a, null), pickTeams(b, null)]);
 await playMatch("22-ranked");
 await act(a, a.getByRole("button", { name: "Settle ratings" }), "Settle ratings");
