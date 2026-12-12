@@ -45,7 +45,8 @@ function errorName(e) {
   const logs = e?.logs ?? e?.transactionLogs ?? [];
   const a = logs.map((l) => /Error Code: (\w+)\./.exec(l)).find(Boolean);
   if (a) return a[1];
-  const msg = String(e?.message ?? e);
+  // A thrown non-Error (a raw RPC error object) printed as "[object Object]" in the v4-final run.
+  const msg = e instanceof Error ? e.message : typeof e === "object" ? JSON.stringify(e) : String(e);
   const c = /custom program error: 0x([0-9a-f]+)/.exec(msg);
   if (c) return idl.errors.find((x) => x.code === parseInt(c[1], 16))?.name ?? `custom ${parseInt(c[1], 16)}`;
   const j = /"Custom":(\d+)/.exec(msg); // a landed transaction that failed: {"InstructionError":[i,{"Custom":n}]}
