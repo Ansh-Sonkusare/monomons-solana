@@ -140,7 +140,7 @@ let SLOT = 0;
 (async function pollHash() { for (;;) { try { await refreshBlockhash(); } catch {} await sleep(1500); } })();
 
 const FREE_SLOTS = 25, REVEAL_SLOTS = 75, EXPIRE_SLOTS = 1500;
-const bucketOf = (rating) => Math.min(Math.floor(rating / 100), 24);
+const bucketOf = (rating) => Math.min(Math.max(Math.floor((rating - 800) / 100), 0), 5);
 
 // ---------- setup ----------
 async function setup() {
@@ -417,7 +417,7 @@ for (const e of rated) perMatch.set(e.arenaMatch.toBase58(), (perMatch.get(e.are
 const gamesSum = profiles.reduce((a, x) => a + x.p.games, 0);
 checks.rated_once = { ok: [...perMatch.values()].every((n) => n === 1) && gamesSum === 2 * rated.length, events: rated.length, distinct_matches: perMatch.size, profile_games_sum: gamesSum, rate_failures_AlreadyRated: failures.get("rate_match: AlreadyRated") ?? 0 };
 // 3. Tiers: the TS tier table against the program's rating::tier for every profile.
-const tsTier = (x) => (x < 1100 ? 0 : x < 1300 ? 1 : x < 1500 ? 2 : x < 1700 ? 3 : x < 1900 ? 4 : 5);
+const tsTier = (x) => (x < 925 ? 0 : x < 1015 ? 1 : x < 1100 ? 2 : x < 1180 ? 3 : x < 1300 ? 4 : 5);
 const tierPairs = await Promise.all(profiles.map(async (x) => [tsTier(x.p.rating), Number(await ask(`tier ${x.p.rating}`))]));
 checks.tiers = { ok: tierPairs.every(([a, b]) => a === b), distribution: Object.fromEntries(tierNames.map((n, i) => [n, tierPairs.filter(([t]) => t === i).length])) };
 // 4. Leaderboard: sorted, every row equals its profile, and it is exactly the players with games, by rating.

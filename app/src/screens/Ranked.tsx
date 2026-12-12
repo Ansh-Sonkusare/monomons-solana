@@ -4,7 +4,7 @@ import { PROVISIONAL_GAMES, TIERS, bucketOf, tierOf, who, type Snapshot } from "
 import { BringPicker, useBring } from "./bring";
 import "./ranked.css";
 
-export const TIER_FROM = [0, 1100, 1300, 1500, 1700, 1900];
+export const TIER_FROM = [0, 925, 1015, 1100, 1180, 1300];
 export const Emblem = ({ tier, size = 40 }: { tier: string; size?: number }) => <img className="emblem" src={`/ranks/${tier.toLowerCase()}.png`} width={size} height={size} alt={tier} title={tier} />;
 const day = (ts: number) => new Date(ts * 1000).toLocaleDateString(undefined, { month: "short", day: "numeric" });
 
@@ -17,7 +17,7 @@ export default function RankedScreen() {
   const me = w?.publicKey;
   const now = Date.now() / 1000;
   const daysLeft = Math.max(0, Math.ceil((season.endTs - now) / 86_400));
-  const tier = p ? tierOf(p.rating) : null;
+  const tier = p ? TIERS[p.tierHeld] : null; // held tier: a dip just under a floor keeps it
   const entry = me ? snap.queues.flatMap((q) => q.entries.map((e) => ({ q, e }))).find((x) => x.e.player.equals(me)) : undefined;
   const live = me ? snap.matches.find((m) => m.ranked && m.phase !== "open" && m.players.some((x) => x.equals(me))) : undefined;
   const next = p ? TIER_FROM.find((t) => t > p.rating) : undefined;
@@ -70,7 +70,7 @@ export default function RankedScreen() {
               </div>
             ))}
           </div>
-          <div className="hint">Ratings above 1700 lose 25 per idle week after the first. A repeat opponent within your last 10 games counts as played but moves no rating.</div>
+          <div className="hint">Ratings above 1,180 lose 25 per idle week after the first. Your tier rises the moment you cross a line and only drops once you are 25 points under it. A repeat opponent within your last 32 games counts as played but moves no rating.</div>
         </section>
       </div>
       <section className="gx-panel" data-ladder>

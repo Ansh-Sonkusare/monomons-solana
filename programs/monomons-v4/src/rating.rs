@@ -23,9 +23,9 @@ pub fn expected_bps(me: u16, opp: u16) -> u16 {
     }
 }
 
-pub const PROVISIONAL_GAMES: u16 = 20;
+pub const PROVISIONAL_GAMES: u16 = 10;
 
-/// K = 40 while provisional (fewer than 20 games), else 20.
+/// K = 40 while provisional (fewer than 10 games), else 20.
 pub fn k_factor(games: u16) -> u16 {
     if games < PROVISIONAL_GAMES {
         40
@@ -51,7 +51,7 @@ pub fn soft_reset(r: u16) -> u16 {
 }
 
 const WEEK: i64 = 7 * 86_400;
-const DECAY_FLOOR: u16 = 1_700;
+const DECAY_FLOOR: u16 = 1_180;
 
 /// Full idle weeks after the first: the weeks decay charges for.
 pub fn idle_weeks(idle_secs: i64) -> u16 {
@@ -61,7 +61,7 @@ pub fn idle_weeks(idle_secs: i64) -> u16 {
     ((idle_secs - WEEK) / WEEK).min(i64::from(u16::MAX / 25)) as u16
 }
 
-/// At ≥ 1,700: 25 per week, floored at 1,700.
+/// At ≥ 1,180: 25 per week, floored at 1,180.
 pub fn decay_weeks(r: u16, weeks: u16) -> u16 {
     if r < DECAY_FLOOR {
         return r;
@@ -69,7 +69,7 @@ pub fn decay_weeks(r: u16, weeks: u16) -> u16 {
     r.saturating_sub(weeks.min(u16::MAX / 25) * 25).max(DECAY_FLOOR)
 }
 
-/// At ≥ 1,700: every full idle week after the first costs 25, floored at 1,700.
+/// At ≥ 1,180: every full idle week after the first costs 25, floored at 1,180.
 pub fn decay(r: u16, idle_secs: i64) -> u16 {
     decay_weeks(r, idle_weeks(idle_secs))
 }
@@ -86,14 +86,43 @@ pub enum Tier {
 
 pub fn tier(r: u16) -> Tier {
     match r {
-        0..=1_099 => Tier::Bronze,
-        1_100..=1_299 => Tier::Silver,
-        1_300..=1_499 => Tier::Gold,
-        1_500..=1_699 => Tier::Platinum,
-        1_700..=1_899 => Tier::Diamond,
+        0..=924 => Tier::Bronze,
+        925..=1_014 => Tier::Silver,
+        1_015..=1_099 => Tier::Gold,
+        1_100..=1_179 => Tier::Platinum,
+        1_180..=1_299 => Tier::Diamond,
         _ => Tier::Master,
     }
 }
+
+pub fn tier_from(n: u8) -> Tier {
+    [Tier::Bronze, Tier::Silver, Tier::Gold, Tier::Platinum, Tier::Diamond, Tier::Master][usize::from(n).min(5)]
+}
+
+/// Lowest rating of a tier.
+pub fn tier_floor(t: Tier) -> u16 {
+    match t {
+        Tier::Bronze => 0,
+        Tier::Silver => 925,
+        Tier::Gold => 1_015,
+        Tier::Platinum => 1_100,
+        Tier::Diamond => 1_180,
+        Tier::Master => 1_300,
+    }
+}
+
+/// Displayed-tier shield: a tier rises the moment the rating crosses its floor
+/// and falls only once the rating is 25 below the held tier's floor.
+pub fn held_tier(held: Tier, r: u16) -> Tier {
+    let t = tier(r);
+    if t >= held || r + SHIELD < tier_floor(held) {
+        t
+    } else {
+        held
+    }
+}
+
+const SHIELD: u16 = 25;
 
 #[cfg(test)]
 mod tests {
@@ -105,7 +134,7 @@ mod tests {
         assert_eq!(expected_bps(1_420, 1_310), 6_527);
         assert_eq!(delta(1_420, 1_310, WIN, 20), 7);
         assert_eq!(delta(1_310, 1_420, LOSS, 20), -7);
-        assert_eq!((tier(1_420), tier(1_310)), (Tier::Gold, Tier::Gold));
+        assert_eq!((tier(1_420), tier(1_310)), (Tier::Master, Tier::Master));
     }
 
     #[test]
@@ -117,7 +146,7 @@ mod tests {
         assert_eq!(expected_bps(3_000, 1_000), 9_901);
         assert_eq!(delta(1_000, 1_000, DRAW, 40), 0);
         assert_eq!(delta(1_000, 1_000, WIN, 40), 20);
-        assert_eq!((k_factor(19), k_factor(20)), (40, 20));
+        assert_eq!((k_factor(9), k_factor(10)), (40, 20));
     }
 
     #[test]
@@ -136,19 +165,34 @@ mod tests {
     #[test]
     fn reset_decay_and_tiers() {
         assert_eq!((soft_reset(1_420), soft_reset(800), soft_reset(1_000)), (1_210, 900, 1_000));
-        assert_eq!(decay(1_800, WEEK), 1_800);
-        assert_eq!(decay(1_800, 2 * WEEK), 1_775);
-        assert_eq!(decay(1_800, 3 * WEEK + 5), 1_750);
-        assert_eq!(decay(1_720, 10 * WEEK), 1_700);
-        assert_eq!(decay(1_699, 10 * WEEK), 1_699);
+        assert_eq!(decay(1_400, WEEK), 1_400);
+        assert_eq!(decay(1_400, 2 * WEEK), 1_375);
+        assert_eq!(decay(1_400, 3 * WEEK + 5), 1_350);
+        assert_eq!(decay(1_200, 10 * WEEK), 1_180);
+        assert_eq!(decay(1_179, 10 * WEEK), 1_179);
         assert_eq!(apply(5, -20), 0);
-        assert_eq!([1_099, 1_100, 1_499, 1_500, 1_899, 1_900].map(tier), [
+        assert_eq!([924, 925, 1_014, 1_015, 1_099, 1_100, 1_179, 1_180, 1_299, 1_300].map(tier), [
             Tier::Bronze,
             Tier::Silver,
+            Tier::Silver,
+            Tier::Gold,
             Tier::Gold,
             Tier::Platinum,
+            Tier::Platinum,
+            Tier::Diamond,
             Tier::Diamond,
             Tier::Master
         ]);
+    }
+
+    #[test]
+    fn shield_rises_at_once_falls_25_below() {
+        assert_eq!(held_tier(Tier::Gold, 1_100), Tier::Platinum);
+        assert_eq!(held_tier(Tier::Platinum, 1_099), Tier::Platinum);
+        assert_eq!(held_tier(Tier::Platinum, 1_075), Tier::Platinum);
+        assert_eq!(held_tier(Tier::Platinum, 1_074), Tier::Gold);
+        assert_eq!(held_tier(Tier::Bronze, 0), Tier::Bronze);
+        // a big drop lands on the real tier, not one step down
+        assert_eq!(held_tier(Tier::Master, 1_000), Tier::Silver);
     }
 }

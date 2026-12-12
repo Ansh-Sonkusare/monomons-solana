@@ -110,8 +110,8 @@ export const CODEX: readonly [CodexPage, ...CodexPage[]] = [
     alt: "A stone staircase of six steps climbing toward a golden crown",
     lead: "Ranked matches have no stake. You queue with heroes you own, and the program pairs you with a player near your rating.",
     points: [
-      "Rating starts at 1,000 and moves by integer Elo. It is zero-sum, so what one player gains the other loses. K is 40 for your first 20 games and 20 after that.",
-      "A rematch against a recent opponent rates at K 0, so farming one friend gains nothing.",
+      "Rating starts at 1,000 and moves by integer Elo. It is zero-sum, so what one player gains the other loses. K is 40 for your first 10 games and 20 after that.",
+      "A rematch against anyone from your last 32 games rates at K 0, so farming one friend gains nothing. Your shown tier rises at once and only drops once you are 25 points under its line.",
       "When a season ends, the top 10 split the season vault. Ranks 1 to 10 take 15%, 10%, 7%, 5%, 4%, 3%, 2.5%, 1.5%, 1% and 1% of it.",
       "The vault is fed by the 5% market fee and 40% of every match rake.",
     ],

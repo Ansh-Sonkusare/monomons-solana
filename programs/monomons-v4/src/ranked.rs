@@ -3,11 +3,11 @@
 use anchor_lang::prelude::Pubkey;
 
 use crate::rating::{self, apply, delta, k_factor};
-use crate::state::{QEntry, Row, LEADERBOARD_ROWS};
+use crate::state::{short, QEntry, Row, LEADERBOARD_ROWS};
 
-pub const BUCKETS: u8 = 25;
-/// A neighbour-bucket pair needs one side to have waited this long (~4 min).
-pub const WIDEN_SLOTS: u64 = 600;
+pub const BUCKETS: u8 = 6;
+/// A neighbour-bucket pair needs one side to have waited this long (~2 min).
+pub const WIDEN_SLOTS: u64 = 300;
 /// A queue entry older than this can't be paired, and anyone may remove it.
 pub const EXPIRE_SLOTS: u64 = 1_500;
 /// A match that finishes after `season.end_ts + SEASON_GRACE` settles as a no-contest (K = 0).
@@ -24,7 +24,7 @@ pub fn match_nonce(season: u16, n: u64) -> u64 {
 }
 
 pub fn bucket(r: u16) -> u8 {
-    (r / 100).min(u16::from(BUCKETS - 1)) as u8
+    (r.saturating_sub(800) / 100).min(u16::from(BUCKETS - 1)) as u8
 }
 
 pub fn expired(e: &QEntry, now: u64) -> bool {
@@ -32,7 +32,7 @@ pub fn expired(e: &QEntry, now: u64) -> bool {
 }
 
 fn eligible(a: &QEntry, b: &QEntry) -> bool {
-    a.player != b.player && !a.recent.contains(&b.player) && !b.recent.contains(&a.player)
+    a.player != b.player && !a.recent.contains(&short(&b.player)) && !b.recent.contains(&short(&a.player))
 }
 
 /// Indices oldest first; ties keep queue order.
@@ -107,18 +107,19 @@ pub struct Settled {
 /// provisional player facing an established one rates at the established K, 20), gives one delta:
 /// side 0 gains what side 1 loses. The delta is clamped
 /// so neither rating leaves 0..=u16::MAX, which keeps the match zero-sum at the bounds too. When
-/// exactly one side is provisional, a result that would raise the established side is also a
-/// no-contest, so free new accounts can't feed an established one rating.
+/// exactly one side is provisional, a result that would raise the established side re-settles at
+/// half K (still zero-sum), so free new accounts can't pump an established one.
 pub fn settle(sides: [Side; 2], winner: Option<u8>, no_contest: bool) -> Settled {
     let score = match winner {
         None => rating::DRAW,
         Some(0) => rating::WIN,
         Some(_) => rating::LOSS,
     };
-    let k = if no_contest { 0 } else { k_factor(sides[0].games).min(k_factor(sides[1].games)) };
+    let mut k = if no_contest { 0 } else { k_factor(sides[0].games).min(k_factor(sides[1].games)) };
     let [a, b] = sides.map(|s| i32::from(s.rating));
     let max = i32::from(u16::MAX);
-    let d = i32::from(delta(sides[0].rating, sides[1].rating, score, k)).clamp((-a).max(b - max), (max - a).min(b)) as i16;
+    let d_at = |k| i32::from(delta(sides[0].rating, sides[1].rating, score, k)).clamp((-a).max(b - max), (max - a).min(b)) as i16;
+    let mut d = d_at(k);
     let provisional = sides.map(|s| s.games < rating::PROVISIONAL_GAMES);
     let lifts_established = match provisional {
         [false, true] => d > 0,
@@ -126,7 +127,8 @@ pub fn settle(sides: [Side; 2], winner: Option<u8>, no_contest: bool) -> Settled
         _ => false,
     };
     if lifts_established {
-        return settle(sides, winner, true);
+        k /= 2;
+        d = d_at(k);
     }
     Settled { k: [k; 2], delta: [d, -d], after: [apply(sides[0].rating, d), apply(sides[1].rating, -d)] }
 }
@@ -144,14 +146,14 @@ mod tests {
     fn entry(p: u8, since: u64, recent: &[u8]) -> QEntry {
         let mut e = QEntry { player: key(p), since_slot: since, ..QEntry::default() };
         for (i, r) in recent.iter().enumerate() {
-            e.recent[i] = key(*r);
+            e.recent[i] = short(&key(*r));
         }
         e
     }
 
     #[test]
-    fn buckets_are_hundreds_capped_at_24() {
-        assert_eq!([0, 999, 1_000, 1_099, 2_399, 2_400, 9_000].map(bucket), [0, 9, 10, 10, 23, 24, 24]);
+    fn buckets_are_hundreds_from_800_capped_at_5() {
+        assert_eq!([0, 799, 800, 899, 900, 1_000, 1_299, 1_300, 9_000].map(bucket), [0, 0, 0, 0, 1, 2, 4, 5, 5]);
     }
 
     #[test]
@@ -188,7 +190,7 @@ mod tests {
         let below = [entry(4, 0, &[])];
         assert_eq!(partner(&joiner, [&own, &below, &[]], 1_000), Some((0, 2)), "1 is a recent opponent; 3 is older than 2");
         assert_eq!(partner(&joiner, [&[], &below, &[]], 1_000), Some((1, 0)), "4 has waited past WIDEN_SLOTS");
-        assert_eq!(partner(&joiner, [&[], &below, &[]], 500), None, "neither side has waited");
+        assert_eq!(partner(&joiner, [&[], &below, &[]], 250), None, "neither side has waited");
     }
 
     #[test]
@@ -224,8 +226,8 @@ mod tests {
         let end = 10 * WEEK;
         let idle = Row { last_played_ts: end - 3 * WEEK - 1, ..row(1, 1_800) };
         let active = Row { last_played_ts: end - DAY_SECS, ..row(2, 1_790) };
-        let low = Row { last_played_ts: 0, ..row(3, 1_200) };
-        assert_eq!(standings(&[idle, active, low], end), [(key(2), 1_790), (key(1), 1_750), (key(3), 1_200)]);
+        let low = Row { last_played_ts: 0, ..row(3, 1_100) };
+        assert_eq!(standings(&[idle, active, low], end), [(key(2), 1_790), (key(1), 1_750), (key(3), 1_100)]);
     }
 
     /// codex M3: independent K factors minted rating (+20 / -10) between a provisional and an
@@ -235,7 +237,7 @@ mod tests {
         let s = |rating, games| Side { rating, games };
         for ra in [0u16, 5, 990, 1_000, 1_310, 1_420, 2_500, u16::MAX - 3, u16::MAX] {
             for rb in [0u16, 7, 1_000, 1_100, 1_800, u16::MAX - 1] {
-                for (ga, gb) in [(0, 0), (0, 25), (25, 0), (30, 30), (19, 20)] {
+                for (ga, gb) in [(0, 0), (0, 25), (25, 0), (30, 30), (9, 10)] {
                     for winner in [Some(0), Some(1), None] {
                         let r = settle([s(ra, ga), s(rb, gb)], winner, false);
                         assert_eq!(r.delta[0] + r.delta[1], 0, "{ra}/{ga} vs {rb}/{gb}, winner {winner:?}: {r:?}");
@@ -247,21 +249,21 @@ mod tests {
     }
 
     /// opus L2: free provisional accounts could feed an established account rating. Against a
-    /// provisional opponent an established player can lose rating but never gain it.
+    /// provisional opponent an established player gains at half K, so the pump is halved, not zeroed.
     #[test]
-    fn a_provisional_opponent_never_lifts_an_established_rating() {
+    fn a_provisional_opponent_lifts_an_established_rating_at_half_k() {
         let s = |rating, games| Side { rating, games };
         let (est, new) = (s(1_000, 25), s(1_000, 0));
         let r = settle([est, new], Some(0), false);
-        assert_eq!((r.k, r.delta), ([0, 0], [0, 0]), "the established winner gains nothing");
+        assert_eq!((r.k, r.delta), ([10, 10], [5, -5]), "the established winner gains at half K");
         let r = settle([new, est], Some(1), false);
-        assert_eq!((r.k, r.delta), ([0, 0], [0, 0]), "either side order");
+        assert_eq!((r.k, r.delta), ([10, 10], [-5, 5]), "either side order");
         let r = settle([est, new], Some(1), false);
         assert_eq!((r.k, r.delta), ([20, 20], [-10, 10]), "the provisional winner gains at the established K");
         let r = settle([new, est], Some(0), false);
         assert_eq!((r.k, r.delta), ([20, 20], [10, -10]), "either side order");
         let r = settle([s(1_000, 25), s(1_100, 0)], None, false);
-        assert_eq!(r.delta, [0, 0], "a draw that would lift the lower-rated established side");
+        assert_eq!((r.k, r.delta), ([10, 10], [1, -1]), "a draw that lifts the lower-rated established side, at half K");
         let r = settle([s(1_100, 25), s(1_000, 0)], None, false);
         assert_eq!((r.k, r.delta), ([20, 20], [-3, 3]), "a draw that costs the established side");
         let r = settle([s(1_000, 25), s(1_000, 30)], Some(0), false);

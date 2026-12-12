@@ -184,6 +184,7 @@ pub fn delta(me: u16, opp: u16, score_bps: u16 /* 10_000 win, 5_000 draw, 0 loss
 //  K = 40 while games < 20 (provisional), else 20; a mixed match uses the smaller K for both sides. Round half away from zero.
 ```
 - Start at 1,000. Season soft reset: `1000 + (old − 1000) / 2`.
+- **Superseded by docs/RANKED-TUNING.md:** the tier lines, provisional length, decay floor, buckets, widen window, recent window and the provisional-opponent rule below carry the pre-tuning values.
 - Tiers are derived, never stored: Bronze < 1,100, Silver 1,100–1,299, Gold 1,300–1,499, Platinum 1,500–1,699, Diamond 1,700–1,899, Master ≥ 1,900. Each 200-point tier has 4 divisions of 50 (IV to I). Bronze is split at 950/1,000/1,050.
 - **Repeat-opponent rule.** If the opponent is in either player's `recent[10]` (their last 10 opponents), the game counts but K = 0. This blunts win-trading.
 - **Provisional opponents.** When exactly one side is provisional, a result that would raise the established side's rating is a no-contest (K = 0 for both). The provisional side can still take rating from the established one. Free new accounts can't feed an established account. Any other result rates both sides at the established player's K (20), so one zero-sum delta moves both ratings and the established player never risks a provisional K of 40.
