@@ -336,7 +336,7 @@ Result on a local validator running this build: 26 of 26 tests pass. The usernam
 
 ![Test suite passing on a local validator](docs/screenshots/localnet-tests.png)
 
-Result on devnet: 26 of 26 tests pass against the deployed program. The full output is in [`docs/evidence/devnet-suite-devnet.txt`](docs/evidence/devnet-suite-devnet.txt).
+Result on devnet: 26 of 26 tests pass against the deployed program. The full output is in [`docs/evidence/devnet-suite-devnet.txt`](docs/evidence/devnet-suite-devnet.txt). A recording of the 2026-12-13 run (13.5 minutes, replayed at about 2.4x with pauses capped at 10 seconds, RPC key masked) is in [`docs/demo/devnet-tests.mp4`](docs/demo/devnet-tests.mp4) ([gif](docs/demo/devnet-tests.gif)).
 
 ![Test suite passing on devnet](docs/screenshots/devnet-tests.png)
 

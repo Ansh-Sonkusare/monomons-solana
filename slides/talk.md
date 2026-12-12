@@ -32,7 +32,7 @@ Switch to the live app for the first minute, then come back to the slide. If the
 4. Match tab (0:15). Show a 3v3 match and point at Lock in. Say: "My choice is hidden until both of us lock in."
 5. Slide again (0:35).
 
-"The program has 221 LiteSVM tests. A separate black-box suite talks to it over RPC, the way a real client does. It covers summon, the market, ascend, fuse, PvE, a staked 3v3 match and a ranked match. It passes 26 of 26 on a local validator and 26 of 26 on devnet." Play the recorded devnet run here if you have one, cut to 20 seconds.
+"The program has 221 LiteSVM tests. A separate black-box suite talks to it over RPC, the way a real client does. It covers summon, the market, ascend, fuse, PvE, a staked 3v3 match and a ranked match. It passes 26 of 26 on a local validator and 26 of 26 on devnet." Play the recorded devnet run here: `docs/demo/devnet-tests.mp4` (48 seconds; trim to 20 if short on time).
 
 "I also ran 20 bots through 114 ranked matches. Ratings stay zero-sum and smart play beats random play. It also showed that the higher-rarity team wins 76% of uneven matches. That is by design, and it is a real cost."
 
