@@ -99,7 +99,7 @@ export default function App() {
           {w && snap && <>
             <span className="bal"><MonoIcon /><b className="num">{snap.mono.toFixed(2)}</b><span className="dim"> MONO</span></span>
             {snap.player && <span className="bal" title="Stardust: free, never tradable"><b className="num">✧ {snap.player.stardust.toFixed(0)}</b><span className="dim"> Stardust</span></span>}
-            <span><span className="dim">SOL </span><b className="num">{snap.sol.toFixed(3)}</b></span>
+            <span className="bal"><b className="num">{snap.sol.toFixed(3)}</b><span className="dim"> SOL</span></span>
           </>}
           {w ? <AccountMenu w={w} session={session} /> : (
             <button className="gx-btn" disabled={session.connecting} onClick={() => session.setModal(true)}>{session.connecting ? "Connecting…" : "Connect wallet"}</button>
