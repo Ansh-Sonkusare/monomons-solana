@@ -9,6 +9,7 @@ import ArenaScreen from "./screens/Arena";
 import MatchScreen from "./screens/Match";
 import RankedScreen from "./screens/Ranked";
 import WalletScreen from "./screens/Wallet";
+import OnboardingLayer from "./onboarding/Onboarding";
 
 type Status = { text: string; sig?: string; error?: boolean } | null;
 type Ctx = {
@@ -133,6 +134,7 @@ export default function App() {
         )}
         <Screen />
       </main>
+      <OnboardingLayer tab={tab} goTo={setTab} connect={() => connect("phantom")} playInstantly={() => connect("burner")} />
       {status && (
         <div className={`status${status.error ? " err" : ""}`} role="status">
           {status.text}{" "}
