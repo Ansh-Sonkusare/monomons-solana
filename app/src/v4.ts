@@ -79,7 +79,7 @@ export type Battle = {
 };
 /** `reward` is the Stardust a win pays, before the player's monthly PvE cap. */
 export type Enemy = { pk: PublicKey; enemyId: number; heroId: number; reward: number; maxStars: Stars };
-export type Character = { pk: PublicKey; owner: PublicKey; banner: PublicKey; heroId: number; serial: number; listed: boolean; inBattle: boolean; constellation: number; loaner: boolean };
+export type Character = { pk: PublicKey; owner: PublicKey; banner: PublicKey; heroId: number; serial: number; listed: boolean; inBattle: boolean; constellation: number; loaner: boolean; soulbound: boolean };
 export type Listing = { pk: PublicKey; seller: PublicKey; price: number; character: Character };
 /** A wager table: MONO a side, and the rake on the pot before `rakeCap`. */
 export type Table = { stake: number; rakeBps: number };

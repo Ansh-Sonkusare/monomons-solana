@@ -107,6 +107,7 @@ pub fn pull(mut ctx: Context<PullCtx>, count: u8, pay: Currency) -> Result<()> {
         revealed: false,
         bump: ctx.bumps.pull,
         target_slot,
+        soulbound: pay == Currency::Stardust,
     });
     Ok(())
 }
@@ -195,6 +196,7 @@ pub fn reveal<'info>(mut ctx: Context<'info, Reveal<'info>>) -> Result<()> {
             constellation: 0,
             loaner: false,
             bump,
+            soulbound: a.pull.soulbound,
         };
         init_character(
             info,

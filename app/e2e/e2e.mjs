@@ -86,13 +86,20 @@ passed.push("Claim missions granted 200 Stardust");
 await act(a, a.getByRole("button", { name: /^Summon ×1 for 10 Stardust/ }), "Summon ×1 with Stardust");
 const dusted = a.getByRole("dialog", { name: "Summon result" });
 await dusted.locator('.flip[data-flipped="true"] .tcg').first().waitFor({ timeout: 15_000 });
+await dusted.locator(".tcg-tag", { hasText: "Soulbound" }).first().waitFor({ timeout: 15_000 });
 await shot(a, "03c-stardust-summon");
+passed.push("The Stardust summon's hero is tagged Soulbound");
 await dusted.getByRole("button", { name: "Done" }).click();
 await a.locator('[data-stardust="190"]').waitFor({ timeout: 15_000 });
 await a.getByRole("button", { name: "Missions claimed this month" }).waitFor();
 if ((await a.locator(".balances .bal").first().innerText()).includes("140.00")) passed.push("Stardust summon spent 10 Stardust and no MONO");
 else throw new Error(`Stardust summon changed MONO: ${await a.locator(".balances .bal").first().innerText()}`);
 await shot(a, "03d-stardust");
+await tab(a, "Collection");
+await a.getByText("Soulbound · not tradable").first().waitFor({ timeout: 15_000 });
+await shot(a, "03g-soulbound");
+passed.push("A soulbound hero shows not tradable in place of List");
+await tab(a, "Summon");
 
 // Premium banner: its own deck and pity, 12 MONO a summon, MONO only.
 await a.getByRole("button", { name: "Premium banner" }).click();

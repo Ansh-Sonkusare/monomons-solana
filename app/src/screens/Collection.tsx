@@ -14,6 +14,7 @@ function ListControl({ c }: { c: Character }) {
   const [price, setPrice] = useState(10);
   if (c.inBattle) return null;
   if (c.loaner) return <div className="mk-loaner" title="Starter copies can battle, but never be listed, wagered or ascended">Loaner · not tradable</div>;
+  if (c.soulbound) return <div className="mk-loaner" title="Summoned with Stardust: it can battle, ascend and fuse, but never be listed">Soulbound · not tradable</div>;
   if (c.listed) return <button className="gx-btn danger sm" disabled={busy} onClick={() => run("Cancel listing", () => cancelListing(w!, c))}>Cancel listing</button>;
   return (
     <div className="mk-list">

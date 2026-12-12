@@ -100,10 +100,10 @@ async function summon(w: Keypair, bannerId: number, count: 1 | 10, pay: "mono" |
   return reveal(pull, revealer);
 }
 
-type Card = { pk: PublicKey; heroId: number; constellation: number; loaner: boolean };
+type Card = { pk: PublicKey; heroId: number; constellation: number; loaner: boolean; soulbound: boolean };
 const owned = async (w: PublicKey, loaners = false): Promise<Card[]> => {
   const all = await acct("character").all([{ memcmp: { offset: 8, bytes: w.toBase58() } }]);
-  return all.map((x: any) => ({ pk: x.publicKey, heroId: x.account.heroId, constellation: x.account.constellation, loaner: x.account.loaner })).filter((c: Card) => loaners || !c.loaner);
+  return all.map((x: any) => ({ pk: x.publicKey, heroId: x.account.heroId, constellation: x.account.constellation, loaner: x.account.loaner, soulbound: x.account.soulbound })).filter((c: Card) => loaners || !c.loaner);
 };
 /** Duplicates: every copy of a hero after its first, with that first copy as the main. */
 const spares = (cards: Card[]) => {
@@ -237,6 +237,9 @@ test("a Stardust summon works on the soft banner and is refused on the premium b
   assert.equal(await monoBal(A.publicKey), mono0, "Stardust summons leave MONO alone");
   assert.equal(BigInt((await acct("config").fetch(PDA.config)).stardustBurned.toString()) - burned0, 10n * UNIT);
   await fails(send([(await pullIx(A, 2, 1, "stardust")).ix], [A]), "SoftNotAccepted");
+  const bound = (await owned(A.publicKey)).filter((c) => c.soulbound);
+  assert.equal(bound.length, 1, "the Stardust summon's hero is soulbound");
+  await fails(send([await m.list(bn(5n * UNIT)).accountsStrict({ owner: A.publicKey, character: bound[0].pk, listing: PDA.listing(bound[0].pk), systemProgram: TOKEN.systemProgram }).instruction()], [A]), "Soulbound");
 });
 
 // ---- 5. market, ascend, fuse ----------------------------------------------------------------------
@@ -248,6 +251,7 @@ test("the collection holds enough duplicates (summons more if the draw was unluc
   }
   const pairs = spares(await owned(A.publicKey));
   assert.ok(pairs.length >= 3, "need three duplicates for the market, ascend and fuse");
+  pairs.sort((a, b) => Number(a.dup.soulbound) - Number(b.dup.soulbound)); // a soulbound copy can't be the one sold
   [{ dup: sold }, ascendPair, fusePair] = pairs;
 });
 

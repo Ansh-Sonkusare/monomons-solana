@@ -63,7 +63,7 @@ function Reveal({ result, snap, onClose }: { result: PullResult; snap: Snapshot;
             <div key={i} className={`flip${i < shown ? " on" : ""} ${hero ? rarityClass(hero.stars) : ""}`} data-flipped={i < shown} onClick={() => setShown((n) => Math.max(n, i + 1))}>
               <div className="flip-in">
                 <div className="face back"><Sprite name="mystery" size={72} color="#d8473b" /></div>
-                <div className="face front">{hero && <HeroCard hero={hero} c={{ serial: result.serials[i], listed: false, inBattle: false }} art={result.heroes.length > 1 ? 96 : 150} kit={result.heroes.length === 1} />}</div>
+                <div className="face front">{hero && <HeroCard hero={hero} c={{ serial: result.serials[i], listed: false, inBattle: false, soulbound: result.soulbound }} art={result.heroes.length > 1 ? 96 : 150} kit={result.heroes.length === 1} />}</div>
               </div>
             </div>
           );
@@ -89,7 +89,7 @@ function StardustPanel({ snap }: { snap: Snapshot }) {
       <div className="row"><span className="sm-dust-bal">✧ <b className="num">{p.stardust.toFixed(0)}</b> Stardust</span>
         <button className="gx-btn ghost sm" disabled={busy || claimed} onClick={() => run("Claim missions", () => claimMissions(w))}>{claimed ? "Missions claimed this month" : "Claim missions"}</button>
       </div>
-      <div className="note">Monthly missions pay 200. PvE wins pay more, up to {snap.config?.pveCap ?? 0} a month. Spend it on the main banner.</div>
+      <div className="note">Monthly missions pay 200. PvE wins pay more, up to {snap.config?.pveCap ?? 0} a month. Spend it on the main banner. Heroes summoned with Stardust are soulbound: they battle, ascend and fuse, but can't be listed.</div>
     </section>
   );
 }

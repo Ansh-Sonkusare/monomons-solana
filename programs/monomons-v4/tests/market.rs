@@ -243,3 +243,35 @@ fn fuzz_mono_supply_usdc_and_stardust_invariants() {
     }
     assert!(counts.iter().all(|&n| n > 0), "every operation succeeded at least once: {counts:?}");
 }
+
+/// opus H1: free wallets claimed missions Stardust, pulled the banner with it and sold the copies for
+/// MONO, so per-wallet caps capped nothing and the fixed banner stock drained for 0 MONO burned.
+/// Stardust-minted copies are soulbound; a MONO pull's copies still sell.
+#[test]
+fn sybil_stardust_pulls_mint_soulbound_copies_that_cannot_be_listed() {
+    let mut w = World::with_banner();
+    for i in 0..5u8 {
+        let s = w.player(0);
+        let grant = w.mono(&s.pubkey());
+        w.claim_missions(&s).unwrap();
+        let rnd = w.new_randomness();
+        w.pull_paying(&s, 1, &rnd, 10, Currency::Stardust).unwrap();
+        w.reveal_randomness(&rnd, [i + 1; 32]);
+        w.reveal(&s.insecure_clone(), &s.pubkey(), 1, &rnd).unwrap();
+        assert_eq!(w.mono(&s.pubkey()), grant, "no MONO spent on the 10-pull");
+        for n in 0..10 {
+            let c = character_pda(&pull_pda(&rnd), n);
+            assert!(w.character(&c).soulbound);
+            assert_error(w.list(&s, &c, 10 * UNIT), E::Soulbound);
+        }
+    }
+
+    let payer = w.player(0);
+    let rnd = w.new_randomness();
+    w.pull_paying(&payer, 1, &rnd, 1, Currency::Mono).unwrap();
+    w.reveal_randomness(&rnd, [9; 32]);
+    w.reveal(&payer.insecure_clone(), &payer.pubkey(), 1, &rnd).unwrap();
+    let c = character_pda(&pull_pda(&rnd), 0);
+    assert!(!w.character(&c).soulbound);
+    w.list(&payer, &c, 10 * UNIT).unwrap();
+}

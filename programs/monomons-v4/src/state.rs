@@ -209,6 +209,8 @@ pub struct Pull {
     pub bump: u8,
     /// The slot whose hash reveals this pull.
     pub target_slot: u64,
+    /// Paid with Stardust: its Characters are soulbound.
+    pub soulbound: bool,
 }
 
 /// ["character", pull, index u8], or ["loaner", player, index u8]. Stats and kit come from
@@ -228,6 +230,9 @@ pub struct Character {
     /// Free starter copy from `register`: no banner, never listed, wagered in PvP or ascended.
     pub loaner: bool,
     pub bump: u8,
+    /// Minted by a Stardust pull: plays everywhere but is never listed, so free Stardust can't become
+    /// tradable banner supply.
+    pub soulbound: bool,
 }
 
 /// ["enemy", enemy_id]. An enemy is a HeroDef that is on no banner, plus the Stardust a win pays.

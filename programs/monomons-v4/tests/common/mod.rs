@@ -542,7 +542,7 @@ impl World {
     /// Writes a Character of `hero_id` straight into the SVM, so battle tests pick their heroes.
     pub fn grant_character(&mut self, owner: &Pubkey, hero_id: u16) -> Pubkey {
         let key = Pubkey::new_unique();
-        let c = Character { owner: *owner, banner: banner_pda(1), hero_id, serial: 1, listed: false, in_battle: false, constellation: 0, loaner: false, bump: 255 };
+        let c = Character { owner: *owner, banner: banner_pda(1), hero_id, serial: 1, listed: false, in_battle: false, constellation: 0, loaner: false, bump: 255, soulbound: false };
         let mut data = vec![];
         c.try_serialize(&mut data).unwrap();
         let lamports = self.svm.minimum_balance_for_rent_exemption(data.len());

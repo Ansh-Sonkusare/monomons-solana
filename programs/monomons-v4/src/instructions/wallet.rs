@@ -72,6 +72,7 @@ pub fn register<'info>(mut ctx: Context<'info, Register<'info>>) -> Result<()> {
                 constellation: 0,
                 loaner: true,
                 bump,
+                soulbound: false,
             };
             super::pull::init_character(
                 info,

@@ -20,7 +20,7 @@ let i = 0;
 for (const [who, heroId, serial] of OWNED) {
   const pull = web3.Keypair.fromSeed(Uint8Array.from({ length: 32 }, (_, k) => (k === 0 ? ++i : 7))).publicKey;
   const [pk, bump] = PDA.character(pull, 0);
-  const data = await encode("Character", { owner: owners[who].publicKey, banner: PDA.banner(1), hero_id: heroId, serial, listed: false, in_battle: false, constellation: 0, loaner: false, bump });
+  const data = await encode("Character", { owner: owners[who].publicKey, banner: PDA.banner(1), hero_id: heroId, serial, listed: false, in_battle: false, constellation: 0, loaner: false, bump, soulbound: false });
   writeFileSync(path.join(out, `${pk.toBase58()}.json`), JSON.stringify({ pubkey: pk.toBase58(), account: { lamports: 5_000_000, data: [data.toString("base64"), "base64"], owner: PROGRAM_ID.toBase58(), executable: false, rentEpoch: 0, space: data.length } }));
 }
 
@@ -35,6 +35,6 @@ const [demoPity, demoBump] = pityPda(owners.demo.publicKey);
 const [rivalPity, rivalBump] = pityPda(owners.rival.publicKey);
 write(demoPity, PROGRAM_ID, await encode("Pity", { track: { since_five: 58, since_four: 6, guaranteed: true }, in_flight: null, bump: demoBump }));
 write(rivalPity, PROGRAM_ID, await encode("Pity", { track: { since_five: 12, since_four: 2, guaranteed: false }, in_flight: pullPk, bump: rivalBump }));
-write(pullPk, PROGRAM_ID, await encode("Pull", { player: owners.rival.publicKey, banner, randomness, count: 10, pulled_slot: new BN(5), revealed: false, bump: pullBump, target_slot: new BN(13) }));
+write(pullPk, PROGRAM_ID, await encode("Pull", { player: owners.rival.publicKey, banner, randomness, count: 10, pulled_slot: new BN(5), revealed: false, bump: pullBump, target_slot: new BN(13), soulbound: false }));
 
 console.log(`wrote ${OWNED.length} characters to ${out}`);

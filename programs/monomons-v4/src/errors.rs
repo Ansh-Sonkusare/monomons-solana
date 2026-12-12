@@ -131,4 +131,6 @@ pub enum MonomonsError {
     AlreadyPaid,
     /// A reward account is not the MONO account of the matching leaderboard row.
     WrongRewardAccount,
+    /// A Character from a Stardust pull can't be listed.
+    Soulbound,
 }

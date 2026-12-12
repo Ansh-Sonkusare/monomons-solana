@@ -102,7 +102,7 @@ export async function buy(w: Wallet, l: Listing) {
   return send(w, [ix]);
 }
 
-export type PullResult = { pull: PublicKey; heroes: number[]; serials: number[] };
+export type PullResult = { pull: PublicKey; heroes: number[]; serials: number[]; soulbound: boolean };
 
 /** The PullRevealed event in a confirmed reveal transaction. */
 async function resultOf(sig: string): Promise<PullResult> {
@@ -110,7 +110,8 @@ async function resultOf(sig: string): Promise<PullResult> {
   for (const ev of new EventParser(program.programId, program.coder).parseLogs(tx?.meta?.logMessages ?? [])) {
     if (ev.name.toLowerCase() === "pullrevealed") {
       const d = ev.data as any;
-      return { pull: d.pull, heroes: d.heroes, serials: d.serials };
+      const { soulbound } = await (program.account as any).pull.fetch(d.pull, "confirmed");
+      return { pull: d.pull, heroes: d.heroes, serials: d.serials, soulbound };
     }
   }
   throw new Error("The reveal went through but reported no heroes.");
