@@ -211,10 +211,6 @@ pub mod monomons_v4 {
         instructions::ranked::create_profile(ctx)
     }
 
-    pub fn touch_profile(ctx: Context<TouchProfile>) -> Result<()> {
-        instructions::ranked::touch_profile(ctx)
-    }
-
     pub fn join_queue<'info>(ctx: Context<'info, JoinQueue<'info>>, bucket_id: u8, session: Pubkey) -> Result<()> {
         instructions::ranked::join_queue(ctx, bucket_id, session)
     }

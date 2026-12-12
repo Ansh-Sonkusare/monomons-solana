@@ -636,6 +636,9 @@
           "name": "leaderboard"
         },
         {
+          "name": "next_season"
+        },
+        {
           "name": "season_vault",
           "writable": true
         },
@@ -1885,30 +1888,6 @@
       "args": []
     },
     {
-      "name": "touch_profile",
-      "discriminator": [
-        161,
-        112,
-        217,
-        43,
-        192,
-        213,
-        81,
-        224
-      ],
-      "accounts": [
-        {
-          "name": "profile",
-          "writable": true
-        },
-        {
-          "name": "leaderboard",
-          "writable": true
-        }
-      ],
-      "args": []
-    },
-    {
       "name": "join_queue",
       "discriminator": [
         157,
@@ -1943,10 +1922,6 @@
         },
         {
           "name": "above",
-          "writable": true
-        },
-        {
-          "name": "leaderboard",
           "writable": true
         },
         {
@@ -2077,9 +2052,6 @@
         187
       ],
       "accounts": [
-        {
-          "name": "season"
-        },
         {
           "name": "arena_match",
           "writable": true
@@ -2641,6 +2613,14 @@
           {
             "name": "bump",
             "type": "u8"
+          },
+          {
+            "name": "soulbound",
+            "docs": [
+              "Minted by a Stardust pull: plays everywhere but is never listed, so free Stardust can't become",
+              "tradable banner supply."
+            ],
+            "type": "bool"
           }
         ]
       }
@@ -2962,8 +2942,8 @@
     {
       "name": "Leaderboard",
       "docs": [
-        "[\"leaderboard\", season u16 LE]. Top `LEADERBOARD_ROWS` by rating, highest first, rewritten on every",
-        "rating change (`rate_match`, decay)."
+        "[\"leaderboard\", season u16 LE]. Top `LEADERBOARD_ROWS` by rating, highest first, written only by",
+        "`rate_match`. Decay is not written here: `pay_season_rewards` applies it at the season's `end_ts`."
       ],
       "type": {
         "kind": "struct",
@@ -3263,9 +3243,10 @@
             "type": "pubkey"
           },
           {
-            "name": "finished_ts",
+            "name": "rate_by",
             "docs": [
-              "Unix time the match finished. Ranked grace is judged by it, not by when `rate_match` runs."
+              "Ranked: the season's `end_ts + SEASON_GRACE`. `rate_match` is refused after it, and `close_match`",
+              "then closes the match unrated, so the board is final once the grace ends."
             ],
             "type": "i64"
           }
@@ -3439,6 +3420,13 @@
               "The slot whose hash reveals this pull."
             ],
             "type": "u64"
+          },
+          {
+            "name": "soulbound",
+            "docs": [
+              "Paid with Stardust: its Characters are soulbound."
+            ],
+            "type": "bool"
           }
         ]
       }
@@ -3642,7 +3630,15 @@
           },
           {
             "name": "rating",
+            "docs": [
+              "The rating after the player's last rated game. Decay since then is `decay(rating, t -",
+              "last_played_ts)`, so standings at any cutoff follow from the row alone."
+            ],
             "type": "u16"
+          },
+          {
+            "name": "last_played_ts",
+            "type": "i64"
           }
         ]
       }
@@ -3650,7 +3646,8 @@
     {
       "name": "Season",
       "docs": [
-        "[\"season\", id u16 LE]. Matches pair before `end_ts`; a match that finishes by `end_ts + SEASON_GRACE` rates normally."
+        "[\"season\", id u16 LE]. Matches pair before `end_ts` and rate until `end_ts + SEASON_GRACE`; then the",
+        "board is final. Seasons are created with consecutive ids, one after another."
       ],
       "type": {
         "kind": "struct",
@@ -4531,6 +4528,42 @@
       }
     },
     {
+      "name": "PullRevealed",
+      "type": {
+        "fields": [
+          {
+            "name": "pull",
+            "type": "pubkey"
+          },
+          {
+            "name": "heroes",
+            "type": {
+              "vec": "u16"
+            }
+          },
+          {
+            "name": "serials",
+            "type": {
+              "vec": "u32"
+            }
+          },
+          {
+            "name": "since_five",
+            "type": "u8"
+          },
+          {
+            "name": "since_four",
+            "type": "u8"
+          },
+          {
+            "name": "guaranteed",
+            "type": "bool"
+          }
+        ],
+        "kind": "struct"
+      }
+    },
+    {
       "name": "BattleFinished",
       "type": {
         "fields": [
@@ -4633,42 +4666,6 @@
               "A repeat opponent: the game counts but moves no rating."
             ],
             "name": "repeat",
-            "type": "bool"
-          }
-        ],
-        "kind": "struct"
-      }
-    },
-    {
-      "name": "PullRevealed",
-      "type": {
-        "fields": [
-          {
-            "name": "pull",
-            "type": "pubkey"
-          },
-          {
-            "name": "heroes",
-            "type": {
-              "vec": "u16"
-            }
-          },
-          {
-            "name": "serials",
-            "type": {
-              "vec": "u32"
-            }
-          },
-          {
-            "name": "since_five",
-            "type": "u8"
-          },
-          {
-            "name": "since_four",
-            "type": "u8"
-          },
-          {
-            "name": "guaranteed",
             "type": "bool"
           }
         ],
@@ -5080,9 +5077,34 @@
     {
       "code": 6087,
       "name": "WrongRewardAccount"
+    },
+    {
+      "code": 6088,
+      "name": "Soulbound"
+    },
+    {
+      "code": 6089,
+      "name": "SeasonFinal"
+    },
+    {
+      "code": 6090,
+      "name": "SeasonExpired"
     }
   ],
   "events": [
+    {
+      "discriminator": [
+        113,
+        32,
+        147,
+        7,
+        227,
+        175,
+        203,
+        93
+      ],
+      "name": "PullRevealed"
+    },
     {
       "discriminator": [
         216,
@@ -5108,19 +5130,6 @@
         61
       ],
       "name": "MatchRated"
-    },
-    {
-      "discriminator": [
-        113,
-        32,
-        147,
-        7,
-        227,
-        175,
-        203,
-        93
-      ],
-      "name": "PullRevealed"
     },
     {
       "discriminator": [

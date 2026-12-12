@@ -133,4 +133,8 @@ pub enum MonomonsError {
     WrongRewardAccount,
     /// A Character from a Stardust pull can't be listed.
     Soulbound,
+    /// The season's grace has ended: its board is final.
+    SeasonFinal,
+    /// A later season has ended, so this one can no longer pay.
+    SeasonExpired,
 }

@@ -63,19 +63,29 @@ pub fn choose_pair(pools: [&[QEntry]; 3], now: u64) -> Option<(usize, (usize, us
     by_age(pools[0], now).into_iter().find_map(|a| partner(&pools[0][a], pools, now).map(|b| (a, b)))
 }
 
-/// Writes `player`'s new rating into the top-N board. A player already on it moves; a new one enters
-/// if the board has room or beats the lowest row, which then drops off. Highest first; a tie keeps
-/// the row that got there first above.
-pub fn upsert(rows: &mut Vec<Row>, player: Pubkey, r: u16) {
-    rows.retain(|row| row.player != player);
+/// Writes a player's row into the top-N board. A player already on it moves; a new one enters if the
+/// board has room or beats the lowest row, which then drops off. Highest first; a tie keeps the row
+/// that got there first above.
+pub fn upsert(rows: &mut Vec<Row>, row: Row) {
+    rows.retain(|r| r.player != row.player);
     if rows.len() == LEADERBOARD_ROWS {
-        if r <= rows[LEADERBOARD_ROWS - 1].rating {
+        if row.rating <= rows[LEADERBOARD_ROWS - 1].rating {
             return;
         }
         rows.pop();
     }
-    let at = rows.iter().position(|row| row.rating < r).unwrap_or(rows.len());
-    rows.insert(at, Row { player, rating: r });
+    let at = rows.iter().position(|r| r.rating < row.rating).unwrap_or(rows.len());
+    rows.insert(at, row);
+}
+
+/// The board as it stood at `cutoff` (a season's `end_ts`): each row decayed for its idle weeks up to
+/// `cutoff`, highest first, a tie keeping board order. Depends only on the rows and `cutoff`, so
+/// nobody can reorder it by choosing when or whom to decay.
+pub fn standings(rows: &[Row], cutoff: i64) -> Vec<(Pubkey, u16)> {
+    let mut s: Vec<(Pubkey, u16)> =
+        rows.iter().map(|r| (r.player, rating::decay(r.rating, cutoff.saturating_sub(r.last_played_ts)))).collect();
+    s.sort_by_key(|r| std::cmp::Reverse(r.1));
+    s
 }
 
 /// One side going into settlement.
@@ -127,6 +137,9 @@ mod tests {
 
     fn key(b: u8) -> Pubkey {
         Pubkey::new_from_array([b; 32])
+    }
+    fn row(p: u8, rating: u16) -> Row {
+        Row { player: key(p), rating, last_played_ts: 0 }
     }
     fn entry(p: u8, since: u64, recent: &[u8]) -> QEntry {
         let mut e = QEntry { player: key(p), since_slot: since, ..QEntry::default() };
@@ -181,25 +194,38 @@ mod tests {
     #[test]
     fn the_leaderboard_stays_sorted_moves_players_and_drops_the_lowest() {
         let mut rows = vec![];
-        upsert(&mut rows, key(1), 1_000);
-        upsert(&mut rows, key(2), 1_020);
-        upsert(&mut rows, key(3), 1_000);
+        upsert(&mut rows, row(1, 1_000));
+        upsert(&mut rows, row(2, 1_020));
+        upsert(&mut rows, row(3, 1_000));
         assert_eq!(rows[..3].iter().map(|r| r.player).collect::<Vec<_>>(), [key(2), key(1), key(3)], "tie keeps the earlier row above");
-        upsert(&mut rows, key(1), 1_050);
-        upsert(&mut rows, key(2), 990);
+        upsert(&mut rows, row(1, 1_050));
+        upsert(&mut rows, row(2, 990));
         assert_eq!(rows.len(), 3);
         assert_eq!(rows[..3].iter().map(|r| (r.player, r.rating)).collect::<Vec<_>>(), [(key(1), 1_050), (key(3), 1_000), (key(2), 990)]);
 
         for i in 0..LEADERBOARD_ROWS as u8 {
-            upsert(&mut rows, key(100 + i), 2_000 + u16::from(i));
+            upsert(&mut rows, row(100 + i, 2_000 + u16::from(i)));
         }
         assert_eq!(rows.len(), LEADERBOARD_ROWS);
         assert!(rows.windows(2).all(|w| w[0].rating >= w[1].rating));
-        upsert(&mut rows, key(9), 1_500);
+        upsert(&mut rows, row(9, 1_500));
         assert!(!rows.iter().any(|r| r.player == key(9)), "below a full board stays off");
-        upsert(&mut rows, key(9), 3_000);
+        upsert(&mut rows, row(9, 3_000));
         assert_eq!((rows[0].player, rows.len()), (key(9), LEADERBOARD_ROWS));
         assert!(!rows.iter().any(|r| r.player == key(100)), "the lowest row dropped off");
+    }
+
+    /// codex M3 (review 2): a caller who decayed only a rival after the season reordered the payout.
+    /// Standings decay every row to the cutoff, whoever touched what.
+    #[test]
+    fn standings_decay_every_row_to_the_cutoff() {
+        const WEEK: i64 = 7 * 86_400;
+        const DAY_SECS: i64 = 86_400;
+        let end = 10 * WEEK;
+        let idle = Row { last_played_ts: end - 3 * WEEK - 1, ..row(1, 1_800) };
+        let active = Row { last_played_ts: end - DAY_SECS, ..row(2, 1_790) };
+        let low = Row { last_played_ts: 0, ..row(3, 1_200) };
+        assert_eq!(standings(&[idle, active, low], end), [(key(2), 1_790), (key(1), 1_750), (key(3), 1_200)]);
     }
 
     /// codex M3: independent K factors minted rating (+20 / -10) between a provisional and an

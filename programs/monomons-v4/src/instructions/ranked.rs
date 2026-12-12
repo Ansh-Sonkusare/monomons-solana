@@ -34,26 +34,14 @@ impl RankedProfile {
         match_nonce(self.season, self.nonce).to_le_bytes()
     }
 
-    /// Charges the idle weeks not yet charged. Returns whether the rating moved.
-    fn decay(&mut self, ts: i64) -> bool {
+    /// Charges the idle weeks not yet charged.
+    fn decay(&mut self, ts: i64) {
         let owed = idle_weeks(ts.saturating_sub(self.last_played_ts)).saturating_sub(self.decayed_weeks);
-        if owed == 0 {
-            return false;
-        }
         self.decayed_weeks = self.decayed_weeks.saturating_add(owed);
-        let r = decay_weeks(self.rating, owed);
-        let moved = r != self.rating;
-        self.rating = r;
-        moved
+        self.rating = decay_weeks(self.rating, owed);
     }
 }
 
-/// The board lists players with at least one rated game.
-fn board(lb: &mut Leaderboard, p: &RankedProfile) {
-    if p.games > 0 {
-        upsert(&mut lb.rows, p.player, p.rating);
-    }
-}
 
 // ---------- season and profile ----------
 
@@ -138,23 +126,6 @@ pub fn create_profile(ctx: Context<CreateProfile>) -> Result<()> {
     Ok(())
 }
 
-#[derive(Accounts)]
-pub struct TouchProfile<'info> {
-    #[account(mut, seeds = [b"rank", profile.season.to_le_bytes().as_ref(), profile.player.as_ref()], bump = profile.bump)]
-    pub profile: Box<Account<'info, RankedProfile>>,
-    #[account(mut, seeds = [b"leaderboard", profile.season.to_le_bytes().as_ref()], bump = leaderboard.bump)]
-    pub leaderboard: Box<Account<'info, Leaderboard>>,
-}
-
-/// Anyone: applies decay and refreshes the player's leaderboard row.
-pub fn touch_profile(ctx: Context<TouchProfile>) -> Result<()> {
-    let a = ctx.accounts;
-    if a.profile.decay(now()?.1) {
-        board(&mut a.leaderboard, &a.profile);
-    }
-    Ok(())
-}
-
 // ---------- queue ----------
 
 /// A neighbour bucket's queue, `None` until someone joins that bucket. The seeds constraint fixes
@@ -200,7 +171,7 @@ fn take(own: &mut Queue, near: &mut [Option<Queue>; 2], infos: [&AccountInfo; 2]
 fn start(
     m: &mut Account<Match>,
     bump: u8,
-    season: u16,
+    season: &Season,
     profiles: [&mut RankedProfile; 2],
     entries: [QEntry; 2],
     slot: u64,
@@ -208,6 +179,8 @@ fn start(
 ) -> Result<()> {
     let [ea, eb] = entries;
     let [pa, pb] = profiles;
+    let rate_by = season.end_ts.checked_add(SEASON_GRACE).ok_or(ProgramError::ArithmeticOverflow)?;
+    let season = season.id;
     require!(pa.player == ea.player && pb.player == eb.player, MonomonsError::WrongPair);
     // A session that names the other side's wallet or session would let it act as this side: drop it.
     let players = [ea.player, eb.player];
@@ -238,7 +211,7 @@ fn start(
         season,
         rated: false,
         payer,
-        finished_ts: 0,
+        rate_by,
     });
     pa.nonce = pa.nonce.checked_add(1).filter(|n| *n < MATCH_COUNTER_LIMIT).ok_or(ProgramError::ArithmeticOverflow)?;
     let key = m.key();
@@ -276,8 +249,6 @@ pub struct JoinQueue<'info> {
     /// CHECK: the queue of the bucket above, read by `load_queue`.
     #[account(mut, seeds = [b"queue", season.id.to_le_bytes().as_ref(), &[bucket_id.wrapping_add(1)]], bump)]
     pub above: UncheckedAccount<'info>,
-    #[account(mut, seeds = [b"leaderboard", season.id.to_le_bytes().as_ref()], bump = leaderboard.bump)]
-    pub leaderboard: Box<Account<'info, Leaderboard>>,
     /// The profile of the entry `ranked::partner` picks, when it picks one.
     #[account(
         mut,
@@ -305,9 +276,7 @@ pub fn join_queue<'info>(ctx: Context<'info, JoinQueue<'info>>, bucket_id: u8, s
     let a = ctx.accounts;
     let (slot, ts) = now()?;
     require!(a.season.start_ts <= ts && ts < a.season.end_ts, MonomonsError::SeasonClosed);
-    if a.profile.decay(ts) {
-        board(&mut a.leaderboard, &a.profile);
-    }
+    a.profile.decay(ts);
     let p = &mut a.profile;
     require!(!p.queued && p.active_match.is_none(), MonomonsError::Busy);
     require!(bucket_id == bucket(p.rating), MonomonsError::WrongBucket);
@@ -327,7 +296,7 @@ pub fn join_queue<'info>(ctx: Context<'info, JoinQueue<'info>>, bucket_id: u8, s
         (Some(at), Some(opp), Some(m)) => {
             let other = take(q, &mut near, [&a.below, &a.above], at)?;
             let bump = ctx.bumps.arena_match.ok_or(MonomonsError::WrongPair)?;
-            start(m, bump, a.season.id, [p, opp], [entry, other], slot, a.player.key())?;
+            start(m, bump, &a.season, [p, opp], [entry, other], slot, a.player.key())?;
         }
         _ => return err!(MonomonsError::WrongPair),
     }
@@ -409,15 +378,13 @@ pub fn pair_queue(ctx: Context<PairQueue>) -> Result<()> {
     let (ai, at) = choose_pair(pools(&a.queue, &near), slot).ok_or(MonomonsError::WrongPair)?;
     let eb = take(&mut a.queue, &mut near, [&a.below, &a.above], at)?;
     let ea = a.queue.entries.remove(if at.0 == 0 && at.1 < ai { ai - 1 } else { ai });
-    start(&mut a.arena_match, ctx.bumps.arena_match, a.season.id, [&mut a.profile_a, &mut a.profile_b], [ea, eb], slot, a.payer.key())
+    start(&mut a.arena_match, ctx.bumps.arena_match, &a.season, [&mut a.profile_a, &mut a.profile_b], [ea, eb], slot, a.payer.key())
 }
 
 // ---------- rating ----------
 
 #[derive(Accounts)]
 pub struct RateMatch<'info> {
-    #[account(seeds = [b"season", arena_match.season.to_le_bytes().as_ref()], bump = season.bump)]
-    pub season: Box<Account<'info, Season>>,
     #[account(
         mut,
         seeds = [b"match", arena_match.players[0].as_ref(), arena_match.nonce.to_le_bytes().as_ref()],
@@ -441,8 +408,8 @@ pub struct RateMatch<'info> {
 }
 
 /// Anyone, once a ranked match is Finished, exactly once (`rated` guards it and `close_match` waits
-/// for it). Win, loss, draw, forfeit and timeout all arrive here as `winner`. A repeat opponent, or a
-/// match that finished after the season's grace window, counts as a game with K = 0.
+/// for it), and no later than `rate_by`: after the season's grace the board is final. Win, loss, draw,
+/// forfeit and timeout all arrive here as `winner`. A repeat opponent counts as a game with K = 0.
 pub fn rate_match(ctx: Context<RateMatch>) -> Result<()> {
     let key = ctx.accounts.arena_match.key();
     let a = ctx.accounts;
@@ -451,11 +418,11 @@ pub fn rate_match(ctx: Context<RateMatch>) -> Result<()> {
     require!(m.phase == Phase::Finished, MonomonsError::WrongPhase);
     require!(!m.rated, MonomonsError::AlreadyRated);
     let ts = now()?.1;
+    require!(ts <= m.rate_by, MonomonsError::SeasonFinal);
     let repeat = a.profile_0.recent.contains(&m.players[1]) || a.profile_1.recent.contains(&m.players[0]);
-    let late = m.finished_ts > a.season.end_ts.saturating_add(SEASON_GRACE);
     let p = [&a.profile_0, &a.profile_1];
     let before = p.map(|p| p.rating);
-    let r = settle(p.map(|p| Side { rating: p.rating, games: p.games }), m.winner, repeat || late);
+    let r = settle(p.map(|p| Side { rating: p.rating, games: p.games }), m.winner, repeat);
     m.rated = true;
 
     for (i, prof) in [&mut a.profile_0, &mut a.profile_1].into_iter().enumerate() {
@@ -476,7 +443,7 @@ pub fn rate_match(ctx: Context<RateMatch>) -> Result<()> {
         prof.last_played_ts = ts;
         prof.decayed_weeks = 0;
         prof.active_match = None;
-        board(&mut a.leaderboard, prof);
+        upsert(&mut a.leaderboard.rows, Row { player: prof.player, rating: prof.rating, last_played_ts: ts });
     }
     emit!(MatchRated {
         arena_match: key,

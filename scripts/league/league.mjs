@@ -252,7 +252,7 @@ class Bot {
           const [mine, ...qs] = await conn.getMultipleAccountsInfo([PDA.rank(SEASON, this.pk), own, below, above], "confirmed");
           const ans = await ask(`partner ${SLOT} ${hex(mine.data)} ${qs.map((q) => (q ? hex(q.data) : "-")).join(" ")}`);
           const opp = ans === "none" ? null : new web3.PublicKey(ans);
-          await send("join_queue", [await m.joinQueue(bucket, web3.PublicKey.default).accountsStrict({ player: this.pk, season: PDA.season(SEASON), profile: PDA.rank(SEASON, this.pk), queue: own, below, above, leaderboard: PDA.leaderboard(SEASON), opponent: opp && PDA.rank(SEASON, opp), arenaMatch: opp && matchOf(this.pk, prof.nonce), systemProgram: web3.SystemProgram.programId }).remainingAccounts(bring.map((c) => w(c.pk))).instruction()], this.kp);
+          await send("join_queue", [await m.joinQueue(bucket, web3.PublicKey.default).accountsStrict({ player: this.pk, season: PDA.season(SEASON), profile: PDA.rank(SEASON, this.pk), queue: own, below, above, opponent: opp && PDA.rank(SEASON, opp), arenaMatch: opp && matchOf(this.pk, prof.nonce), systemProgram: web3.SystemProgram.programId }).remainingAccounts(bring.map((c) => w(c.pk))).instruction()], this.kp);
         } catch { await sleep(1000); continue; }
       } else if (SLOT > this.joinedSlot + EXPIRE_SLOTS - 50) {
         await quiet(this.leave());
@@ -355,7 +355,7 @@ function record(key, mt) {
 async function settle(key, mt) {
   if (!mt.rated) {
     try {
-      await send("rate_match", [await m.rateMatch().accountsStrict({ season: PDA.season(SEASON), arenaMatch: key, profile0: PDA.rank(SEASON, mt.players[0]), profile1: PDA.rank(SEASON, mt.players[1]), leaderboard: PDA.leaderboard(SEASON) }).instruction()], admin);
+      await send("rate_match", [await m.rateMatch().accountsStrict({ arenaMatch: key, profile0: PDA.rank(SEASON, mt.players[0]), profile1: PDA.rank(SEASON, mt.players[1]), leaderboard: PDA.leaderboard(SEASON) }).instruction()], admin);
     } catch { return; }
   }
   const chars = [0, 1].flatMap((s) => mt.bring[s].slice(0, mt.bringLen[s]).map((b) => w(b.character)));

@@ -126,7 +126,6 @@ fn next_round(m: &mut Match, phase: Phase, now: u64) -> Result<()> {
 fn finish(m: &mut Match, key: Pubkey, winner: Option<u8>) -> Result<()> {
     m.phase = Phase::Finished;
     m.winner = winner;
-    m.finished_ts = Clock::get()?.unix_timestamp;
     emit!(MatchSettled { arena_match: key, winner, turns: m.field.turn, transcript: m.transcript, snaps: m.snaps });
     Ok(())
 }
@@ -211,7 +210,7 @@ pub fn create_match<'info>(
         season: 0,
         rated: false,
         payer: creator,
-        finished_ts: 0,
+        rate_by: 0,
     });
     Ok(())
 }
@@ -322,13 +321,13 @@ pub struct CloseMatch<'info> {
     pub token_program: Program<'info, Token>,
 }
 
-/// Anyone, once Finished (and, if ranked, rated). A staked match pays the winner both stakes less the
+/// Anyone, once Finished (and, if ranked, rated or past `rate_by`). A staked match pays the winner both stakes less the
 /// rake, or refunds both on a draw; a direct match's escrow is closed either way. Remaining accounts: side 0's then side 1's brought Characters, in order.
 pub fn close_match<'info>(ctx: Context<'info, CloseMatch<'info>>) -> Result<()> {
     let a = &ctx.accounts;
     let m = &a.arena_match;
     require!(m.phase == Phase::Finished, MonomonsError::WrongPhase);
-    require!(!m.ranked || m.rated, MonomonsError::NotRated);
+    require!(!m.ranked || m.rated || Clock::get()?.unix_timestamp > m.rate_by, MonomonsError::NotRated);
     if !m.ranked {
         let Some(escrow) = &a.escrow else {
             return err!(MonomonsError::WrongBattleAccount);

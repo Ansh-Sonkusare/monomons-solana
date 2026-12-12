@@ -74,6 +74,10 @@ impl Ranked {
     }
 
     fn create_season(&mut self, id: u16) {
+        self.create_season_at(id, T0 - DAY, T0 + 56 * DAY);
+    }
+
+    fn create_season_at(&mut self, id: u16, start_ts: i64, end_ts: i64) {
         let admin = self.w.admin.insecure_clone();
         let accounts = accounts::CreateSeason {
             admin: admin.pubkey(),
@@ -82,7 +86,7 @@ impl Ranked {
             leaderboard: pda(&[b"leaderboard", &id.to_le_bytes()]),
             system_program: system_program::ID,
         };
-        self.w.send(&admin, accounts, instruction::CreateSeason { id, start_ts: T0 - DAY, end_ts: T0 + 56 * DAY }).unwrap();
+        self.w.send(&admin, accounts, instruction::CreateSeason { id, start_ts, end_ts }).unwrap();
     }
 
     fn profile(&self, p: &Pubkey) -> RankedProfile {
@@ -116,8 +120,11 @@ impl Ranked {
     }
 
     fn board(&self) -> Vec<(Pubkey, u16)> {
-        let lb: Leaderboard = self.w.fetch(&board_pda());
-        lb.rows.iter().map(|r| (r.player, r.rating)).collect()
+        self.rows().iter().map(|r| (r.player, r.rating)).collect()
+    }
+
+    fn rows(&self) -> Vec<Row> {
+        self.w.fetch::<Leaderboard>(&board_pda()).rows
     }
 
     fn queue(&self, bucket: u8) -> Vec<QEntry> {
@@ -145,7 +152,6 @@ impl Ranked {
             queue: queue_pda(bucket),
             below: queue_pda(bucket.wrapping_sub(1)),
             above: queue_pda(bucket.wrapping_add(1)),
-            leaderboard: board_pda(),
             opponent: opponent.map(|o| profile_pda(&o)),
             arena_match: opponent.map(|_| self.match_key(&p.pubkey())),
             system_program: system_program::ID,
@@ -184,7 +190,6 @@ impl Ranked {
     fn rate(&mut self, key: &Pubkey) -> TransactionResult {
         let m = self.m(key);
         let accounts = accounts::RateMatch {
-            season: season_pda(),
             arena_match: *key,
             profile_0: profile_pda(&m.players[0]),
             profile_1: profile_pda(&m.players[1]),
@@ -200,12 +205,6 @@ impl Ranked {
         let accounts = close_match_accounts(&m, *key);
         let anyone = self.w.wallet();
         self.w.send_remaining(&anyone, &[], accounts, &chars, instruction::CloseMatch {})
-    }
-
-    fn touch(&mut self, p: &Pubkey) -> TransactionResult {
-        let accounts = accounts::TouchProfile { profile: profile_pda(p), leaderboard: board_pda() };
-        let anyone = self.w.wallet();
-        self.w.send(&anyone, accounts, instruction::TouchProfile {})
     }
 
     fn play(&mut self, signer: &Keypair, key: &Pubkey) -> accounts::Play {
@@ -379,7 +378,6 @@ fn a_join_that_reads_three_full_queues_fits_the_heap_and_compute_budget() {
     for bucket in [9, 10, 11] {
         r.fill_queue(bucket, &x.pubkey());
     }
-    r.edit::<Leaderboard>(&board_pda(), |lb| lb.rows = vec![Row { player: Pubkey::new_unique(), rating: 2_000 }; LEADERBOARD_ROWS]);
     let key = r.match_key(&x.pubkey());
     let meta = r.join(&x, &cx, 10).unwrap();
     assert_eq!(r.m(&key).players, [x.pubkey(), y.pubkey()]);
@@ -608,26 +606,27 @@ fn a_played_ranked_match_rates_its_winner_and_the_board_orders_by_rating() {
 #[test]
 fn decay_is_lazy_charged_once_per_week_and_floored() {
     let mut r = Ranked::new();
-    let (p, key) = r.paired();
+    let (p, key, chars) = r.paired_with_chars();
     r.forfeit(&p, &key, 1);
     r.rate(&key).unwrap();
     r.close(&key).unwrap();
     let a = p[0].pubkey();
+    let board = r.board();
     r.edit::<RankedProfile>(&profile_pda(&a), |x| x.rating = 1_760);
-    r.touch(&a).unwrap();
+    r.join(&p[0], &chars[0], 17).unwrap();
     assert_eq!(r.profile(&a).rating, 1_760, "no idle week yet");
-    let mut clock = r.w.svm.get_sysvar::<anchor_lang::prelude::Clock>();
-    clock.unix_timestamp += 3 * 7 * DAY + 1;
-    r.w.svm.set_sysvar(&clock);
-    r.touch(&a).unwrap();
+    r.leave(&p[0], &a, &chars[0], 17).unwrap();
+    set_ts(&mut r, T0 + 3 * 7 * DAY + 1);
+    r.join(&p[0], &chars[0], 17).unwrap();
     assert_eq!(r.profile(&a).rating, 1_710, "two weeks after the first: -50");
-    r.touch(&a).unwrap();
+    r.leave(&p[0], &a, &chars[0], 17).unwrap();
+    r.join(&p[0], &chars[0], 17).unwrap();
     assert_eq!(r.profile(&a).rating, 1_710, "the same weeks are not charged twice");
-    assert_eq!(r.board()[0], (a, 1_710), "decay rewrites the board row");
-    clock.unix_timestamp += 7 * DAY;
-    r.w.svm.set_sysvar(&clock);
-    r.touch(&a).unwrap();
+    r.leave(&p[0], &a, &chars[0], 17).unwrap();
+    set_ts(&mut r, T0 + 4 * 7 * DAY + 1);
+    r.join(&p[0], &chars[0], 17).unwrap();
     assert_eq!(r.profile(&a).rating, 1_700, "floored at 1,700");
+    assert_eq!(r.board(), board, "decay is never written to the board; the payout applies it at end_ts");
 }
 
 #[test]
@@ -653,29 +652,37 @@ fn set_ts(r: &mut Ranked, ts: i64) {
     r.w.svm.set_sysvar(&clock);
 }
 
+const GRACE_END: i64 = T0 + 56 * DAY + 3_600;
+
 #[test]
-fn a_match_that_finishes_after_the_season_grace_is_a_no_contest() {
+fn a_match_finished_inside_the_grace_rates_normally_until_the_grace_ends() {
     let mut r = Ranked::new();
     let (p, key) = r.paired();
-    set_ts(&mut r, T0 + 56 * DAY + 3_601);
+    set_ts(&mut r, GRACE_END);
     r.forfeit(&p, &key, 1);
     r.rate(&key).unwrap();
-    assert_eq!(r.profile(&p[0].pubkey()).rating, 1_000);
+    assert_eq!((r.profile(&p[0].pubkey()).rating, r.profile(&p[1].pubkey()).rating), (1_020, 980));
     let (c, cc) = r.player(BRING);
     assert_error(r.join(&c, &cc, 10), E::SeasonClosed);
 }
 
-/// codex M5: grace was judged when `rate_match` ran, so a loss that finished inside the grace window
-/// moved no rating if nobody rated it until the window closed.
+/// codex H2 (review 2): `rate_match` stayed open forever, so a payout called right after the grace
+/// paid a board that an unrated match would have changed, and rating afterwards could not undo it.
+/// After the grace the board is final: rating is refused, and the match closes unrated.
 #[test]
-fn a_match_that_finishes_inside_the_grace_rates_normally_whenever_it_is_rated() {
+fn after_the_grace_a_match_is_closed_unrated_and_the_board_is_final() {
     let mut r = Ranked::new();
-    let (p, key) = r.paired();
-    set_ts(&mut r, T0 + 56 * DAY + 3_600);
+    let (p, key, chars) = r.paired_with_chars();
+    set_ts(&mut r, T0 + 56 * DAY);
     r.forfeit(&p, &key, 1);
-    set_ts(&mut r, T0 + 60 * DAY);
-    r.rate(&key).unwrap();
-    assert_eq!((r.profile(&p[0].pubkey()).rating, r.profile(&p[1].pubkey()).rating), (1_020, 980));
+    assert_error(r.close(&key), E::NotRated);
+    set_ts(&mut r, GRACE_END + 1);
+    let board = r.board();
+    assert_error(r.rate(&key), E::SeasonFinal);
+    assert_eq!(r.board(), board);
+    assert_eq!(r.profile(&p[0].pubkey()).rating, 1_000);
+    r.close(&key).unwrap();
+    assert!(chars.iter().flatten().all(|c| !r.w.character(c).in_battle), "the brought Characters unlock");
 }
 
 /// opus M1: `create_match` accepted the next ranked nonce, so a player could squat their own next
@@ -713,10 +720,15 @@ fn ranked_match_seeds_differ_across_seasons() {
 // ---------- season rewards ----------
 
 fn pay_rewards(r: &mut Ranked, to: &[Pubkey]) -> TransactionResult {
+    pay_season(r, SEASON, to)
+}
+
+fn pay_season(r: &mut Ranked, id: u16, to: &[Pubkey]) -> TransactionResult {
     let accounts = accounts::PaySeasonRewards {
         config: config_pda(),
-        season: season_pda(),
-        leaderboard: board_pda(),
+        season: pda(&[b"season", &id.to_le_bytes()]),
+        leaderboard: pda(&[b"leaderboard", &id.to_le_bytes()]),
+        next_season: pda(&[b"season", &(id + 1).to_le_bytes()]),
         season_vault: season_vault(),
         token_program: anchor_spl::token::ID,
     };
@@ -728,15 +740,7 @@ fn pay_rewards(r: &mut Ranked, to: &[Pubkey]) -> TransactionResult {
 #[test]
 fn season_rewards_pay_the_leaderboard_by_rank_once() {
     let mut r = Ranked::new();
-    let (p, key) = r.paired();
-    r.forfeit(&p, &key, 1);
-    r.rate(&key).unwrap();
-    for k in &p {
-        r.w.register(k).unwrap();
-    }
-    let funder = r.w.player(0);
-    litesvm_token::Transfer::new(&mut r.w.svm, &funder, &mono_mint(), &season_vault(), 100 * UNIT).send().unwrap();
-    let monos = [ata(&p[0].pubkey(), &mono_mint()), ata(&p[1].pubkey(), &mono_mint())];
+    let (p, monos) = rated_pair_and_funded_vault(&mut r);
 
     assert_error(pay_rewards(&mut r, &monos), E::SeasonNotOver);
     set_ts(&mut r, T0 + 56 * DAY + 3_601);
@@ -746,4 +750,59 @@ fn season_rewards_pay_the_leaderboard_by_rank_once() {
     assert_eq!((r.w.mono(&p[0].pubkey()), r.w.mono(&p[1].pubkey())), (GRANT + 15 * UNIT, GRANT + 10 * UNIT));
     assert_eq!(r.w.season_mono(), 75 * UNIT);
     assert_error(pay_rewards(&mut r, &monos), E::AlreadyPaid);
+}
+
+/// Two rated players registered for MONO, and 100 MONO in the season vault.
+fn rated_pair_and_funded_vault(r: &mut Ranked) -> ([Keypair; 2], [Pubkey; 2]) {
+    let (p, key) = r.paired();
+    r.forfeit(&p, &key, 1);
+    r.rate(&key).unwrap();
+    for k in &p {
+        r.w.register(k).unwrap();
+    }
+    let funder = r.w.player(0);
+    litesvm_token::Transfer::new(&mut r.w.svm, &funder, &mono_mint(), &season_vault(), 100 * UNIT).send().unwrap();
+    let monos = [ata(&p[0].pubkey(), &mono_mint()), ata(&p[1].pubkey(), &mono_mint())];
+    (p, monos)
+}
+
+/// codex H1 (review 2): every season pays from one vault, so an unpaid old season could be paid late
+/// out of later seasons' fees. A season pays only until the next season ends; then its share stays.
+#[test]
+fn an_unpaid_season_can_no_longer_pay_once_the_next_season_ends() {
+    const END: i64 = T0 + 56 * DAY;
+    for (at, pays) in [(END + 7 * DAY - 1, true), (END + 7 * DAY, false)] {
+        let mut r = Ranked::new();
+        let (_, monos) = rated_pair_and_funded_vault(&mut r);
+        r.create_season_at(SEASON + 1, END, END + 7 * DAY);
+        set_ts(&mut r, at);
+        if pays {
+            pay_rewards(&mut r, &monos).unwrap();
+            assert_eq!(r.w.season_mono(), 75 * UNIT);
+        } else {
+            assert_error(pay_rewards(&mut r, &monos), E::SeasonExpired);
+            assert_eq!(r.w.season_mono(), 100 * UNIT, "the share stays in the vault for the next season");
+        }
+    }
+}
+
+/// codex M3 (review 2): the payout trusted stored ratings, and decay landed only on whoever a caller
+/// touched, so a rival could be decayed selectively after the season. The payout decays every row to
+/// `end_ts`, however late it runs.
+#[test]
+fn the_payout_ranks_by_ratings_decayed_to_the_season_end() {
+    const END: i64 = T0 + 56 * DAY;
+    let mut r = Ranked::new();
+    let (p, monos) = rated_pair_and_funded_vault(&mut r);
+    let (idle, active) = (p[0].pubkey(), p[1].pubkey());
+    r.edit::<Leaderboard>(&board_pda(), |lb| {
+        lb.rows = vec![
+            Row { player: idle, rating: 1_800, last_played_ts: END - 21 * DAY - 1 },
+            Row { player: active, rating: 1_790, last_played_ts: END - DAY },
+        ]
+    });
+    set_ts(&mut r, END + 30 * DAY);
+    assert_error(pay_rewards(&mut r, &monos), E::WrongRewardAccount);
+    pay_rewards(&mut r, &[monos[1], monos[0]]).unwrap();
+    assert_eq!((r.w.mono(&active), r.w.mono(&idle)), (GRANT + 15 * UNIT, GRANT + 10 * UNIT), "1,790 beats 1,800 - 50");
 }

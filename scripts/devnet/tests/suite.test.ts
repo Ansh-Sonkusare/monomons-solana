@@ -441,7 +441,7 @@ test("a ranked match pairs two queued players, rates once, and conserves rating"
     const nonce = new BN(1).shln(63).or(new BN(season).shln(40)).or(new BN(me.nonce.toString()));
     return m.joinQueue(bucket, PublicKey.default).accountsStrict({
       player: p.publicKey, season: PDA.season(season), profile: rank(p.publicKey), queue: PDA.queue(season, bucket), below: PDA.queue(season, (bucket + 255) % 256), above: PDA.queue(season, bucket + 1),
-      leaderboard: PDA.leaderboard(season), opponent: opponent && rank(opponent), arenaMatch: opponent && PDA.match(p.publicKey, nonce), systemProgram: TOKEN.systemProgram,
+      opponent: opponent && rank(opponent), arenaMatch: opponent && PDA.match(p.publicKey, nonce), systemProgram: TOKEN.systemProgram,
     }).remainingAccounts(chars((await loanerCards(p.publicKey)).map((c) => c.pk))).instruction();
   };
   await send([await queueIx(A, null)], [A], 1_400_000);
@@ -453,9 +453,9 @@ test("a ranked match pairs two queued players, rates once, and conserves rating"
 
   const done = await playMatch(key, [A, B]);
   assert.equal(done.ranked, true);
-  const rated = await eventsOf(await send([await m.rateMatch().accountsStrict({ season: PDA.season(season), arenaMatch: key, profile0: rank(done.players[0]), profile1: rank(done.players[1]), leaderboard: PDA.leaderboard(season) }).instruction()], [admin], 600_000), "MatchRated");
+  const rated = await eventsOf(await send([await m.rateMatch().accountsStrict({ arenaMatch: key, profile0: rank(done.players[0]), profile1: rank(done.players[1]), leaderboard: PDA.leaderboard(season) }).instruction()], [admin], 600_000), "MatchRated");
   assert.equal(rated.length, 1);
-  await fails(send([await m.rateMatch().accountsStrict({ season: PDA.season(season), arenaMatch: key, profile0: rank(done.players[0]), profile1: rank(done.players[1]), leaderboard: PDA.leaderboard(season) }).instruction()], [admin]), "AlreadyRated");
+  await fails(send([await m.rateMatch().accountsStrict({ arenaMatch: key, profile0: rank(done.players[0]), profile1: rank(done.players[1]), leaderboard: PDA.leaderboard(season) }).instruction()], [admin]), "AlreadyRated");
   await send([await m.closeMatch().accountsStrict({ arenaMatch: key, payer: done.payer, config: PDA.config, monoMint: PDA.monoMint, seasonVault: PDA.seasonVault, escrow: null, mono0: null, mono1: null, tokenProgram: TOKEN.tokenProgram })
     .remainingAccounts(chars(bringOf(done))).instruction()], [admin], 800_000);
 

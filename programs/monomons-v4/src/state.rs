@@ -337,13 +337,15 @@ pub struct Match {
     pub rated: bool,
     /// Paid the rent; `close_match` and `cancel_match` return it here.
     pub payer: Pubkey,
-    /// Unix time the match finished. Ranked grace is judged by it, not by when `rate_match` runs.
-    pub finished_ts: i64,
+    /// Ranked: the season's `end_ts + SEASON_GRACE`. `rate_match` is refused after it, and `close_match`
+    /// then closes the match unrated, so the board is final once the grace ends.
+    pub rate_by: i64,
 }
 
 // ---------- Ranked (docs/DESIGN-v4-arena.md section 2) ----------
 
-/// ["season", id u16 LE]. Matches pair before `end_ts`; a match that finishes by `end_ts + SEASON_GRACE` rates normally.
+/// ["season", id u16 LE]. Matches pair before `end_ts` and rate until `end_ts + SEASON_GRACE`; then the
+/// board is final. Seasons are created with consecutive ids, one after another.
 #[account]
 #[derive(InitSpace)]
 pub struct Season {
@@ -424,8 +426,8 @@ pub struct QEntry {
     pub bring_len: u8,
 }
 
-/// The most a join can hold on the 32 KB heap with three full queues and a full leaderboard
-/// (`a_join_that_reads_three_full_queues_fits_the_heap_and_compute_budget`); 12 runs out.
+/// A join reads three full queues on the 32 KB heap
+/// (`a_join_that_reads_three_full_queues_fits_the_heap_and_compute_budget`).
 pub const QUEUE_SLOTS: usize = 10;
 
 /// ["queue", season u16 LE, bucket u8], bucket = min(rating / 100, 24). Vecs keep the entries on the
@@ -443,13 +445,16 @@ pub struct Queue {
 #[derive(AnchorSerialize, AnchorDeserialize, Clone, Copy, PartialEq, Eq, Debug, Default, InitSpace)]
 pub struct Row {
     pub player: Pubkey,
+    /// The rating after the player's last rated game. Decay since then is `rating::decay(rating, t -
+    /// last_played_ts)`, so standings at any cutoff follow from the row alone.
     pub rating: u16,
+    pub last_played_ts: i64,
 }
 
 pub const LEADERBOARD_ROWS: usize = 100;
 
-/// ["leaderboard", season u16 LE]. Top `LEADERBOARD_ROWS` by rating, highest first, rewritten on every
-/// rating change (`rate_match`, decay).
+/// ["leaderboard", season u16 LE]. Top `LEADERBOARD_ROWS` by rating, highest first, written only by
+/// `rate_match`. Decay is not written here: `pay_season_rewards` applies it at the season's `end_ts`.
 #[account]
 #[derive(InitSpace)]
 pub struct Leaderboard {

@@ -108,7 +108,7 @@ export type Rated = { before: number[]; after: number[]; delta: number[]; repeat
 export async function settleRanked(w: Wallet, a: Arena): Promise<Rated | null> {
   let rated: Rated | null = null;
   if (!a.rated) {
-    const sig = await send(w, [await m.rateMatch().accountsStrict({ season: PDA.season(a.season), arenaMatch: a.pk, profile0: PDA.rank(a.season, a.players[0]), profile1: PDA.rank(a.season, a.players[1]), leaderboard: PDA.leaderboard(a.season) }).instruction()], [], 600_000);
+    const sig = await send(w, [await m.rateMatch().accountsStrict({ arenaMatch: a.pk, profile0: PDA.rank(a.season, a.players[0]), profile1: PDA.rank(a.season, a.players[1]), leaderboard: PDA.leaderboard(a.season) }).instruction()], [], 600_000);
     const tx = await connection.getTransaction(sig, { commitment: "confirmed", maxSupportedTransactionVersion: 0 });
     const events = new BorshEventCoder(idl as any);
     for (const l of tx?.meta?.logMessages ?? []) {
@@ -150,7 +150,7 @@ export async function joinQueue(w: Wallet, s: Snapshot, bring: Character[]) {
   const opp = partner({ player: w.publicKey, sinceSlot: slot, recent: p.recent }, [pool(bucket), pool((bucket + 255) % 256), pool(bucket + 1)], slot);
   const ix = await m.joinQueue(bucket, PublicKey.default).accountsStrict({
     player: w.publicKey, season: PDA.season(season.id), profile: p.pk, queue: PDA.queue(season.id, bucket), below: PDA.queue(season.id, (bucket + 255) % 256), above: PDA.queue(season.id, bucket + 1),
-    leaderboard: PDA.leaderboard(season.id), opponent: opp ? PDA.rank(season.id, opp.player) : null, arenaMatch: opp ? PDA.match(w.publicKey, matchNonce(season.id, p.nonce)) : null, systemProgram: SystemProgram.programId,
+    opponent: opp ? PDA.rank(season.id, opp.player) : null, arenaMatch: opp ? PDA.match(w.publicKey, matchNonce(season.id, p.nonce)) : null, systemProgram: SystemProgram.programId,
   }).remainingAccounts(chars(bring.map((c) => c.pk))).instruction();
   await send(w, [ix], [], 1_400_000);
   return !!opp;

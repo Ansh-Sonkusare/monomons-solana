@@ -187,8 +187,8 @@ pub fn delta(me: u16, opp: u16, score_bps: u16 /* 10_000 win, 5_000 draw, 0 loss
 - Tiers are derived, never stored: Bronze < 1,100, Silver 1,100–1,299, Gold 1,300–1,499, Platinum 1,500–1,699, Diamond 1,700–1,899, Master ≥ 1,900. Each 200-point tier has 4 divisions of 50 (IV to I). Bronze is split at 950/1,000/1,050.
 - **Repeat-opponent rule.** If the opponent is in either player's `recent[10]` (their last 10 opponents), the game counts but K = 0. This blunts win-trading.
 - **Provisional opponents.** When exactly one side is provisional, a result that would raise the established side's rating is a no-contest (K = 0 for both). The provisional side can still take rating from the established one. Free new accounts can't feed an established account. Any other result rates both sides at the established player's K (20), so one zero-sum delta moves both ratings and the established player never risks a provisional K of 40.
-- **Season end.** Matches must form before `end_ts` and finish within a 1-hour grace window. After it, `claim_timeout` settles an unfinished ranked match as a no-contest with no rating change, so nobody can freeze a rating by stalling past the season boundary.
-- **Decay.** At ≥ 1,700, each full idle week after 7 days costs 25, floored at 1,700. It's applied lazily, at the next `join_queue` or by anyone calling `touch_profile` (needed before the leaderboard snapshot and season claims).
+- **Season end.** Matches must form before `end_ts`, and `rate_match` is accepted until the 1-hour grace window ends. After it, rating is refused and `close_match` closes the match unrated, so the board is final from the grace end and a payout can't run ahead of a pending rating.
+- **Decay.** At ≥ 1,700, each full idle week after 7 days costs 25, floored at 1,700. It's applied lazily to the profile at the next `join_queue`. Leaderboard rows keep the rating and time of the last rated game, and `pay_season_rewards` decays every row to the season's `end_ts`, so nobody can reorder the payout by choosing whom to decay or when.
 
 ### Accounts
 ```rust
@@ -220,7 +220,6 @@ pub struct QEntry { pub player: Pubkey, pub session: Pubkey, pub rating: u16, pu
 | `join_queue(session)` + own bucket + one neighbour bucket | Player | Applies decay. Pairs with the oldest eligible entry (not in `recent`) in its own bucket, or in the neighbour bucket if that entry has waited > 600 slots (~4 min). On a pair, it inits the `Match` (Ranked, PickCommit) seeded by the joiner's nonce. Otherwise it appends itself. Entries expire after 1,500 slots. |
 | `leave_queue` | Player | |
 | settle (inside the final `reveal_turn` / `claim_timeout`) | n/a | Updates both profiles, `recent`, the leaderboard and pass XP (section 4), then closes the match to its payer |
-| `touch_profile` | anyone | Applies decay |
 | `claim_season_reward` | Player | After `end_ts`, before `claim_until_ts`. Needs `games ≥ 50` and `fresh_games ≥ 30`. Inits the badge and pays `rewards[tier].mono` from the season vault (fails cleanly if the vault is short; it never mints) |
 
 ### Matchmaking: an on-chain queue, no server
