@@ -1,0 +1,51 @@
+bigint: Failed to load bindings, pure JS will be used (try npm run rebuild?)
+cluster http://127.0.0.1:9910 program JAQCdpdYMFwXgSZGAmd52986gNteKSPVzJGg5JuxMcsu admin BcSWP6Ex4mJPGSsJW6QLFzQhwKtTQzqsKDb4dk9krs1n
+[setup] initialized with USDC mint 8dtVVgRSNskypLcxHPvS2kceCCJ2uNmfCdmJZEogEeZQ
+[setup] USDC mint 8dtVVgRSNskypLcxHPvS2kceCCJ2uNmfCdmJZEogEeZQ treasury 5W1S4pDjwHYjkcuKBgJsyjmdW5wZy8Wn7c2M62ZcVjAT
+[setup] heroes 16
+[setup] banner 1
+[setup] banner 2
+[setup] enemies 7
+[setup] fuse reward 9, 28, 280
+[setup] loaners 301, 302, 305
+[setup] season 1
+[setup] done
+bigint: Failed to load bindings, pure JS will be used (try npm run rebuild?)
+cluster http://127.0.0.1:9910
+program JAQCdpdYMFwXgSZGAmd52986gNteKSPVzJGg5JuxMcsu
+burners A CJXQncmZVmcQ9CEbYYBsH4DQqVhqRmWyShusHZrWSpwB B 3UP3WLsfuCqYD2bpcyEMFf2nXaqKnZys8Hq9irMwT26G
+✔ config holds the locked economy numbers (0.5955ms)
+✔ heroes, both banners and the PvE enemies are seeded (10.4195ms)
+✔ initialize a second time is refused and the config is unchanged (18.201542ms)
+✔ a non-admin cannot create a hero (545.926958ms)
+✔ register creates the player record and lends the three loaner heroes (1686.605792ms)
+✔ register twice fails and grants nothing (5.482875ms)
+✔ buy_mono swaps USDC for MONO at 0.10 USDC each and pays the treasury (2200.5885ms)
+✔ buy_mono without enough USDC fails with NotEnoughUsdc (3.236958ms)
+✔ summon x1 burns the price and reveals one numbered hero (6188.028833ms)
+✔ summon x10 is revealed by another wallet and the heroes still go to the puller (6154.398ms)
+✔ a second pull while one is unrevealed is refused with PullInFlight (6239.960417ms)
+✔ pull with a count other than 1 or 10 fails with BadPullCount (4.305625ms)
+✔ claim_missions pays 200 Stardust once per 30-day period (541.967ms)
+✔ a Stardust summon works on the soft banner and is refused on the premium banner (6237.912417ms)
+✔ the collection holds enough duplicates (summons more if the draw was unlucky) (4.455ms)
+✔ a loaner cannot be listed (5.621167ms)
+✔ list, cancel and relist a hero in MONO (1684.9575ms)
+✔ buy refuses a changed price and the seller's own listing (6.921208ms)
+✔ buy moves the hero and splits 50 MONO into 47.5 to the seller and 2.5 to the season vault (562.469ms)
+✔ ascend refuses two different heroes and merges a duplicate into its main (559.612041ms)
+✔ fuse burns a duplicate for shards and never pays MONO (564.272708ms)
+✔ a PvE battle commits a move, resolves from SlotHashes and pays Stardust on a win (371624.150875ms)
+  direct match: winner 0, 60 turns, transcript b3f18a84a312c33a
+✔ a staked direct 3v3 match runs by commit-reveal to a settlement that pays the winner and splits the rake 60/40 (71183.994792ms)
+  ranked match: winner 1, ratings A 1020 B 980
+✔ a ranked match pairs two queued players, rates once, and conserves rating (73207.22975ms)
+✔ the burners return their SOL to the admin (1149.593833ms)
+ℹ tests 25
+ℹ suites 0
+ℹ pass 25
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 551380.966333

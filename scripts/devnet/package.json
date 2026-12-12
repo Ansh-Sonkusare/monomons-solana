@@ -1,20 +1,21 @@
 {
-  "name": "monomons-devnet",
+  "name": "monomons-v4-devnet",
   "private": true,
   "type": "module",
   "scripts": {
-    "setup": "tsx setup.ts",
-    "play": "tsx play.ts"
+    "setup": "NODE_PATH=$PWD/node_modules tsx setup.ts",
+    "test": "NODE_PATH=$PWD/node_modules node --import tsx --test --test-reporter=spec tests/suite.test.ts"
   },
   "dependencies": {
     "@coral-xyz/anchor": "^0.32.1",
     "@solana/spl-token": "^0.4.15",
     "@solana/web3.js": "^1.99.0",
-    "@switchboard-xyz/on-demand": "^3.10.6",
-    "tsx": "^4.23.15",
-    "typescript": "^5.9.3"
+    "bn.js": "^5.2.5"
   },
   "devDependencies": {
-    "@types/node": "^26.6.12"
+    "@types/bn.js": "^5.2.0",
+    "@types/node": "^26.6.12",
+    "tsx": "^4.23.15",
+    "typescript": "^5.9.3"
   }
 }
