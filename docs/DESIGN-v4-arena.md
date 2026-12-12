@@ -185,7 +185,7 @@ pub fn delta(me: u16, opp: u16, score_bps: u16 /* 10_000 win, 5_000 draw, 0 loss
 ```
 - Start at 1,000. Season soft reset: `1000 + (old − 1000) / 2`.
 - Tiers are derived, never stored: Bronze < 1,100, Silver 1,100–1,299, Gold 1,300–1,499, Platinum 1,500–1,699, Diamond 1,700–1,899, Master ≥ 1,900. Each 200-point tier has 4 divisions of 50 (IV to I). Bronze is split at 950/1,000/1,050.
-- **Repeat-opponent rule.** If the opponent is in either player's `recent[5]`, the game counts but K = 0. This blunts win-trading.
+- **Repeat-opponent rule.** If the opponent is in either player's `recent[10]` (their last 10 opponents), the game counts but K = 0. This blunts win-trading.
 - **Season end.** Matches must form before `end_ts` and finish within a 1-hour grace window. After it, `claim_timeout` settles an unfinished ranked match as a no-contest with no rating change, so nobody can freeze a rating by stalling past the season boundary.
 - **Decay.** At ≥ 1,700, each full idle week after 7 days costs 25, floored at 1,700. It's applied lazily, at the next `join_queue` or by anyone calling `touch_profile` (needed before the leaderboard snapshot and season claims).
 

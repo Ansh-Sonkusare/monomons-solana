@@ -301,7 +301,7 @@ pub struct Season {
     pub bump: u8,
 }
 
-pub const RECENT: usize = 5;
+pub const RECENT: usize = 10;
 
 /// ["rank", season u16 LE, player]. Tier and provisional status are derived from `rating` and `games`.
 #[account]

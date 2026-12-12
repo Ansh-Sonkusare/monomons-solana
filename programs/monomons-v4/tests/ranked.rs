@@ -239,6 +239,17 @@ impl Ranked {
         ([b, a], key, [cb, ca])
     }
 
+    /// `p` and `q` join, pair and time out together: a rated draw that moves no rating.
+    fn draw(&mut self, (p, cp): &(Keypair, Vec<Pubkey>), (q, cq): &(Keypair, Vec<Pubkey>)) {
+        self.join(p, cp, 10).unwrap();
+        let key = self.match_key(&q.pubkey());
+        self.join(q, cq, 10).unwrap();
+        self.w.warp(FREE_SLOTS + u64::from(BANK_SLOTS) + 1);
+        self.claim(&key).unwrap();
+        self.rate(&key).unwrap();
+        self.close(&key).unwrap();
+    }
+
     /// Side `loser` never commits its pick; the other side wins on the clock.
     fn forfeit(&mut self, p: &[Keypair; 2], key: &Pubkey, loser: usize) {
         let pick = Pick { ban: 0, picks: [0, 1, 2], reserve: None };
@@ -444,6 +455,27 @@ fn a_repeat_opponent_counts_the_game_but_moves_no_rating() {
     let (a, b) = (r.profile(&p[0].pubkey()), r.profile(&p[1].pubkey()));
     assert_eq!((a.rating, b.rating), (1_000, 1_000));
     assert_eq!((a.games, a.wins, a.fresh_games, b.games, b.fresh_games), (1, 1, 0, 1, 0));
+}
+
+/// opus L2: free accounts rotating around a 5-game repeat window could feed one account wins. Two
+/// players who met 6 games ago are still repeat opponents.
+#[test]
+fn players_who_met_within_their_last_ten_games_are_not_paired_again() {
+    let mut r = Ranked::new();
+    let a = r.player(BRING);
+    let b = r.player(BRING_B);
+    r.draw(&a, &b);
+    for _ in 0..5 {
+        let x = r.player(BRING);
+        r.draw(&a, &x);
+        let y = r.player(BRING_B);
+        r.draw(&b, &y);
+    }
+    assert_eq!(r.profile(&a.0.pubkey()).games, 6);
+    r.join(&a.0, &a.1, 10).unwrap();
+    r.join(&b.0, &b.1, 10).unwrap();
+    let pb = r.profile(&b.0.pubkey());
+    assert_eq!((pb.queued, pb.active_match), (true, None), "b waits instead of meeting a again");
 }
 
 #[test]
