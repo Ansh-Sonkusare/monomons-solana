@@ -11,3 +11,5 @@ target/
 # localnet seed keys and demo wallets (worthless, regenerated)
 /scripts/localnet/.keys/
 /app/public/demo-player.json
+.vercel
+.env*

@@ -2,7 +2,7 @@
 
 Brand: @monomons on X, site monomons.fun. Voice: casual (lowercase, plain, no emojis). Every post is under 280 chars (a link counts as 23).
 Art: `marketing/art/` (promo), `app/public/heroes/` (hero cards), `docs/screenshots/` (real app).
-Fill `<link>` with the devnet app URL once it's hosted (monomons.fun if the owner points it at the app).
+Devnet app: https://monomons-rho.vercel.app (swap in monomons.fun if the owner points it at the app).
 
 ## 1. launch thread (post on devnet day)
 
@@ -36,7 +36,7 @@ new players get 3 loaner heroes so you can play day one without paying anything
 6/
 210+ program tests, deployed to devnet, test suite passes there too
 
-built for @solanaturbine capstone. try it: <link>
+built for @solanaturbine capstone. try it: https://monomons-rho.vercel.app
 
 ## 2. single posts (one a day in launch week)
 
@@ -88,7 +88,7 @@ added a first steps checklist that ticks off from onchain state. lose your first
 **cta (end of week)** [key-art.png]
 monomons is live on devnet. connect a wallet, grab test usdc from the button, summon your first hero
 
-<link>
+https://monomons-rho.vercel.app
 
 ## 3. short replies / quote-tweet lines
 

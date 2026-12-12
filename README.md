@@ -1,5 +1,7 @@
 # Monomons
 
+Play on devnet: https://monomons-rho.vercel.app
+
 Monomons is a hero-collecting game on Solana where players own what they pull. Every banner is a deck with a fixed supply per hero, a pull draws from the cards left in that deck, and a hero changes hands only through the program's own market. Heroes fight in on-chain 3v3 matches that use commit-reveal moves, and a ranked ladder rates the results with integer Elo.
 
 This is version 4, the final build for the Turbin3 Q4 2026 Builders Cohort capstone (Collectibles track). Version 3 was the Assignment 2 program and stays on its own branch.

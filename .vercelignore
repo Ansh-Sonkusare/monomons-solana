@@ -1,0 +1,15 @@
+# Upload only what the app build reads: app/, the IDL and the public devnet USDC faucet key.
+/*
+!/app
+!/idl
+!/keys
+!/vercel.json
+/keys/*
+!/keys/devnet
+/keys/devnet/*
+!/keys/devnet/usdc-faucet.json
+/app/node_modules
+/app/dist
+/app/e2e
+/app/.env.local
+/app/public/demo-player.json
