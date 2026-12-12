@@ -279,8 +279,8 @@ function Stage({ a, s, mySide, settle }: { a: Arena; s: Snapshot; mySide: 0 | 1;
       </div>
 
       <div className="arena">
-        <div className={`duelist me${!committed && !finished ? " active" : ""}`}><Sigil color="#8fe8c0" /><HeroArt id={mySnap.heroId} size={230} stars={s.heroes.get(mySnap.heroId)?.stars ?? 3} /></div>
-        <div className={`duelist foe${a.committed[foeSide] ? "" : " active"}`}><Sigil color="#ff6a52" /><HeroArt id={foeSnap.heroId} size={230} stars={s.heroes.get(foeSnap.heroId)?.stars ?? 3} /></div>
+        <div className={`duelist me${!committed && !finished ? " active" : ""}${meDown ? " down" : ""}`}><Sigil color="#8fe8c0" /><HeroArt id={mySnap.heroId} size={230} stars={s.heroes.get(mySnap.heroId)?.stars ?? 3} /></div>
+        <div className={`duelist foe${a.committed[foeSide] ? "" : " active"}${foeDown ? " down" : ""}`}><Sigil color="#ff6a52" /><HeroArt id={foeSnap.heroId} size={230} stars={s.heroes.get(foeSnap.heroId)?.stars ?? 3} /></div>
       </div>
 
       {bench(mySide, true)}{bench(foeSide, false)}
