@@ -2,7 +2,7 @@
 import { AnchorProvider, Program, type Idl } from "@coral-xyz/anchor";
 import BN from "bn.js";
 import { LAMPORTS_PER_SOL, PublicKey } from "@solana/web3.js";
-import { UNIT, ata, connection } from "./chain";
+import { UNIT, ata, connection, short } from "./chain";
 import idl from "../../idl/monomons-v4.json";
 
 const readOnly = { publicKey: PublicKey.default, signTransaction: async <T,>(t: T) => t, signAllTransactions: async <T,>(t: T) => t };
@@ -33,6 +33,8 @@ export const PDA = {
   leaderboard: (id: number) => pda(s("leaderboard"), u16(id)),
   rank: (id: number, w: PublicKey) => pda(s("rank"), u16(id), w.toBuffer()),
   queue: (id: number, bucket: number) => pda(s("queue"), u16(id), Uint8Array.of(bucket)),
+  username: (name: string) => pda(s("username"), s(name.toLowerCase())),
+  nameOf: (w: PublicKey) => pda(s("name_of"), w.toBuffer()),
   match: (creator: PublicKey, nonce: BN) => pda(s("match"), creator.toBuffer(), nonce.toArrayLike(Buffer, "le", 8)),
 };
 export const SLOT_HASHES = new PublicKey("SysvarS1otHashes111111111111111111111111111");
@@ -167,7 +169,11 @@ export type Snapshot = {
   slot: number; config: Config | null; heroes: Map<number, Hero>; banners: Summonable[];
   characters: Map<string, Character>; mine: Character[]; listings: Listing[]; enemies: Enemy[]; battles: Battle[];
   registered: boolean; player: PlayerRec | null; sol: number; mono: number; usdc: number;
+  /** Claimed names by wallet (base58). */
+  names: Map<string, string>;
 };
+/** A player's claimed name, else their short address. */
+export const who = (s: Snapshot | null | undefined, k: PublicKey) => s?.names.get(k.toBase58()) ?? short(k);
 /** The banner a character was minted on, for its deck supply. */
 export const bannerOf = (s: Snapshot, c: Character) => s.banners.find((b) => b.banner.pk.equals(c.banner))?.banner;
 
@@ -189,9 +195,9 @@ async function loadBanner(id: number, me: PublicKey | null): Promise<Summonable 
 /** Everything the screens read, in one pass. The program's accounts are few enough locally and on devnet to fetch whole. */
 export async function load(me: PublicKey | null): Promise<Snapshot> {
   const configRaw = await acc.config.fetchNullable(PDA.config);
-  const [slot, heroesRaw, banners, charsRaw, listingsRaw, enemiesRaw, battlesRaw, matchesRaw, seasonsRaw, queuesRaw] = await Promise.all([
+  const [slot, heroesRaw, banners, charsRaw, listingsRaw, enemiesRaw, battlesRaw, matchesRaw, seasonsRaw, queuesRaw, namesRaw] = await Promise.all([
     connection.getSlot(), acc.heroDef.all(), Promise.all([BANNER_ID, PREMIUM_ID].map((id) => loadBanner(id, me))), acc.character.all(), acc.listing.all(), acc.enemy.all(), acc.battle.all(),
-    acc.match.all(), acc.season.all(), acc.queue.all(),
+    acc.match.all(), acc.season.all(), acc.queue.all(), acc.username.all(),
   ]);
   const now = Date.now() / 1000;
   const seasons: Season[] = seasonsRaw.map(({ account: a }: any) => ({ id: a.id, startTs: Number(a.startTs), endTs: Number(a.endTs) })).sort((a: Season, b: Season) => b.id - a.id);
@@ -216,6 +222,7 @@ export async function load(me: PublicKey | null): Promise<Snapshot> {
     registered: false, player: null, sol: 0, mono: 0, usdc: 0,
     matches: matchesRaw.map(toArena), season, profile: profileRaw && season && me ? toProfile(PDA.rank(season.id, me), profileRaw) : null,
     board: boardRaw ? boardRaw.rows.map((r: any) => ({ player: r.player, rating: r.rating })) : [], queues: queuesRaw.map(toQueue),
+    names: new Map(namesRaw.map(({ account: a }: any) => [a.owner.toBase58(), a.name])),
   };
   if (me) {
     const [player, sol, mono, usdc] = await Promise.all([

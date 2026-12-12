@@ -20,6 +20,24 @@ export async function register(w: Wallet, s: Snapshot) {
   return send(w, [ix]);
 }
 
+/** The program's naming rules, so the Wallet card can explain a refusal before sending. */
+const RESERVED = ["admin", "monomons", "mod", "moderator", "support", "system", "official", "staff", "team", "root"];
+export function nameProblem(name: string): string | null {
+  if (!/^[A-Za-z0-9_]{3,16}$/.test(name)) return "3 to 16 letters, digits or _";
+  if (name.startsWith("_") || name.endsWith("_")) return "Can't start or end with _";
+  if (RESERVED.includes(name.toLowerCase())) return "Reserved";
+  return null;
+}
+
+/** The wallet's own signature on this transaction is the proof it owns the name. */
+export async function claimUsername(w: Wallet, name: string) {
+  return send(w, [await m.claimUsername(name).accountsStrict({ owner: w.publicKey, playerRecord: PDA.player(w.publicKey), username: PDA.username(name), nameOf: PDA.nameOf(w.publicKey), systemProgram: TOKEN.systemProgram }).instruction()]);
+}
+
+export async function releaseUsername(w: Wallet, name: string) {
+  return send(w, [await m.releaseUsername().accountsStrict({ owner: w.publicKey, nameOf: PDA.nameOf(w.publicKey), username: PDA.username(name) }).instruction()]);
+}
+
 type Stage = (msg: string) => void;
 const acc = program.account as Record<string, any>;
 

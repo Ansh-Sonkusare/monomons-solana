@@ -2,11 +2,10 @@ import { useEffect, useRef, useState } from "react";
 import { PublicKey } from "@solana/web3.js";
 import { useApp, NeedWallet } from "../App";
 import { MOVES, acceptChallenge, cancelChallenge, claimTimeout, createChallenge, pveRound, resolvePve, startPve, takeTurn, type Finished, type MoveName } from "../actions";
-import { short } from "../chain";
 import { HeroArt } from "../HeroCard";
 import { abilityText, describeEffect, heroMeta, rarityClass } from "../heroes";
 import { Backdrop, EMBERS, Sigil } from "./stage";
-import { MAX_TURNS, period, type Battle, type Character, type Duel, type Enemy, type Hero, type Side, type Snapshot } from "../v4";
+import { MAX_TURNS, period, who, type Battle, type Character, type Duel, type Enemy, type Hero, type Side, type Snapshot } from "../v4";
 import "./arena.css";
 
 const nameOf = (id: number) => heroMeta(id).name;
@@ -84,7 +83,7 @@ function PvpPanel({ fighter, myOpen }: { fighter: Character | null; myOpen: Batt
       </button>
       {myOpen.map((b) => (
         <div className="ar-line" key={b.pk.toBase58()}>
-          <span>Your challenge · <span className="num">{b.wager}</span> MONO{b.target ? ` · for ${short(b.target)}` : ""}</span>
+          <span>Your challenge · <span className="num">{b.wager}</span> MONO{b.target ? ` · for ${who(snap, b.target)}` : ""}</span>
           <button className="gx-btn danger sm" disabled={busy} onClick={() => run("Cancel challenge", () => cancelChallenge(w!, b))}>Cancel</button>
         </div>
       ))}
@@ -93,7 +92,7 @@ function PvpPanel({ fighter, myOpen }: { fighter: Character | null; myOpen: Batt
         const c = snap!.characters.get(b.challengerChar.toBase58());
         return (
           <div className="ar-line" key={b.pk.toBase58()}>
-            <span>{c ? heroMeta(c.heroId).name : "Hero"} <span className="num dim">{short(b.challenger)}</span> · <span className="num">{b.wager}</span> MONO</span>
+            <span>{c ? heroMeta(c.heroId).name : "Hero"} <span className="num dim">{who(snap, b.challenger)}</span> · <span className="num">{b.wager}</span> MONO</span>
             <button className="gx-btn ghost sm" disabled={busy || !fighter || b.wager > snap!.mono} onClick={() => run("Accept challenge", () => acceptChallenge(w!, snap!, b, fighter!))}>Accept</button>
           </div>
         );
@@ -262,7 +261,7 @@ function BattleStage({ b, onFinish }: { b: Battle; onFinish: (f: Finished) => vo
       </div>
 
       <div className="boss">
-        <div className="boss-name">{foeName} {!pve && <span className="boss-tag num">{short(mySide === 0 ? b.opponent : b.challenger)}</span>}</div>
+        <div className="boss-name">{foeName} {!pve && <span className="boss-tag num">{who(snap, mySide === 0 ? b.opponent : b.challenger)}</span>}</div>
         <div className="bossbar"><div style={{ width: pct(foe.hp, foeMax) }} />{foe.shield > 0 && <i className="shield" style={{ width: pct(foe.shield, foeMax) }} />}<span className="num">{foe.hp} / {foeMax}{foe.shield > 0 ? ` · shield ${foe.shield}` : ""}</span></div>
         <div className="energy foe" title={`Energy ${foe.energy}`}><div style={{ width: `${foe.energy}%` }} /></div>
         <Chips s={foe} />

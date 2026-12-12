@@ -1,7 +1,6 @@
 import { useApp, NeedWallet } from "../App";
 import { createProfile, joinQueue, leaveQueue } from "../arena3";
-import { short } from "../chain";
-import { PROVISIONAL_GAMES, TIERS, bucketOf, tierOf, type Snapshot } from "../v4";
+import { PROVISIONAL_GAMES, TIERS, bucketOf, tierOf, who, type Snapshot } from "../v4";
 import { BringPicker, useBring } from "./bring";
 import "./ranked.css";
 
@@ -82,7 +81,7 @@ export default function RankedScreen() {
             <tbody>
               {rows.slice(0, 25).map((r, i) => {
                 const t = tierOf(r.rating), you = !!me && r.player.equals(me);
-                return <tr key={r.player.toBase58()} className={you ? "you" : ""} data-you={you}><td className="num">{i + 1}</td><td className="num">{short(r.player)}{you ? " (you)" : ""}</td><td><Emblem tier={t} size={24} /> {t}</td><td className="r num">{r.rating}</td></tr>;
+                return <tr key={r.player.toBase58()} className={you ? "you" : ""} data-you={you}><td className="num">{i + 1}</td><td className="num">{who(snap, r.player)}{you ? " (you)" : ""}</td><td><Emblem tier={t} size={24} /> {t}</td><td className="r num">{r.rating}</td></tr>;
               })}
             </tbody>
           </table>

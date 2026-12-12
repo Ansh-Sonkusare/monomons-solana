@@ -385,6 +385,27 @@ passed.push(`Ratings after the match: demo ${ra}, rival ${rb}`);
 await a.locator('[data-ladder] tr[data-you="true"]').waitFor({ timeout: 20_000 });
 await shot(a, "24-ladder-demo"); await shot(b, "25-ladder-rival");
 
+// ---------- usernames ----------
+await tab(a, "Wallet"); await tab(b, "Wallet");
+await a.getByLabel("Name", { exact: true }).fill("Admin");
+await a.locator('[data-name-status="bad"]').getByText("Reserved").waitFor();
+await a.getByLabel("Name", { exact: true }).fill("DemoHero");
+await a.locator('[data-name-status="available"]').waitFor({ timeout: 15_000 });
+await shot(a, "24b-name-available");
+await act(a, a.getByRole("button", { name: "Claim name" }), "Claim name");
+await a.locator("[data-my-name]").getByText("DemoHero").waitFor({ timeout: 20_000 });
+if (!(await conn.getAccountInfo(pda("username", "demohero")))) throw new Error("the username PDA was not created");
+passed.push("Username: demo claimed DemoHero; the lowercase PDA exists on-chain");
+await shot(a, "24c-name-claimed");
+await b.getByLabel("Name", { exact: true }).fill("demohero");
+await b.locator('[data-name-status="taken"]').waitFor({ timeout: 15_000 });
+passed.push("Username: rival sees demohero as taken (case-insensitive)");
+await tab(a, "Ranked"); await tab(b, "Ranked");
+await a.locator('[data-ladder] tr[data-you="true"]').getByText("DemoHero (you)").waitFor({ timeout: 20_000 });
+await b.locator('[data-ladder] tr[data-you="false"]').getByText("DemoHero").waitFor({ timeout: 20_000 });
+passed.push("Username: the ladder shows DemoHero instead of demo's address, for both players");
+await shot(a, "24d-ladder-name-demo"); await shot(b, "24e-ladder-name-rival");
+
 // ---------- timeout claim: rival joins a match and never answers ----------
 await a.getByRole("button", { name: "Dismiss" }).first().click().catch(() => {});
 await tab(a, "Match"); await tab(b, "Match");

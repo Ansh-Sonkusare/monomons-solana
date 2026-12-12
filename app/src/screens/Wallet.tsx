@@ -1,7 +1,8 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useApp, NeedWallet } from "../App";
-import { airdrop, buyMono, register } from "../actions";
-import { short } from "../chain";
+import { airdrop, buyMono, claimUsername, nameProblem, register, releaseUsername } from "../actions";
+import { connection, short, type Wallet } from "../chain";
+import { PDA, type Snapshot } from "../v4";
 import { MonoIcon, Panel } from "../ui";
 
 export default function WalletScreen() {
@@ -37,6 +38,7 @@ export default function WalletScreen() {
             </>
           )}
         </Panel>
+        {snap?.registered && <NameCard w={w} snap={snap} />}
       </div>
       <Panel title="MONO shop">
         <label className="label" htmlFor="amt">Amount</label>
@@ -50,5 +52,40 @@ export default function WalletScreen() {
         </button>
       </Panel>
     </div>
+  );
+}
+
+type Availability = "checking" | "available" | "taken";
+
+/** Claim one unique name for this wallet. Availability is the name's PDA: it exists once someone holds it. */
+function NameCard({ w, snap }: { w: Wallet; snap: Snapshot }) {
+  const { busy, run } = useApp();
+  const mine = snap.names.get(w.publicKey.toBase58());
+  const [name, setName] = useState("");
+  const [state, setState] = useState<Availability>("checking");
+  const problem = name ? nameProblem(name) : null;
+  useEffect(() => {
+    if (!name || problem) return;
+    setState("checking");
+    let live = true;
+    const t = setTimeout(() => connection.getAccountInfo(PDA.username(name)).then((a) => live && setState(a ? "taken" : "available")), 250);
+    return () => { live = false; clearTimeout(t); };
+  }, [name, problem]);
+
+  if (mine) return (
+    <Panel title="Your name">
+      <div className="row"><b data-my-name>{mine}</b><span className="dim">· shown instead of {short(w.publicKey)} on the ladder, matches and the market</span></div>
+      <div className="dim">Releasing frees the name for anyone at once and refunds its rent. You can then claim another.</div>
+      <button className="btn2" disabled={busy} onClick={() => run("Release name", () => releaseUsername(w, mine))}>Release name</button>
+    </Panel>
+  );
+  const status = !name ? "3 to 16 letters, digits or _. Case is kept for display; uniqueness ignores case." : problem ?? (state === "checking" ? "Checking…" : state === "available" ? "Available" : "Taken");
+  return (
+    <Panel title="Claim your name">
+      <label className="label" htmlFor="uname">Name</label>
+      <div className="field"><input id="uname" maxLength={16} value={name} autoComplete="off" spellCheck={false} onChange={(e) => setName(e.target.value.trim())} /></div>
+      <div className={!name ? "dim" : !problem && state === "available" ? "up" : "dim"} data-name-status={!name ? "empty" : problem ? "bad" : state}>{status}</div>
+      <button className="btn" disabled={busy || !name || !!problem || state !== "available"} onClick={() => run("Claim name", () => claimUsername(w, name))}>Claim name</button>
+    </Panel>
   );
 }
