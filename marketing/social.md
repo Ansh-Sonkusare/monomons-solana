@@ -1,8 +1,8 @@
 # monomons social pack
 
-Voice: @0xZenless (lowercase, plain, no emojis). Every post is under 280 chars (a link counts as 23).
+Brand: @monomons on X, site monomons.fun. Voice: casual (lowercase, plain, no emojis). Every post is under 280 chars (a link counts as 23).
 Art: `marketing/art/` (promo), `app/public/heroes/` (hero cards), `docs/screenshots/` (real app).
-Fill `<link>` with the devnet app URL once it's hosted.
+Fill `<link>` with the devnet app URL once it's hosted (monomons.fun if the owner points it at the app).
 
 ## 1. launch thread (post on devnet day)
 
