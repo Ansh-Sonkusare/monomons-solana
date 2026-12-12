@@ -80,7 +80,7 @@ export function HeroCard({ hero, c, supply, art = 150, kit = true, frame, childr
               <q>{LORE[hero.id].voice}</q>
             </div>
           )}
-          {c?.pk && <div className="tcg-verify"><a href={explorerAddress(c.pk)} target="_blank" rel="noreferrer" data-verify title="Open this hero's account on Solana Explorer: its owner field is your wallet">Verify on-chain</a>{c.banner && <a href={explorerAddress(c.banner)} target="_blank" rel="noreferrer" title="The banner (deck) account this hero was minted from">Deck</a>}</div>}
+          {c?.pk && <div className="tcg-verify"><a href={`#Verify/${c.pk.toBase58()}`} data-verify-app title="Read this hero's account from chain and check who owns it">Verify on-chain</a><a href={explorerAddress(c.pk)} target="_blank" rel="noreferrer" data-verify title="Raw view on Solana Explorer">Explorer</a>{c.banner && <a href={explorerAddress(c.banner)} target="_blank" rel="noreferrer" title="The banner (deck) account this hero was minted from">Deck</a>}</div>}
           <div className="tcg-foot">
             <span className="num">{c ? `#${c.serial}${supply ? ` of ${supply}` : ""}` : `${hero.stars}★ hero`}</span>
             <span style={{ display: "flex", gap: 4 }}>

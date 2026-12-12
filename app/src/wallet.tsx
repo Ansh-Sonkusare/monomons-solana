@@ -153,6 +153,7 @@ export function AccountMenu({ w, session }: { w: Wallet; session: Session }) {
         <div className="wl-drop" role="menu">
           <div className="wl-drop-head"><WalletIcon w={w} /><div><div className="num wl-addr">{address}</div><div className="dim">{w.name} on {CLUSTER.startsWith("custom") ? "a custom RPC" : CLUSTER}</div></div></div>
           <button role="menuitem" onClick={copy}>{copied ? "Copied" : "Copy address"}</button>
+          <a role="menuitem" href={`#Verify/${address}`} onClick={() => setOpen(false)}>Verify my wallet</a>
           <a role="menuitem" href={explorerAddress(w.publicKey)} target="_blank" rel="noreferrer">View on Explorer</a>
           <button role="menuitem" onClick={() => { setOpen(false); session.setModal(true); }}>Switch wallet</button>
           <button role="menuitem" className="danger" onClick={() => { setOpen(false); session.disconnect(); }}>Disconnect</button>

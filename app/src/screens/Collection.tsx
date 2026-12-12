@@ -82,7 +82,7 @@ function Verify({ owner }: { owner: string }) {
       <div className="gx-head"><h2>Verify ownership</h2><span className="rule" /><span className="meta">no need to trust this page</span></div>
       <div className="dim">
         Each hero is an account owned by the Monomons program <a className="num" href={explorerAddress(program.programId)} target="_blank" rel="noreferrer">{program.programId.toBase58()}</a>.
-        It stores its owner (your wallet), hero id, serial and constellation. Its owner changes only through a market buy. Use Verify on-chain on any card to read the account yourself.
+        It stores its owner (your wallet), hero id, serial and constellation. Its owner changes only through a market buy. Use Verify on-chain on any card to read the account yourself, or <a href={`#Verify/${owner}`} data-verify-wallet>verify your whole wallet</a>.
       </div>
       <div className="vf-addr"><span className="dim">Your wallet</span><span className="num">{owner}</span>
         <button className="gx-btn ghost sm" onClick={async () => { await navigator.clipboard.writeText(owner); setCopied(true); setTimeout(() => setCopied(false), 1500); }}>{copied ? "Copied" : "Copy"}</button></div>
