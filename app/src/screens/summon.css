@@ -52,3 +52,8 @@
 .flip:not(.on) .face.front { visibility: hidden; transition: visibility 0s .35s; }
 .multi .tcg-name { font-size: 11px; } .multi .tcg-stats span { font-size: 10px; }
 @media (prefers-reduced-motion: reduce) { .flip-in { transition: none; } .sm-overlay { animation: none; } }
+.sm-banners { justify-self: start; }
+.sm-dust .row { justify-content: space-between; }
+.sm-dust-bal { font-size: 14px; color: var(--gx-ink); } .sm-dust-bal b { color: #c9b8ff; font-size: 18px; }
+.sm-dust .note { font-size: 11px; color: var(--gx-dim); }
+.gx-btn.sm-dust-pull { border-color: rgba(201, 184, 255, .45); color: #c9b8ff; }

@@ -6,9 +6,9 @@ One file per user-facing feature of the web app (`app/`, v4). Each says how a pl
 |---|---|---|
 | Wallet: buy MONO | [wallet.md](wallet.md) | yes |
 | Collection (hero cards with kits) and marketplace | [marketplace.md](marketplace.md) | yes |
-| Summon: banner stock, pity, summon, reveal | [banner.md](banner.md) | stock, pity and pending yes; summon and reveal need SlotHashes in v4 |
+| Summon: main and premium banners, stock, pity, summon, reveal; Stardust missions and Stardust summons | [banner.md](banner.md) | yes (SlotHashes reveal) |
 | Battle: PvP duel | [pvp.md](pvp.md) | yes |
-| Battle: PvE | [pve.md](pve.md) | start and timeout only; rounds need an oracle |
+| Battle: PvE (unstaked, pays Stardust up to a monthly cap) | [pve.md](pve.md) | yes |
 | 3v3 match: create, join, pick, ban, lock in, switch, timeout | [match.md](match.md) | yes |
 | Ranked: profile, queue, ladder, rating | [ranked.md](ranked.md) | yes |
-| Collection: ascension, loaner badges | [ascension.md](ascension.md) | yes |
+| Collection: ascension, fuse a duplicate for shards, loaner badges | [ascension.md](ascension.md) | yes |

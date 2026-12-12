@@ -11,6 +11,8 @@
 .mk-field { flex: 1; min-width: 0; display: flex; align-items: center; gap: 6px; padding: 0 10px; background: #050403; border: 1px solid rgba(168, 128, 62, .4); border-radius: 2px; }
 .mk-field:focus-within { border-color: #f0cf8e; }
 .mk-field input { flex: 1; width: 100%; min-width: 0; padding: 7px 0; background: none; border: 0; outline: none; color: #ece3d0; font-size: 13px; }
+.mk-field select { flex: 1; width: 100%; min-width: 0; padding: 7px 0; background: none; border: 0; outline: none; color: #ece3d0; font-size: 13px; }
+.mk-field select option { background: #0e0a09; }
 .mk-field span { font-size: 11px; color: #a89c86; }
 .mk-price { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; padding: 6px 10px; background: #0e0a09; border: 1px solid rgba(168, 128, 62, .3); }
 .mk-price b { font: 700 16px/1 Inter, sans-serif; font-variant-numeric: tabular-nums; color: #f0cf8e; }
@@ -27,3 +29,4 @@
 .asc-bonus { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 2px 14px; margin: 0; padding: 0; list-style: none; font-size: 11px; color: #6b5f4c; }
 .asc-bonus li.on { color: #ece3d0; } .asc-bonus li.on .num { color: #ffc857; }
 @media (max-width: 900px) { .asc-bonus { grid-template-columns: 1fr 1fr; } }
+.asc-acts { display: grid; gap: 6px; justify-items: stretch; }

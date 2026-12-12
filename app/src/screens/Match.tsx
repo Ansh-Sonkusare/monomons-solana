@@ -8,6 +8,7 @@ import { abilityText, cap, heroMeta } from "../heroes";
 import { ElementSigil } from "../ui";
 import { FREE_SLOTS, REVEAL_SLOTS, matchup, type Arena, type Element, type Side, type Snap, type Snapshot } from "../v4";
 import { EMBERS, Sigil } from "./stage";
+import { StakePicker } from "./Arena";
 import { BringPicker, PickPanel, emptyDraft, useBring, type PickDraft } from "./bring";
 import "./arena.css";
 import "./match.css";
@@ -30,6 +31,7 @@ export default function MatchScreen() {
   const { w, snap, busy, run } = useApp();
   const bring = useBring(snap ?? ({ mine: [], heroes: new Map() } as unknown as Snapshot));
   const [opp, setOpp] = useState("");
+  const [stake, setStake] = useState(0);
   const [outcome, setOutcome] = useState<Outcome | null>(lastOutcome);
   if (!w || !snap) return <div className="gx-empty gx"><NeedWallet /></div>;
   const me = w.publicKey;
@@ -48,15 +50,16 @@ export default function MatchScreen() {
       {!live.length && (
         <div className="ar-cols">
           <section className="gx-panel">
-            <div className="gx-head"><h2>3v3 match</h2><span className="rule" /><span className="meta">unrated, no wager</span></div>
+            <div className="gx-head"><h2>3v3 match</h2><span className="rule" /><span className="meta">unrated · free or staked at a table</span></div>
             {snap.registered ? <BringPicker s={snap} bring={bring} /> : <div className="gx-empty">Register in Wallet to get your three loaner heroes.</div>}
             <div className="mk-field"><input placeholder="Opponent address" value={opp} onChange={(e) => setOpp(e.target.value)} aria-label="Opponent address" /></div>
-            <button className="gx-btn" disabled={busy || !bring.ok || !oppKey || oppKey.equals(me)} onClick={() => run("Create match", () => createMatch(w, oppKey!, bring.chosen))}>
+            <StakePicker value={stake} onChange={setStake} label="Stake in MONO" free />
+            <button className="gx-btn" disabled={busy || !bring.ok || !oppKey || oppKey.equals(me) || stake > snap.mono} onClick={() => run("Create match", () => createMatch(w, oppKey!, bring.chosen, stake))}>
               {opp.trim() && !oppKey ? "Invalid address" : "Create match"}
             </button>
             {waiting.map((a) => (
               <div className="ar-line" key={a.pk.toBase58()} data-open-match>
-                <span>Waiting for <span className="num">{short(a.players[1])}</span> to join</span>
+                <span>Waiting for <span className="num">{short(a.players[1])}</span> to join · {a.stake ? `${a.stake} MONO a side` : "friendly"}</span>
                 <button className="gx-btn danger sm" disabled={busy} onClick={() => run("Cancel match", () => cancelMatch(w, a))}>Cancel</button>
               </div>
             ))}
@@ -65,8 +68,8 @@ export default function MatchScreen() {
             <div className="gx-head"><h2>Invitations</h2><span className="rule" /><span className="meta">{invites.length}</span></div>
             {invites.length ? invites.map((a) => (
               <div className="ar-line" key={a.pk.toBase58()} data-invite>
-                <span>Challenge from <span className="num">{short(a.players[0])}</span> · they bring {a.bring[0].length}</span>
-                <button className="gx-btn ghost sm" disabled={busy || !bring.ok} onClick={() => run("Join match", () => joinMatch(w, a, bring.chosen))}>Join with my bring</button>
+                <span>Challenge from <span className="num">{short(a.players[0])}</span> · they bring {a.bring[0].length} · <span data-stake={a.stake}>{a.stake ? `${a.stake} MONO a side` : "friendly, free"}</span></span>
+                <button className="gx-btn ghost sm" disabled={busy || !bring.ok || a.stake > snap.mono} onClick={() => run("Join match", () => joinMatch(w, a, bring.chosen))}>Join with my bring</button>
               </div>
             )) : <div className="gx-empty">No one has challenged you. Share your address: <span className="num">{short(me)}</span></div>}
             <div className="hint">A match is best of one: each round both sides lock in blind, then both are revealed. A side that goes quiet can be timed out by anyone.</div>
@@ -85,7 +88,9 @@ function OutcomeBanner({ o, onDismiss, snap }: { o: Outcome; onDismiss: () => vo
       <span>
         <b>{won ? "Victory." : draw ? "Draw." : "Defeat."}</b>{" "}
         {o.match.ranked && o.rated ? <>Rating {o.rated.before[o.mySide]} to <b className="num">{o.rated.after[o.mySide]}</b> ({(d ?? 0) >= 0 ? "+" : ""}{d}){o.rated.repeat ? ", a repeat opponent so no rating moved" : ""}.</>
-          : o.match.ranked ? <>Ratings are updated. {snap.profile ? <>You are at <b className="num">{snap.profile.rating}</b>.</> : null}</> : "The match is over and your heroes are free again."}
+          : o.match.ranked ? <>Ratings are updated. {snap.profile ? <>You are at <b className="num">{snap.profile.rating}</b>.</> : null}</>
+          : o.match.stake ? <>{won ? `You took the ${o.match.stake * 2} MONO pot less the rake.` : draw ? "Both stakes were refunded." : `Your ${o.match.stake} MONO stake went to the winner.`} Your heroes are free again.</>
+          : "The match is over and your heroes are free again."}
       </span>
       <button className="gx-btn ghost sm" onClick={onDismiss}>Dismiss</button>
     </div>

@@ -1,12 +1,12 @@
 import { useState } from "react";
 import { useApp, NeedWallet } from "../App";
-import { buy, cancelListing, list } from "../actions";
+import { buy, cancelListing, fuse, list } from "../actions";
 import { ascend } from "../arena3";
 import { HeroArt, HeroCard } from "../HeroCard";
 import { describeBonus, heroMeta, rarityClass } from "../heroes";
 import { short } from "../chain";
 import { ElementSigil, MonoIcon } from "../ui";
-import type { Character, Snapshot } from "../v4";
+import { bannerOf, type Character, type Snapshot } from "../v4";
 import "./market.css";
 
 function ListControl({ c }: { c: Character }) {
@@ -40,7 +40,7 @@ function Ascension({ snap }: { snap: Snapshot }) {
   const rows = [...owned.entries()].sort(([a], [b]) => (snap.heroes.get(b)?.stars ?? 0) - (snap.heroes.get(a)?.stars ?? 0) || a - b);
   return (
     <section className="gx-panel panel" data-ascension>
-      <div className="gx-head"><h2>Ascension</h2><span className="rule" /><span className="meta">burn a duplicate to raise a hero's constellation, C1 to C6</span></div>
+      <div className="gx-head"><h2>Ascension</h2><span className="rule" /><span className="meta">burn a duplicate to raise a constellation, or fuse it for shards · <b className="num" data-shards={snap.player?.shards ?? 0}>{snap.player?.shards ?? 0}</b> shards</span></div>
       {rows.length ? rows.map(([heroId, copies]) => {
         const hero = snap.heroes.get(heroId);
         if (!hero) return null;
@@ -48,8 +48,9 @@ function Ascension({ snap }: { snap: Snapshot }) {
         const main = usable[0];
         const dup = usable.slice(1).sort((x, y) => x.constellation - y.constellation)[0];
         const level = Math.max(...copies.map((c) => c.constellation));
-        const slot = snap.banner?.slots.find((x) => x.heroId === heroId);
+        const slot = dup && bannerOf(snap, dup)?.slots.find((x) => x.heroId === heroId);
         const noMint = !!slot && slot.burned >= slot.minted;
+        const shards = snap.config?.fuseReward[hero.stars - 3] ?? 0;
         return (
           <div className={`asc-row ${rarityClass(hero.stars)}`} key={heroId} data-asc-hero={heroId} data-level={level}>
             <HeroArt id={heroId} size={56} stars={hero.stars} />
@@ -58,8 +59,12 @@ function Ascension({ snap }: { snap: Snapshot }) {
               <div className="asc-pips" aria-label={`Constellation ${level}`}>{hero.constellations.map((_, i) => <i key={i} className={i < level ? "on" : ""} />)}<b className="num">C{level}</b></div>
               <ul className="asc-bonus">{hero.constellations.map((b, i) => <li key={i} className={i < level ? "on" : ""}><span className="num">C{i + 1}</span> {describeBonus(b)}</li>)}</ul>
             </div>
-            <button className="gx-btn ghost sm" disabled={busy || !main || !dup || level >= 6 || main.constellation >= 6 || noMint} title={noMint ? "The banner has no minted copy of this hero left to burn" : !dup ? "You need a second copy to burn" : level >= 6 ? "Already at C6" : `Burn copy #${dup.serial}`}
-              onClick={() => run(`Ascend ${heroMeta(heroId).name.split(" ")[0]}`, () => ascend(w!, main, dup))}>{level >= 6 ? "Max C6" : dup ? `Ascend to C${main.constellation + 1}` : "Need a duplicate"}</button>
+            <div className="asc-acts">
+              <button className="gx-btn ghost sm" disabled={busy || !main || !dup || level >= 6 || main.constellation >= 6 || noMint} title={noMint ? "The banner has no minted copy of this hero left to burn" : !dup ? "You need a second copy to burn" : level >= 6 ? "Already at C6" : `Burn copy #${dup.serial}`}
+                onClick={() => run(`Ascend ${heroMeta(heroId).name.split(" ")[0]}`, () => ascend(w!, main, dup))}>{level >= 6 ? "Max C6" : dup ? `Ascend to C${main.constellation + 1}` : "Need a duplicate"}</button>
+              {dup && <button className="gx-btn ghost sm" disabled={busy || noMint} title={`Burn copy #${dup.serial} for ${shards} shards, spent on cosmetics`}
+                onClick={() => run(`Fuse ${heroMeta(heroId).name.split(" ")[0]}`, () => fuse(w!, main, dup))}>Fuse for {shards} shards</button>}
+            </div>
           </div>
         );
       }) : <div className="gx-empty">Summon heroes first. Duplicates of one hero can be burned to ascend it.</div>}
@@ -71,7 +76,7 @@ export default function CollectionScreen() {
   const { w, snap, busy, run } = useApp();
   const [filter, setFilter] = useState<Filter>("All");
   if (!snap) return <div className="gx-empty">Loading…</div>;
-  const supply = (c: Character) => snap.banner?.slots.find((s) => s.heroId === c.heroId)?.supply;
+  const supply = (c: Character) => bannerOf(snap, c)?.slots.find((s) => s.heroId === c.heroId)?.supply;
   const card = (c: Character, tray: React.ReactNode) => {
     const hero = snap.heroes.get(c.heroId);
     return hero ? <HeroCard key={c.pk.toBase58()} hero={hero} c={c} supply={supply(c)}>{tray}</HeroCard> : null;
@@ -108,7 +113,7 @@ export default function CollectionScreen() {
               return card(l.character, (
                 <div className="mk-tray">
                   <div className="mk-price"><b><MonoIcon /> {l.price.toFixed(2)}</b><span>MONO · by <span className="num">{short(l.seller)}</span></span></div>
-                  {w && <button className="gx-btn" disabled={busy || dear} onClick={() => run("Buy", () => buy(w, snap, l))}>{dear ? "Not enough MONO" : "Buy"}</button>}
+                  {w && <button className="gx-btn" disabled={busy || dear} onClick={() => run("Buy", () => buy(w, l))}>{dear ? "Not enough MONO" : "Buy"}</button>}
                 </div>
               ));
             })}

@@ -21,3 +21,7 @@ Proof: `17-pick-demo.png`, `18-direct-*.png` (stage, callout, replacement, finis
 - Locked heroes stay locked until `close_match`; if both players walk away, anyone can close it only once it is Finished.
 - The journey ends with a timeout claim: the rival joins and never answers, and after about 5 minutes (775 slots) the demo player presses **Claim timeout** (`27-claim-timeout.png`, `28-timeout-won.png`).
 - `FAST=1 ./drive.sh` skips summon, market, PvP and PvE to iterate on the arena sections on a fresh stack.
+
+## Stakes
+
+The create form has a **Stake in MONO** select: "Friendly · free" (stake 0, the default) or one of the five wager tables. The invite shows `[data-stake]`. On close a staked match pays the winner both stakes less min(rake_bps of the pot, rake_cap), 60% of the rake burned and 40% to the season vault; a draw refunds both; a friendly moves no MONO. The journey checks both on-chain through `RPC_URL`.

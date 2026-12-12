@@ -2,7 +2,7 @@
 import { BorshEventCoder } from "@coral-xyz/anchor";
 import BN from "bn.js";
 import { PublicKey, SystemProgram, TransactionInstruction, type AccountMeta } from "@solana/web3.js";
-import { bn, connection, send, type Wallet } from "./chain";
+import { TOKEN, UNIT, ata, bn, connection, send, type Wallet } from "./chain";
 import { PDA, program, type Arena, type Brought, type Character, type Profile, type Queue, type QEntry, type Season, type Snapshot, bucketOf } from "./v4";
 import idl from "../../idl/monomons-v4.json";
 
@@ -76,21 +76,32 @@ export const chooseReplacement = (w: Wallet, a: Arena, slot: number) => send(w, 
 export const claimMatchTimeout = (w: Wallet, a: Arena) => send(w, [raw("claim_match_timeout", [meta(w.publicKey, false, true), meta(a.pk, true)])]);
 
 // ---------- direct matches ----------
-export async function createMatch(w: Wallet, opponent: PublicKey, bring: Character[]) {
+const mono = (k: PublicKey) => ata(k, PDA.monoMint);
+/** `stake` is 0 for a free friendly, else one of the config's table stakes, in MONO a side. */
+export async function createMatch(w: Wallet, opponent: PublicKey, bring: Character[], stake: number) {
   const nonce = bn(Math.floor(Math.random() * 2 ** 48));
-  const ix = await m.createMatch(nonce, opponent, PublicKey.default).accountsStrict({ creator: w.publicKey, arenaMatch: PDA.match(w.publicKey, nonce), systemProgram: SystemProgram.programId }).remainingAccounts(chars(bring.map((c) => c.pk))).instruction();
+  const arenaMatch = PDA.match(w.publicKey, nonce);
+  const ix = await m.createMatch(nonce, opponent, PublicKey.default, bn(stake * UNIT)).accountsStrict({
+    creator: w.publicKey, config: PDA.config, arenaMatch, escrow: PDA.matchEscrow(arenaMatch), monoMint: PDA.monoMint, creatorMono: mono(w.publicKey), tokenProgram: TOKEN.tokenProgram, systemProgram: SystemProgram.programId,
+  }).remainingAccounts(chars(bring.map((c) => c.pk))).instruction();
   return send(w, [ix]);
 }
 export async function joinMatch(w: Wallet, a: Arena, bring: Character[]) {
-  const ix = await m.joinMatch(PublicKey.default).accountsStrict({ joiner: w.publicKey, arenaMatch: a.pk }).remainingAccounts(chars(bring.map((c) => c.pk))).instruction();
+  const ix = await m.joinMatch(PublicKey.default).accountsStrict({ joiner: w.publicKey, arenaMatch: a.pk, escrow: PDA.matchEscrow(a.pk), joinerMono: mono(w.publicKey), tokenProgram: TOKEN.tokenProgram }).remainingAccounts(chars(bring.map((c) => c.pk))).instruction();
   return send(w, [ix]);
 }
 export async function cancelMatch(w: Wallet, a: Arena) {
-  const ix = await m.cancelMatch().accountsStrict({ creator: w.publicKey, arenaMatch: a.pk }).remainingAccounts(chars(a.bring[0].map((b) => b.character))).instruction();
+  const ix = await m.cancelMatch().accountsStrict({
+    creator: w.publicKey, arenaMatch: a.pk, config: PDA.config, escrow: PDA.matchEscrow(a.pk), monoMint: PDA.monoMint, seasonVault: PDA.seasonVault, creatorMono: mono(w.publicKey), tokenProgram: TOKEN.tokenProgram,
+  }).remainingAccounts(chars(a.bring[0].map((b) => b.character))).instruction();
   return send(w, [ix]);
 }
+/** A direct match always has an escrow to close; only a staked one pays out to the players' MONO. */
 export const closeMatch = async (w: Wallet, a: Arena) =>
-  send(w, [await m.closeMatch().accountsStrict({ arenaMatch: a.pk, payer: a.payer }).remainingAccounts(chars([...a.bring[0], ...a.bring[1]].map((b) => b.character))).instruction()]);
+  send(w, [await m.closeMatch().accountsStrict({
+    arenaMatch: a.pk, payer: a.payer, config: PDA.config, monoMint: PDA.monoMint, seasonVault: PDA.seasonVault, escrow: a.ranked ? null : PDA.matchEscrow(a.pk),
+    mono0: a.stake > 0 ? mono(a.players[0]) : null, mono1: a.stake > 0 ? mono(a.players[1]) : null, tokenProgram: TOKEN.tokenProgram,
+  }).remainingAccounts(chars([...a.bring[0], ...a.bring[1]].map((b) => b.character))).instruction()]);
 
 export type Rated = { before: number[]; after: number[]; delta: number[]; repeat: boolean };
 /** Rates a finished ranked match (anyone may), returning the MatchRated event, then closes it to unlock both brings. */

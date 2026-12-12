@@ -1,7 +1,7 @@
 import { EventParser } from "@coral-xyz/anchor";
 import { Keypair, LAMPORTS_PER_SOL, type PublicKey } from "@solana/web3.js";
 import { TOKEN, UNIT, ata, bn, connection, describeError, send, type Wallet } from "./chain";
-import { BANNER_ID, PDA, SLOT_HASHES, program, type Battle, type Character, type Enemy, type Listing, type Snapshot } from "./v4";
+import { PDA, SLOT_HASHES, program, type Battle, type Character, type Enemy, type Listing, type Snapshot } from "./v4";
 
 const m = program.methods as Record<string, (...args: any[]) => any>;
 const monoOf = (k: Wallet["publicKey"]) => ata(k, PDA.monoMint);
@@ -28,12 +28,13 @@ async function waitPast(slot: number, stage: Stage) {
   while ((await connection.getSlot("confirmed")) <= slot) await new Promise((r) => setTimeout(r, 400));
 }
 
-/** A SlotHashes summon of `count` (1 or 10) on banner 1, then the reveal. */
-export async function pull(w: Wallet, count: 1 | 10, stage: Stage = () => {}): Promise<PullResult> {
+export type Currency = "mono" | "stardust";
+/** A SlotHashes summon of `count` (1 or 10) on a banner, paid in MONO (burned) or Stardust, then the reveal. */
+export async function pull(w: Wallet, bannerId: number, count: 1 | 10, pay: Currency, stage: Stage = () => {}): Promise<PullResult> {
   const key = Keypair.generate().publicKey;
-  const banner = PDA.banner(BANNER_ID);
+  const banner = PDA.banner(bannerId);
   stage("Summoning");
-  await send(w, [await m.pull(count).accountsStrict({ player: w.publicKey, config: PDA.config, banner, pity: PDA.pity(banner, w.publicKey), pull: PDA.pull(key), randomnessAccount: key, monoMint: PDA.monoMint, playerMono: monoOf(w.publicKey), tokenProgram: TOKEN.tokenProgram, systemProgram: TOKEN.systemProgram }).instruction()]);
+  await send(w, [await m.pull(count, { [pay]: {} }).accountsStrict({ player: w.publicKey, config: PDA.config, playerRecord: PDA.player(w.publicKey), banner, pity: PDA.pity(banner, w.publicKey), pull: PDA.pull(key), randomnessAccount: key, monoMint: PDA.monoMint, playerMono: monoOf(w.publicKey), tokenProgram: TOKEN.tokenProgram, systemProgram: TOKEN.systemProgram }).instruction()]);
   return reveal(w, PDA.pull(key), stage);
 }
 
@@ -75,6 +76,16 @@ export async function buyMono(w: Wallet, s: Snapshot, amount: number) {
   return send(w, [ix]);
 }
 
+/** 200 Stardust once per 30-day period. */
+export async function claimMissions(w: Wallet) {
+  return send(w, [await m.claimMissions().accountsStrict({ player: w.publicKey, config: PDA.config, playerRecord: PDA.player(w.publicKey) }).instruction()]);
+}
+
+/** Burns `dup` for shards; `keep` is another copy of the same hero that proves it is a duplicate. */
+export async function fuse(w: Wallet, keep: Character, dup: Character) {
+  return send(w, [await m.fuse().accountsStrict({ owner: w.publicKey, config: PDA.config, playerRecord: PDA.player(w.publicKey), keep: keep.pk, dup: dup.pk, banner: dup.banner }).instruction()]);
+}
+
 export async function list(w: Wallet, c: Character, priceMono: number) {
   const ix = await m.list(bn(priceMono * UNIT)).accountsStrict({ owner: w.publicKey, character: c.pk, listing: PDA.listing(c.pk), systemProgram: TOKEN.systemProgram }).instruction();
   return send(w, [ix]);
@@ -85,10 +96,9 @@ export async function cancelListing(w: Wallet, c: Character) {
   return send(w, [ix]);
 }
 
-/** The fee lands in the admin's MONO ATA; the seller's MONO ATA exists because every player registers. */
-export async function buy(w: Wallet, s: Snapshot, l: Listing) {
-  const c = cfg(s);
-  const ix = await m.buy(bn(l.price * UNIT)).accountsStrict({ buyer: w.publicKey, config: PDA.config, character: l.character.pk, listing: l.pk, seller: l.seller, monoMint: PDA.monoMint, buyerMono: monoOf(w.publicKey), sellerMono: monoOf(l.seller), treasuryMono: monoOf(c.admin), tokenProgram: TOKEN.tokenProgram }).instruction();
+/** The fee lands in the season vault; the seller's MONO ATA exists because every player registers. */
+export async function buy(w: Wallet, l: Listing) {
+  const ix = await m.buy(bn(l.price * UNIT)).accountsStrict({ buyer: w.publicKey, config: PDA.config, character: l.character.pk, listing: l.pk, seller: l.seller, monoMint: PDA.monoMint, buyerMono: monoOf(w.publicKey), sellerMono: monoOf(l.seller), seasonVault: PDA.seasonVault, tokenProgram: TOKEN.tokenProgram }).instruction();
   return send(w, [ix]);
 }
 
@@ -137,7 +147,7 @@ export async function createChallenge(w: Wallet, c: Character, wager: number, ta
 }
 
 export async function cancelChallenge(w: Wallet, b: Battle) {
-  const ix = await m.cancelChallenge().accountsStrict({ challenger: w.publicKey, config: PDA.config, battle: b.pk, escrow: PDA.escrow(b.pk), arenaVault: PDA.arenaVault, character: b.challengerChar, challengerMono: monoOf(w.publicKey), tokenProgram: TOKEN.tokenProgram }).instruction();
+  const ix = await m.cancelChallenge().accountsStrict({ challenger: w.publicKey, config: PDA.config, battle: b.pk, escrow: PDA.escrow(b.pk), monoMint: PDA.monoMint, seasonVault: PDA.seasonVault, character: b.challengerChar, challengerMono: monoOf(w.publicKey), tokenProgram: TOKEN.tokenProgram }).instruction();
   return send(w, [ix]);
 }
 
@@ -148,16 +158,16 @@ export async function acceptChallenge(w: Wallet, s: Snapshot, b: Battle, c: Char
 
 export async function takeTurn(w: Wallet, s: Snapshot, b: Battle, move: MoveName): Promise<Finished | null> {
   const ix = await m.takeTurn(mv(move)).accountsStrict({
-    player: w.publicKey, config: PDA.config, battle: b.pk, escrow: PDA.escrow(b.pk), arenaVault: PDA.arenaVault,
+    player: w.publicKey, config: PDA.config, battle: b.pk, escrow: PDA.escrow(b.pk), monoMint: PDA.monoMint, seasonVault: PDA.seasonVault,
     challengerChar: b.challengerChar, opponentChar: b.opponentChar, challengerHero: heroOf(s, b.challengerChar), opponentHero: heroOf(s, b.opponentChar),
     challengerMono: monoOf(b.challenger), opponentMono: monoOf(b.opponent), challenger: b.challenger, tokenProgram: TOKEN.tokenProgram,
   }).instruction();
   return finishedIn(await send(w, [ix]));
 }
 
-export async function startPve(w: Wallet, c: Character, e: Enemy, wager: number) {
-  const battle = PDA.battle(c.pk);
-  const ix = await m.startPve(bn(wager * UNIT)).accountsStrict({ player: w.publicKey, config: PDA.config, character: c.pk, hero: PDA.hero(c.heroId), enemy: e.pk, enemyHero: PDA.hero(e.heroId), battle, escrow: PDA.escrow(battle), monoMint: PDA.monoMint, playerMono: monoOf(w.publicKey), tokenProgram: TOKEN.tokenProgram, systemProgram: TOKEN.systemProgram }).instruction();
+/** PvE is never staked: a win pays the enemy's Stardust, up to the monthly cap. */
+export async function startPve(w: Wallet, c: Character, e: Enemy) {
+  const ix = await m.startPve().accountsStrict({ player: w.publicKey, config: PDA.config, playerRecord: PDA.player(w.publicKey), character: c.pk, hero: PDA.hero(c.heroId), enemy: e.pk, enemyHero: PDA.hero(e.heroId), battle: PDA.battle(c.pk), systemProgram: TOKEN.systemProgram }).instruction();
   return send(w, [ix]);
 }
 
@@ -175,7 +185,7 @@ export async function resolvePve(w: Wallet, s: Snapshot, b: Battle, stage: Stage
   const c = s.characters.get(b.challengerChar.toBase58())!;
   const battle = await acc.battle.fetch(b.pk);
   await waitPast(Number(battle.pendingTargetSlot), stage);
-  const ix = await m.resolvePveTurn().accountsStrict({ resolver: w.publicKey, config: PDA.config, battle: b.pk, slotHashes: SLOT_HASHES, escrow: PDA.escrow(b.pk), arenaVault: PDA.arenaVault, character: b.challengerChar, hero: PDA.hero(c.heroId), enemy: e.pk, enemyHero: PDA.hero(e.heroId), playerMono: monoOf(b.challenger), challenger: b.challenger, tokenProgram: TOKEN.tokenProgram }).instruction();
+  const ix = await m.resolvePveTurn().accountsStrict({ resolver: w.publicKey, config: PDA.config, battle: b.pk, slotHashes: SLOT_HASHES, playerRecord: PDA.player(b.challenger), character: b.challengerChar, hero: PDA.hero(c.heroId), enemy: e.pk, enemyHero: PDA.hero(e.heroId), challenger: b.challenger }).instruction();
   for (let attempt = 0; ; attempt++) {
     stage("Resolving");
     try {
@@ -191,8 +201,8 @@ export async function resolvePve(w: Wallet, s: Snapshot, b: Battle, stage: Stage
 export async function claimTimeout(w: Wallet, b: Battle): Promise<Finished | null> {
   const pvp = b.mode === "pvp";
   const ix = await m.claimTimeout().accountsStrict({
-    claimer: w.publicKey, config: PDA.config, battle: b.pk, escrow: PDA.escrow(b.pk), arenaVault: PDA.arenaVault,
-    challengerChar: b.challengerChar, challengerMono: monoOf(b.challenger),
+    claimer: w.publicKey, config: PDA.config, battle: b.pk, escrow: pvp ? PDA.escrow(b.pk) : null, monoMint: PDA.monoMint, seasonVault: PDA.seasonVault,
+    challengerChar: b.challengerChar, challengerMono: pvp ? monoOf(b.challenger) : null,
     opponentChar: pvp ? b.opponentChar : null, opponentMono: pvp ? monoOf(b.opponent) : null,
     challenger: b.challenger, tokenProgram: TOKEN.tokenProgram,
   }).instruction();

@@ -1,10 +1,18 @@
 // Two seeded players (demo and rival) drive the v4 app in Chromium against a local validator (see .claude/skills/verify).
 import { chromium } from "playwright-core";
 import { mkdirSync, readFileSync } from "node:fs";
-import { Keypair } from "@solana/web3.js";
+import { Connection, Keypair, PublicKey } from "@solana/web3.js";
+import { getAssociatedTokenAddressSync } from "@solana/spl-token";
 const URL = process.env.APP_URL ?? "http://localhost:5173/";
 const SHOTS = process.env.SHOTS ?? "shots";
 mkdirSync(SHOTS, { recursive: true });
+// Chain-side checks read balances straight from the validator.
+const conn = new Connection(process.env.RPC_URL ?? "http://127.0.0.1:8999", "confirmed");
+const PROGRAM = new PublicKey(JSON.parse(readFileSync(new globalThis.URL("../../idl/monomons-v4.json", import.meta.url), "utf8")).address);
+const pda = (...seeds) => PublicKey.findProgramAddressSync(seeds.map((x) => Buffer.from(x)), PROGRAM)[0];
+const MINT = pda("mono_mint"), VAULT = pda("season_vault");
+const tokens = async (k) => Number((await conn.getTokenAccountBalance(k)).value.amount) / 1e6;
+const monoOf = (owner) => tokens(getAssociatedTokenAddressSync(MINT, owner, true));
 const browser = await chromium.launch({ executablePath: process.env.CHROME });
 const errors = [];
 const passed = [];
@@ -60,7 +68,7 @@ await shot(a, "03-wallet");
 
 // Summon x1 reveals from the SlotHashes target slot on a plain local validator.
 await tab(a, "Summon");
-await act(a, a.getByRole("button", { name: /^Summon ×1 for/ }), "Summon ×1");
+await act(a, a.getByRole("button", { name: /^Summon ×1 for 10 MONO/ }), "Summon ×1");
 const summoned = a.getByRole("dialog", { name: "Summon result" });
 await summoned.waitFor({ timeout: 15_000 });
 await summoned.locator('.flip[data-flipped="true"] .tcg').first().waitFor({ timeout: 15_000 });
@@ -69,6 +77,37 @@ await summoned.getByRole("button", { name: "Done" }).click();
 await tab(a, "Wallet");
 await a.getByText("140.00").first().waitFor({ timeout: 15_000 });
 passed.push("Summon ×1 revealed a hero and burned 10 MONO");
+
+// Stardust: claim the monthly missions, then pay a main-banner summon with it; the MONO balance stays put.
+await tab(a, "Summon");
+await act(a, a.getByRole("button", { name: "Claim missions" }), "Claim missions");
+await a.locator('[data-stardust="200"]').waitFor({ timeout: 15_000 });
+passed.push("Claim missions granted 200 Stardust");
+await act(a, a.getByRole("button", { name: /^Summon ×1 for 10 Stardust/ }), "Summon ×1 with Stardust");
+const dusted = a.getByRole("dialog", { name: "Summon result" });
+await dusted.locator('.flip[data-flipped="true"] .tcg').first().waitFor({ timeout: 15_000 });
+await shot(a, "03c-stardust-summon");
+await dusted.getByRole("button", { name: "Done" }).click();
+await a.locator('[data-stardust="190"]').waitFor({ timeout: 15_000 });
+await a.getByRole("button", { name: "Missions claimed this month" }).waitFor();
+if ((await a.locator(".balances .bal").first().innerText()).includes("140.00")) passed.push("Stardust summon spent 10 Stardust and no MONO");
+else throw new Error(`Stardust summon changed MONO: ${await a.locator(".balances .bal").first().innerText()}`);
+await shot(a, "03d-stardust");
+
+// Premium banner: its own deck and pity, 12 MONO a summon, MONO only.
+await a.getByRole("button", { name: "Premium banner" }).click();
+await a.locator('[data-meter="5★"]').getByText("0 / 70").waitFor();
+if (await a.getByRole("button", { name: /Stardust/ }).filter({ hasText: "×1" }).count()) throw new Error("premium banner offers a Stardust summon");
+await act(a, a.getByRole("button", { name: /^Summon ×1 for 12 MONO/ }), "Summon ×1");
+const prem = a.getByRole("dialog", { name: "Summon result" });
+await prem.locator('.flip[data-flipped="true"] .tcg').first().waitFor({ timeout: 15_000 });
+await shot(a, "03e-premium-summon");
+await prem.getByRole("button", { name: "Done" }).click();
+await a.locator('[data-meter="5★"]').getByText("1 / 70").waitFor({ timeout: 15_000 });
+await a.locator(".balances").getByText("128.00").waitFor({ timeout: 15_000 });
+passed.push("Premium banner summon burned 12 MONO and moved its own pity to 1/70");
+await shot(a, "03f-premium");
+await a.getByRole("button", { name: "Main banner" }).click();
 
 await tab(a, "Collection");
 await hero(a, 103).getByLabel("Price in MONO").fill("5");
@@ -86,15 +125,22 @@ await tab(b, "Collection");
 const listing = hero(b, 103, 2);
 await listing.waitFor({ timeout: 15_000 });
 await shot(b, "05-marketplace");
+const vaultBefore = await tokens(VAULT);
 await act(b, listing.getByRole("button", { name: "Buy" }), "Buy");
 await hero(b, 103, 1).waitFor({ timeout: 15_000 });
+const fee = Math.round((await tokens(VAULT) - vaultBefore) * 1e6) / 1e6;
+if (fee !== 0.25) throw new Error(`season vault took ${fee} MONO of the 5 MONO sale, expected 0.25`);
+passed.push("Marketplace fee (5% of 5 MONO) landed in the season vault");
 await shot(b, "06-bought");
 
 // PvP: demo's Seravine challenges, rival's Korrath accepts, both play the best legal move until the battle closes.
 const pick = (p, id) => p.locator(`.ar-pick[data-hero="${id}"]`).first().click();
 await tab(a, "Arena"); await tab(b, "Arena");
 await pick(a, 101);
+const stake = await a.getByLabel("Wager in MONO").inputValue();
+if (stake !== "10") throw new Error(`default duel table is ${stake}`);
 await act(a, a.getByRole("button", { name: /^Challenge with/ }), "Create challenge");
+passed.push("Duel staked at the 10 MONO table");
 await shot(a, "07-challenge");
 await pick(b, 102);
 await b.getByRole("button", { name: "Accept" }).waitFor({ timeout: 20_000 });
@@ -127,7 +173,11 @@ passed.push(`Result banner: ${verdict.split("\n")[0]}`);
 // PvE: each round commits a move and resolves it from the SlotHashes target slot, until the battle settles.
 await a.reload(); await tab(a, "Arena");
 await pick(a, 301);
-await act(a, a.locator('.ar-enemy[data-enemy="1"]').getByRole("button", { name: "Fight" }), "Fight Slime");
+const slime = a.locator('.ar-enemy[data-enemy="1"]');
+await slime.getByText("Win pays ✧ 6 Stardust").waitFor();
+const dustBefore = Number(await a.locator("[data-pve-left]").getAttribute("data-pve-left"));
+const monoBeforePve = await a.locator(".balances .bal").first().innerText();
+await act(a, slime.getByRole("button", { name: "Fight" }), "Fight Slime");
 await a.locator('.stage[data-battle="pve"]').waitFor({ timeout: 20_000 });
 await shot(a, "11-pve");
 let rounds = 0;
@@ -141,14 +191,22 @@ for (; rounds < 80 && !(await a.locator(".ar-result").count()); rounds++) {
   if (rounds === 1) await shot(a, "12-pve-mid");
 }
 if (!(await a.locator(".ar-result").count())) throw new Error(`PvE never settled after ${rounds} rounds`);
-passed.push(`PvE settled after ${rounds} rounds: ${(await a.locator(".ar-result").innerText()).split("\n")[0]}`);
+const pveText = (await a.locator(".ar-result").innerText()).replace(/\s+/g, " ").replace(/ Dismiss$/i, "");
+passed.push(`PvE settled after ${rounds} rounds: ${pveText}`);
 await shot(a, "13-pve-result");
+if (/Victory/.test(pveText)) {
+  if (!/6 Stardust/.test(pveText)) throw new Error(`PvE win paid: ${pveText}`);
+  await a.locator(`[data-pve-left="${dustBefore - 6}"]`).waitFor({ timeout: 15_000 });
+  passed.push("PvE win paid 6 Stardust against the monthly cap");
+}
+if ((await a.locator(".balances .bal").first().innerText()) !== monoBeforePve) throw new Error("PvE moved MONO");
+passed.push("PvE was unstaked: no MONO moved");
 
 }
 
 // ---------- ascension: a 10-summon makes duplicates, then one is burned into its twin ----------
 await tab(a, "Summon");
-await act(a, a.getByRole("button", { name: /^Summon ×10 for/ }), "Summon ×10");
+await act(a, a.getByRole("button", { name: /^Summon ×10 for 100 MONO/ }), "Summon ×10");
 const tenfold = a.getByRole("dialog", { name: "Summon result" });
 await tenfold.waitFor({ timeout: 30_000 });
 await tenfold.getByRole("button", { name: "Reveal all" }).click().catch(() => {});
@@ -168,6 +226,19 @@ await a.locator(`.tcg[data-hero="${ascHero}"] .tcg-tag.con`).first().waitFor({ t
 await expectCount(a.locator(`.tcg[data-hero="${ascHero}"]`), copiesBefore - 1, "Ascension burned the duplicate");
 passed.push(`Ascension raised hero ${ascHero} to C1`);
 await shot(a, "16-ascension-after");
+
+// Fuse: a remaining duplicate is burned for shards.
+const fusable = a.locator("[data-asc-hero]").filter({ has: a.locator("button:not([disabled])", { hasText: /^Fuse for/ }) }).first();
+await fusable.waitFor({ timeout: 20_000 });
+const fuseHero = await fusable.getAttribute("data-asc-hero");
+const fuseCopies = await a.locator(`.tcg[data-hero="${fuseHero}"]`).count();
+const fuseLabel = await fusable.getByRole("button", { name: /^Fuse for/ }).innerText();
+await act(a, fusable.getByRole("button", { name: /^Fuse for/ }), "Fuse \\w+");
+const gained = Number(fuseLabel.match(/\d+/)[0]);
+await a.locator(`[data-shards="${gained}"]`).waitFor({ timeout: 20_000 });
+await expectCount(a.locator(`.tcg[data-hero="${fuseHero}"]`), fuseCopies - 1, "Fuse burned the duplicate");
+passed.push(`Fuse turned a copy of hero ${fuseHero} into ${gained} shards`);
+await shot(a, "16b-fused");
 
 // ---------- 3v3 matches ----------
 const rivalKey = Keypair.fromSecretKey(Uint8Array.from(JSON.parse(readFileSync(new globalThis.URL("../public/demo-player.json", import.meta.url), "utf8")).rival)).publicKey.toBase58();
@@ -246,8 +317,12 @@ await tab(a, "Match"); await tab(b, "Match");
 await a.locator(".mt-bring .mt-tile").first().waitFor({ timeout: 20_000 });
 await setBring(a, ["101:false", "201:false", "301:false", "305:false", "302:true"]);
 await a.getByLabel("Opponent address").fill(rivalKey);
+await a.getByLabel("Stake in MONO").selectOption("10");
+const demoKey = Keypair.fromSecretKey(Uint8Array.from(JSON.parse(readFileSync(new globalThis.URL("../public/demo-player.json", import.meta.url), "utf8")).demo)).publicKey;
+const rivalPk = new PublicKey(rivalKey);
+const staked0 = [await monoOf(demoKey), await monoOf(rivalPk), await tokens(VAULT)];
 await act(a, a.getByRole("button", { name: "Create match" }), "Create match");
-await b.locator("[data-invite]").waitFor({ timeout: 20_000 });
+await b.locator('[data-invite] [data-stake="10"]').waitFor({ timeout: 20_000 });
 await shot(b, "16-invite");
 await act(b, b.getByRole("button", { name: "Join with my bring" }), "Join match");
 await Promise.all([pickTeams(a, "17-pick-demo"), pickTeams(b, null)]);
@@ -258,6 +333,13 @@ await act(a, a.getByRole("button", { name: "Close match" }), "Close match");
 await b.locator(".stage.m3").waitFor({ state: "detached", timeout: 20_000 });
 await a.locator('[data-outcome]').waitFor({ timeout: 20_000 });
 passed.push(`Direct result: ${(await a.locator("[data-outcome]").innerText()).split("\n")[0]}`);
+{
+  const [d, r, v] = [await monoOf(demoKey) - staked0[0], await monoOf(rivalPk) - staked0[1], await tokens(VAULT) - staked0[2]];
+  const round = (x) => Math.round(x * 1e6) / 1e6;
+  const ok = (round(d) === 8.4 && round(r) === -10) || (round(d) === -10 && round(r) === 8.4) || (round(d) === 0 && round(r) === 0);
+  if (!ok || ![0.64, 0].includes(round(v))) throw new Error(`10 MONO table settled demo ${d}, rival ${r}, vault ${v}`);
+  passed.push(`Staked 3v3 at 10 MONO settled on-chain: demo ${round(d)}, rival ${round(r)}, season vault +${round(v)} (8% rake, 40% kept)`);
+}
 await shot(a, "19-direct-result");
 await a.getByRole("button", { name: "Dismiss" }).first().click();
 
@@ -296,8 +378,10 @@ await a.getByRole("button", { name: "Dismiss" }).first().click().catch(() => {})
 await tab(a, "Match"); await tab(b, "Match");
 await a.locator(".mt-bring .mt-tile").first().waitFor({ timeout: 20_000 });
 await a.getByLabel("Opponent address").fill(rivalKey);
+if ((await a.getByLabel("Stake in MONO").inputValue()) !== "0") throw new Error("a new match does not default to a friendly");
+const friendly0 = [await monoOf(demoKey), await monoOf(rivalPk)];
 await act(a, a.getByRole("button", { name: "Create match" }), "Create match");
-await b.locator("[data-invite]").waitFor({ timeout: 20_000 });
+await b.locator('[data-invite] [data-stake="0"]').waitFor({ timeout: 20_000 });
 await act(b, b.getByRole("button", { name: "Join with my bring" }), "Join match");
 await pickTeams(a, null);
 await a.locator("[data-match-phase]").getByText("Team selection").waitFor();
@@ -309,6 +393,8 @@ await a.getByText("Victory by timeout").waitFor({ timeout: 20_000 });
 await act(a, a.getByRole("button", { name: "Close match" }), "Close match");
 await a.locator('[data-outcome="win"]').waitFor({ timeout: 20_000 });
 passed.push("Timeout claim: the silent rival forfeited team selection and the match closed");
+if (await monoOf(demoKey) !== friendly0[0] || await monoOf(rivalPk) !== friendly0[1]) throw new Error("the friendly moved MONO");
+passed.push("The friendly (stake 0) moved no MONO for either player");
 await shot(a, "28-timeout-won");
 
 console.log("passed:", passed.join(", "));

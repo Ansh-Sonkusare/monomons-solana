@@ -186,7 +186,7 @@ class Bot {
     for (let n = 0; n < this.tenPulls; n++) {
       const key = web3.Keypair.generate().publicKey;
       const pull = PDA.pull(key);
-      await send("pull", [await m.pull(10).accountsStrict({ player: this.pk, config: PDA.config, banner, pity: PDA.pity(banner, this.pk), pull, randomnessAccount: key, monoMint: PDA.monoMint, playerMono: mono(this.kp), tokenProgram: spl.TOKEN_PROGRAM_ID, systemProgram: web3.SystemProgram.programId }).instruction()], this.kp);
+      await send("pull", [await m.pull(10, { mono: {} }).accountsStrict({ player: this.pk, config: PDA.config, playerRecord: PDA.player(this.pk), banner, pity: PDA.pity(banner, this.pk), pull, randomnessAccount: key, monoMint: PDA.monoMint, playerMono: mono(this.kp), tokenProgram: spl.TOKEN_PROGRAM_ID, systemProgram: web3.SystemProgram.programId }).instruction()], this.kp);
       await this.reveal(pull, key, banner);
     }
   }
@@ -359,7 +359,7 @@ async function settle(key, mt) {
     } catch { return; }
   }
   const chars = [0, 1].flatMap((s) => mt.bring[s].slice(0, mt.bringLen[s]).map((b) => w(b.character)));
-  await quiet(send("close_match", [await m.closeMatch().accountsStrict({ arenaMatch: key, payer: mt.payer }).remainingAccounts(chars).instruction()], admin));
+  await quiet(send("close_match", [await m.closeMatch().accountsStrict({ arenaMatch: key, payer: mt.payer, config: PDA.config, monoMint: PDA.monoMint, seasonVault: PDA.seasonVault, escrow: null, mono0: null, mono1: null, tokenProgram: spl.TOKEN_PROGRAM_ID }).remainingAccounts(chars).instruction()], admin));
 }
 
 // ---------- the permissionless cranker: forms the neighbour pairs ranked::choose_pair opens with time ----------

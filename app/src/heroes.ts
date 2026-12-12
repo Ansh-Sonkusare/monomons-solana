@@ -26,6 +26,9 @@ export const HEROES: Record<number, Meta> = {
   902: H("Fox Spirit", "Shade fox", "Shadow", "monsters/enemy-foxspirit"),
   903: H("Stone Golem", "Rock guardian", "Earth", "monsters/enemy-golem"),
   904: H("Wyrm", "Cinder drake", "Fire", "monsters/enemy-wyrm"),
+  905: H("Mossling", "Bog sprout", "Earth", "monsters/mossling"),
+  906: H("Voltwing", "Storm hawk", "Wind", "monsters/voltwing"),
+  907: H("Aurelion", "Sun warden", "Light", "monsters/aurelion"),
 };
 export const cap = (s: string) => s[0].toUpperCase() + s.slice(1);
 export const heroMeta = (id: number): Meta => HEROES[id] ?? H(`Hero #${id}`, "Unknown", "", "creatures/emberpup");

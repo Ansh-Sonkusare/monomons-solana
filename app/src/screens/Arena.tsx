@@ -6,12 +6,12 @@ import { short } from "../chain";
 import { HeroArt } from "../HeroCard";
 import { abilityText, describeEffect, heroMeta, rarityClass } from "../heroes";
 import { Backdrop, EMBERS, Sigil } from "./stage";
-import { MAX_TURNS, type Battle, type Character, type Duel, type Enemy, type Hero, type Side, type Snapshot } from "../v4";
+import { MAX_TURNS, period, type Battle, type Character, type Duel, type Enemy, type Hero, type Side, type Snapshot } from "../v4";
 import "./arena.css";
 
 const nameOf = (id: number) => heroMeta(id).name;
 const STAR_NAME: Record<number, string> = { 3: "3★", 4: "4★", 5: "5★" };
-type Result = Finished & { mySide: number };
+type Result = Finished & { mySide: number; pve: boolean };
 
 export default function ArenaScreen() {
   const { w, snap } = useApp();
@@ -30,12 +30,12 @@ export default function ArenaScreen() {
       {result && (
         <div className={`ar-result ${result.winner === result.mySide ? "win" : "lose"}`} role="status">
           {result.winner === result.mySide
-            ? <><b>Victory.</b> You won <span className="num">{result.payout.toFixed(2)}</span> MONO in {result.turns} turns.</>
+            ? <><b>Victory.</b> You won <span className="num">{result.pve ? result.payout.toFixed(0) : result.payout.toFixed(2)}</span> {result.pve ? "Stardust" : "MONO"} in {result.turns} turns.</>
             : <><b>Defeat.</b> The battle ended after {result.turns} turns.</>}
           <button className="gx-btn ghost sm" onClick={() => setResult(null)}>Dismiss</button>
         </div>
       )}
-      {live.map((b) => <BattleStage key={b.pk.toBase58()} b={b} onFinish={(f) => setResult({ ...f, mySide: b.challenger.equals(me) ? 0 : 1 })} />)}
+      {live.map((b) => <BattleStage key={b.pk.toBase58()} b={b} onFinish={(f) => setResult({ ...f, mySide: b.challenger.equals(me) ? 0 : 1, pve: b.mode === "pve" })} />)}
       <section className="gx-panel">
         <div className="gx-head"><h2>Choose a fighter</h2><span className="rule" /><span className="meta">{free.length} ready</span></div>
         {free.length ? (
@@ -63,7 +63,8 @@ export default function ArenaScreen() {
 
 function PvpPanel({ fighter, myOpen }: { fighter: Character | null; myOpen: Battle[] }) {
   const { w, snap, busy, run } = useApp();
-  const [wager, setWager] = useState(10);
+  const tables = snap!.config?.tables ?? [];
+  const [wager, setWager] = useState(tables[0]?.stake ?? 0);
   const [target, setTarget] = useState("");
   const me = w!.publicKey;
   const open = snap!.battles.filter((b) => b.status === "open" && !b.challenger.equals(me) && (!b.target || b.target.equals(me)));
@@ -74,9 +75,9 @@ function PvpPanel({ fighter, myOpen }: { fighter: Character | null; myOpen: Batt
 
   return (
     <section className="gx-panel">
-      <div className="gx-head"><h2>Duels</h2><span className="rule" /><span className="meta">{snap!.config ? snap!.config.battleFeeBps / 100 : 0}% of the pot to the arena vault</span></div>
-      <label className="ar-label" htmlFor="wager">Wager</label>
-      <div className="mk-field"><input id="wager" className="num" type="number" min={1} value={wager} onChange={(e) => setWager(Number(e.target.value))} aria-label="Wager in MONO" /><span>MONO</span></div>
+      <div className="gx-head"><h2>Duels</h2><span className="rule" /><span className="meta">winner takes the pot less the table's rake</span></div>
+      <label className="ar-label" htmlFor="wager">Table</label>
+      <StakePicker id="wager" value={wager} onChange={setWager} label="Wager in MONO" />
       <div className="mk-field"><input placeholder="Opponent address (optional)" value={target} onChange={(e) => setTarget(e.target.value)} aria-label="Opponent address" /></div>
       <button className="gx-btn" disabled={busy || !fighter || wager <= 0 || !targetOk || wager > snap!.mono} onClick={() => run("Create challenge", () => createChallenge(w!, fighter!, wager, targetKey))}>
         {!targetOk ? "Invalid address" : heroName ? `Challenge with ${heroName.split(" ")[0]}` : "Pick a fighter"}
@@ -101,30 +102,44 @@ function PvpPanel({ fighter, myOpen }: { fighter: Character | null; myOpen: Batt
   );
 }
 
+/** The config's wager tables, as a select. `free` adds a stake-0 friendly. */
+export function StakePicker({ id, value, onChange, label, free }: { id?: string; value: number; onChange: (stake: number) => void; label: string; free?: boolean }) {
+  const { snap } = useApp();
+  const c = snap?.config;
+  const rake = (stake: number, bps: number) => Math.min((stake * 2 * bps) / 10_000, c?.rakeCap ?? Infinity);
+  return (
+    <div className="mk-field">
+      <select id={id} className="num" value={value} onChange={(e) => onChange(Number(e.target.value))} aria-label={label}>
+        {free && <option value={0}>Friendly · free</option>}
+        {c?.tables.map((t) => <option key={t.stake} value={t.stake} disabled={t.stake > (snap?.mono ?? 0)}>{t.stake} MONO a side · {rake(t.stake, t.rakeBps)} rake</option>)}
+      </select>
+    </div>
+  );
+}
+
 function PvePanel({ fighter }: { fighter: Character | null }) {
   const { w, snap, busy, run } = useApp();
-  const [wagers, setWagers] = useState<Record<number, number>>({});
   const fighterStars = fighter ? snap!.heroes.get(fighter.heroId)?.stars ?? 3 : 0;
+  const cap = snap!.config?.pveCap ?? 0;
+  const p = snap!.player;
+  const left = Math.max(0, cap - (p && p.pvePeriod === period(Date.now() / 1000) ? p.pveWon : 0));
   return (
     <section className="gx-panel">
-      <div className="gx-head"><h2>Enemies</h2><span className="rule" /><span className="meta">each fights up to a rarity</span></div>
+      <div className="gx-head"><h2>Enemies</h2><span className="rule" /><span className="meta">free to fight · <span className="num" data-pve-left={left}>{left}</span> of {cap} Stardust left this month</span></div>
       {snap!.enemies.map((e) => {
         const hero = snap!.heroes.get(e.heroId);
-        const wager = wagers[e.enemyId] ?? e.minWager;
         const tooStrong = fighterStars > e.maxStars;
-        const bad = wager < e.minWager || wager > e.maxWager || wager > snap!.mono;
         return (
           <div className="ar-enemy" key={e.pk.toBase58()} data-enemy={e.enemyId}>
             {hero && <HeroArt id={hero.id} size={56} stars={hero.stars} />}
             <div>
               <b>{nameOf(e.heroId)}</b> <span className="dim">up to {STAR_NAME[e.maxStars]}</span>
               {hero && <div className="num dim ar-stats">HP {hero.stats.hp} · ATK {hero.stats.atk} · DEF {hero.stats.def} · SPD {hero.stats.spd}</div>}
-              <div className="dim ar-stats">Win pays +{e.rewardBps / 100}% of the wager, from the arena vault</div>
+              <div className="dim ar-stats" data-reward={e.reward}>Win pays ✧ {Math.min(e.reward, left)} Stardust{e.reward > left ? ` (cap reached, normally ${e.reward})` : ""}</div>
             </div>
             <div className="ar-fight">
-              <div className="mk-field"><input className="num" type="number" min={e.minWager} max={e.maxWager} value={wager} onChange={(ev) => setWagers({ ...wagers, [e.enemyId]: Number(ev.target.value) })} aria-label={`Wager against ${nameOf(e.heroId)}`} /><span>{e.minWager}-{e.maxWager}</span></div>
-              <button className="gx-btn ghost sm" disabled={busy || !fighter || tooStrong || bad} title={tooStrong ? `${nameOf(e.heroId)} only fights ${STAR_NAME[e.maxStars]} or lower` : undefined}
-                onClick={() => run(`Fight ${nameOf(e.heroId)}`, () => startPve(w!, fighter!, e, wager))}>{tooStrong ? "Too strong" : "Fight"}</button>
+              <button className="gx-btn ghost sm" disabled={busy || !fighter || tooStrong} title={tooStrong ? `${nameOf(e.heroId)} only fights ${STAR_NAME[e.maxStars]} or lower` : undefined}
+                onClick={() => run(`Fight ${nameOf(e.heroId)}`, () => startPve(w!, fighter!, e))}>{tooStrong ? "Too strong" : "Fight"}</button>
             </div>
           </div>
         );
@@ -255,7 +270,7 @@ function BattleStage({ b, onFinish }: { b: Battle; onFinish: (f: Finished) => vo
 
       <div className="plaque">
         <div className="plaque-title">{pve ? `PvE vs ${foeName}` : "PvP duel"}</div>
-        <div className="plaque-sub num">turn {b.duel.turns} of {MAX_TURNS} · {b.wager} MONO · {secs}</div>
+        <div className="plaque-sub num">turn {b.duel.turns} of {MAX_TURNS} · {b.mode === "pve" ? "unstaked" : `${b.wager} MONO`} · {secs}</div>
       </div>
 
       <div className="arena">
