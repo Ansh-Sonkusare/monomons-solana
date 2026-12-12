@@ -1,0 +1,28 @@
+// In-game lore. Source of truth: docs/lore/*.md (WORLD.md wins conflicts). Keyed by hero id from heroes.ts.
+export type Lore = { faction: string; bio: string; voice: string };
+
+export const LORE: Record<number, Lore> = {
+  101: { faction: "Glaziers' Covenant", bio: "Kept the kiln that leaded the first windows. She tried to recut her brother's pane, and that is how the Glaziers learned a pane can only be cut once.", voice: "Glass remembers every heat it ever held. So do I." },
+  102: { faction: "Bellwrights", bio: "Held a gap in the dry-stone wall around the Bell for 31 years. When a warlord came to muffle a stroke, he stood all night and was found upright at dawn.", voice: "I am not here to win. I am here so the Bell keeps ringing." },
+  103: { faction: "Ashen Choir (Purist)", bio: "Won 38 duels by paying a candle-boy to leak her opponent's opening, until he sold hers too. Every vow is sealed in wax because of her.", voice: "Seal it. I don't want to know. ...I always want to know." },
+  104: { faction: "Lantern Pilgrims", bio: "Read the Bell's marks in the tide flats and once held a stroke still with a silver cup. The Ledger has one blank line that year, and the flood never came.", voice: "I held one stroke. Ask me if the sea was coming. I will tell you I do not know." },
+  201: { faction: "Ashen Choir (Purist)", bio: "Kept a count of the lives he took notched on his axe haft. Then he fought the first sealed rite in the Undercroft and never cut another notch.", voice: "Count them with me. Out loud. Then tell me it was worth it." },
+  202: { faction: "Bellwrights", bio: "Night scribe of the Belfry Ledger. One night a stroke left no mark and he heard a footstep where none should be. He wrote it down anyway.", voice: "The Ledger does not forgive. It doesn't need to. It only needs to be right." },
+  203: { faction: "Lantern Pilgrims", bio: "Walked sixty pilgrims around the Exchequer's gate in midwinter so nobody could weigh their grace. It cost her three friends and most of her fingers.", voice: "Grace is what you carry home. Nobody weighs it at the gate." },
+  204: { faction: "Waxen Exchequer", bio: "Chief assayer of the Mint for thirty years. He knew what the Exchequer cut its wax with in one bad winter, and spent a season giving out the cure.", voice: "A poison is only a remedy that came too early." },
+  205: { faction: "Glaziers' Covenant", bio: "Window-warden who held the gallery all night against men with a writ to add panes to a hung window. One broken arm, no broken panes.", voice: "A pane is cut once. So is a promise." },
+  206: { faction: "Hollow Court", bio: "Climbed the belfry and muffled one stroke of the Unhanded Bell. It cost him his voice, then everything after. He wanted silence and was set in glass.", voice: "Between two strokes there is a place with no sound. I lived there once." },
+  301: { faction: "The Lent", bio: "A hearth dog whose echo remembers only warm stones and the latch of the door. To a hearth dog, you coming through the door makes you home.", voice: "It never learned to guard the house. It only learned to wait for the house to come home." },
+  302: { faction: "The Lent", bio: "A turtle with a garden on its back. In a very long life it did one thing: it stayed where it was while the river changed around it.", voice: "The river has been in a hurry since the First Toll. I have not." },
+  303: { faction: "Glaziers' glass", bio: "A soft lantern moth with wings like stained glass, holding its small light to its chest the way a child holds a candle in a draught.", voice: "Every window in Candlemark began with something small that would not leave the light." },
+  304: { faction: "Roadside", bio: "A scarred boar in a worn leather harness. The harness is part of the echo, and he already belongs to a road.", voice: "Unbuckle him and he will stand still until you buckle it again." },
+  305: { faction: "The Lent", bio: "A bead of water that learned to smile. It cannot hold still, and it does not try.", voice: "Have you heard? Have you HEARD? You haven't. Sit down." },
+  306: { faction: "Pilgrim roads", bio: "A sea-green fox kit with a tail too big for it. Pilgrims say it is no accident it is so often a Caller's first familiar.", voice: "It does not run toward you. It runs past you, and you follow." },
+  901: { faction: "Stray", bio: "A water echo that sat in the bogs so long it forgot where it ended and the bog began.", voice: "It is not smiling at you. It is smiling at everything." },
+  902: { faction: "Stray", bio: "A trickster's familiar from the Wandering. It still carries messages and lies for a warlord who is long gone.", voice: "If the road turns left twice, turn right." },
+  903: { faction: "Stray", bio: "A ruined guardian with an earth echo inside, still guarding something that is no longer there.", voice: "It is not angry. It is on duty." },
+  904: { faction: "Stray", bio: "A Wandering-era drake that never cooled. Its heat has burned since before the walls were raised.", voice: "It is not hungry. It is still burning, and it would like you to burn with it." },
+  905: { faction: "Stray", bio: "A scrap of a forgotten chord that took root and sprouted where old echoes rotted into the ground.", voice: "Pull one and the whole ring shouts." },
+  906: { faction: "Stray", bio: "A wind echo that learned to ride the shockwave of the Bell's strokes across the Murk.", voice: "Count the strokes. Run between them." },
+  907: { faction: "Stray", bio: "The apex Stray, a golden lion. It is not evil. It forgot nothing, and that is the trouble.", voice: "Every other Stray forgot what it was. Aurelion forgot nothing." },
+};

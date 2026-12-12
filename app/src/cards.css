@@ -97,3 +97,9 @@
 .tcg-tag.loan { background: #2a3a4a; color: #cfe6ff; border: 1px solid #5aa9ff; }
 .tcg-tag.con { background: #3a2a10; color: #ffe29a; border: 1px solid #ffc857; }
 .balances .bal .dim { margin-left: 4px; }
+
+/* Lore block under the kit: faction, bio, one voice line. */
+.tcg-lore { display: grid; gap: 3px; padding: 5px 6px; border-top: 1px solid var(--mid); }
+.tcg-lore .k { font: 700 9px/1.2 Cinzel, serif; letter-spacing: .14em; text-transform: uppercase; color: var(--hi); }
+.tcg-lore p { margin: 0; font-size: 11px; line-height: 1.35; color: var(--gx-ink); }
+.tcg-lore q { font: italic 11px/1.35 Cinzel, serif; color: var(--gx-dim); quotes: "\201C" "\201D"; }

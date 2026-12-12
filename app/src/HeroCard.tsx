@@ -1,6 +1,7 @@
 import type { CSSProperties, ReactNode } from "react";
 import "./cards.css";
 import { artUrl, cap, heroMeta, kitRows, rarityClass } from "./heroes";
+import { LORE } from "./lore";
 import { ElementSigil, TIER_COLOR } from "./ui";
 import type { Character, Hero } from "./v4";
 
@@ -66,6 +67,13 @@ export function HeroCard({ hero, c, supply, art = 150, kit = true, children }: {
                 </li>
               ))}
             </ul>
+          )}
+          {kit && LORE[hero.id] && (
+            <div className="tcg-lore">
+              <span className="k">{LORE[hero.id].faction}</span>
+              <p>{LORE[hero.id].bio}</p>
+              <q>{LORE[hero.id].voice}</q>
+            </div>
           )}
           <div className="tcg-foot">
             <span className="num">{c ? `#${c.serial}${supply ? ` of ${supply}` : ""}` : `${hero.stars}★ hero`}</span>

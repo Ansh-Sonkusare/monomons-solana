@@ -131,6 +131,20 @@ export const CODEX: readonly [CodexPage, ...CodexPage[]] = [
     facts: [["Currency", "MONO only"], ["Fee", "5% to the vault"], ["Not for sale", "loaners, soulbound"]],
   },
   {
+    id: "lore", title: "Lore: Orisond", kicker: "The world", art: null,
+    alt: "",
+    lead: "In Orisond every sound began with one toll. The Unhanded Bell hangs in the Tollhallow, the cathedral at the heart of candlelit Candlemark, and no living hand has ever rung it. Each stroke shakes loose the echo of a soul, and the Glaziers set those echoes in stained glass. A pane is cut once, and when a window runs dark its heroes are gone for good. You are a Caller: you bring burned coin to the Altar of Answering, take a soul that answers to you alone, then seal your vow in wax and fight in the Undercroft.",
+    points: [
+      "Bellwrights keep the Belfry Ledger. No hand may touch the Bell.",
+      "Glaziers' Covenant cut the windows and never recut a pane.",
+      "Waxen Exchequer strikes the monos and owns Lantern Row.",
+      "Ashen Choir runs the sealed rites of the Undercroft.",
+      "Lantern Pilgrims walk the Murk and call with grace, not coin. The Hollow Court, below it all, wants to muffle the Bell.",
+      "Season I, The Ashen Crown: the ember in the Choir's Crown has gone out and a smear of violet-black wax sits on its rim. Four windows, four Patrons, one missing flame. Every seal broken this season adds ash to the Crown.",
+    ],
+    facts: [["World", "Orisond"], ["City", "Candlemark"], ["Season I", "The Ashen Crown"]],
+  },
+  {
     id: "fairness", title: "Randomness and fairness", kicker: "Fair play", art: "fairness.png",
     alt: "A golden hourglass beside a chain of stone blocks and a sealed scroll",
     lead: "Summons use the SlotHashes sysvar. There is no oracle that can go offline or be bribed.",
