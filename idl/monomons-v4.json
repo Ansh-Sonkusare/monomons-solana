@@ -33,13 +33,9 @@
           "writable": true
         },
         {
-          "name": "arena_vault",
-          "writable": true
-        },
-        {
-          "name": "admin_mono",
+          "name": "season_vault",
           "docs": [
-            "Receives the marketplace fee in MONO."
+            "The season pool: marketplace fees land here, and it pays season rewards."
           ],
           "writable": true
         },
@@ -51,9 +47,6 @@
         },
         {
           "name": "token_program"
-        },
-        {
-          "name": "associated_token_program"
         },
         {
           "name": "system_program"
@@ -73,11 +66,28 @@
           "type": "u16"
         },
         {
-          "name": "battle_fee_bps",
-          "type": "u16"
+          "name": "turn_timeout_slots",
+          "type": "u64"
         },
         {
-          "name": "turn_timeout_slots",
+          "name": "pve_cap",
+          "type": "u64"
+        },
+        {
+          "name": "tables",
+          "type": {
+            "array": [
+              {
+                "defined": {
+                  "name": "Table"
+                }
+              },
+              5
+            ]
+          }
+        },
+        {
+          "name": "rake_cap",
           "type": "u64"
         }
       ]
@@ -238,6 +248,82 @@
       "args": []
     },
     {
+      "name": "fuse",
+      "discriminator": [
+        217,
+        196,
+        80,
+        243,
+        178,
+        186,
+        12,
+        156
+      ],
+      "accounts": [
+        {
+          "name": "owner",
+          "writable": true,
+          "signer": true
+        },
+        {
+          "name": "config"
+        },
+        {
+          "name": "player_record",
+          "writable": true
+        },
+        {
+          "name": "keep",
+          "docs": [
+            "Another copy of the same hero, proving `dup` is a duplicate. Not modified."
+          ]
+        },
+        {
+          "name": "dup",
+          "writable": true
+        },
+        {
+          "name": "banner",
+          "writable": true
+        }
+      ],
+      "args": []
+    },
+    {
+      "name": "set_fuse_reward",
+      "discriminator": [
+        6,
+        241,
+        2,
+        222,
+        174,
+        154,
+        42,
+        216
+      ],
+      "accounts": [
+        {
+          "name": "admin",
+          "signer": true
+        },
+        {
+          "name": "config",
+          "writable": true
+        }
+      ],
+      "args": [
+        {
+          "name": "reward",
+          "type": {
+            "array": [
+              "u16",
+              3
+            ]
+          }
+        }
+      ]
+    },
+    {
       "name": "register",
       "discriminator": [
         211,
@@ -348,7 +434,12 @@
           "signer": true
         },
         {
-          "name": "config"
+          "name": "config",
+          "writable": true
+        },
+        {
+          "name": "player_record",
+          "writable": true
         },
         {
           "name": "banner",
@@ -387,8 +478,172 @@
         {
           "name": "count",
           "type": "u8"
+        },
+        {
+          "name": "pay",
+          "type": {
+            "defined": {
+              "name": "Currency"
+            }
+          }
         }
       ]
+    },
+    {
+      "name": "claim_missions",
+      "discriminator": [
+        109,
+        220,
+        154,
+        45,
+        209,
+        239,
+        185,
+        206
+      ],
+      "accounts": [
+        {
+          "name": "player",
+          "signer": true
+        },
+        {
+          "name": "config",
+          "writable": true
+        },
+        {
+          "name": "player_record",
+          "writable": true
+        }
+      ],
+      "args": []
+    },
+    {
+      "name": "create_cosmetic",
+      "discriminator": [
+        58,
+        195,
+        172,
+        194,
+        55,
+        82,
+        226,
+        7
+      ],
+      "accounts": [
+        {
+          "name": "admin",
+          "writable": true,
+          "signer": true
+        },
+        {
+          "name": "config"
+        },
+        {
+          "name": "cosmetic",
+          "writable": true
+        },
+        {
+          "name": "system_program"
+        }
+      ],
+      "args": [
+        {
+          "name": "id",
+          "type": "u8"
+        },
+        {
+          "name": "price_mono",
+          "type": "u64"
+        },
+        {
+          "name": "price_shards",
+          "type": "u64"
+        }
+      ]
+    },
+    {
+      "name": "buy_cosmetic",
+      "discriminator": [
+        230,
+        248,
+        5,
+        79,
+        98,
+        204,
+        166,
+        102
+      ],
+      "accounts": [
+        {
+          "name": "player",
+          "writable": true,
+          "signer": true
+        },
+        {
+          "name": "cosmetic"
+        },
+        {
+          "name": "player_record",
+          "writable": true
+        },
+        {
+          "name": "wardrobe",
+          "writable": true
+        },
+        {
+          "name": "mono_mint",
+          "writable": true
+        },
+        {
+          "name": "player_mono",
+          "writable": true
+        },
+        {
+          "name": "token_program"
+        },
+        {
+          "name": "system_program"
+        }
+      ],
+      "args": [
+        {
+          "name": "with_shards",
+          "type": "bool"
+        }
+      ]
+    },
+    {
+      "name": "pay_season_rewards",
+      "discriminator": [
+        152,
+        14,
+        20,
+        194,
+        6,
+        39,
+        32,
+        67
+      ],
+      "accounts": [
+        {
+          "name": "config"
+        },
+        {
+          "name": "season",
+          "writable": true
+        },
+        {
+          "name": "leaderboard"
+        },
+        {
+          "name": "season_vault",
+          "writable": true
+        },
+        {
+          "name": "token_program"
+        }
+      ],
+      "args": []
     },
     {
       "name": "reveal",
@@ -612,9 +867,9 @@
           "writable": true
         },
         {
-          "name": "treasury_mono",
+          "name": "season_vault",
           "docs": [
-            "The admin's MONO ATA. `dup`: the admin may be the buyer or the seller."
+            "Receives the marketplace fee."
           ],
           "writable": true
         },
@@ -672,15 +927,7 @@
           "type": "u16"
         },
         {
-          "name": "reward_bps",
-          "type": "u16"
-        },
-        {
-          "name": "min_wager",
-          "type": "u64"
-        },
-        {
-          "name": "max_wager",
+          "name": "reward",
           "type": "u64"
         },
         {
@@ -783,7 +1030,10 @@
           "writable": true
         },
         {
-          "name": "arena_vault",
+          "name": "mono_mint"
+        },
+        {
+          "name": "season_vault",
           "docs": [
             "Receives any surplus swept from the escrow."
           ],
@@ -883,7 +1133,14 @@
           "writable": true
         },
         {
-          "name": "arena_vault",
+          "name": "mono_mint",
+          "docs": [
+            "The rake's burned share leaves the supply."
+          ],
+          "writable": true
+        },
+        {
+          "name": "season_vault",
           "writable": true
         },
         {
@@ -955,6 +1212,12 @@
           "name": "config"
         },
         {
+          "name": "player_record",
+          "docs": [
+            "Only registered players fight PvE: a win is credited to this record."
+          ]
+        },
+        {
           "name": "character",
           "writable": true
         },
@@ -972,29 +1235,10 @@
           "writable": true
         },
         {
-          "name": "escrow",
-          "writable": true
-        },
-        {
-          "name": "mono_mint"
-        },
-        {
-          "name": "player_mono",
-          "writable": true
-        },
-        {
-          "name": "token_program"
-        },
-        {
           "name": "system_program"
         }
       ],
-      "args": [
-        {
-          "name": "wager",
-          "type": "u64"
-        }
-      ]
+      "args": []
     },
     {
       "name": "commit_pve_turn",
@@ -1056,7 +1300,8 @@
           "signer": true
         },
         {
-          "name": "config"
+          "name": "config",
+          "writable": true
         },
         {
           "name": "battle",
@@ -1066,11 +1311,7 @@
           "name": "slot_hashes"
         },
         {
-          "name": "escrow",
-          "writable": true
-        },
-        {
-          "name": "arena_vault",
+          "name": "player_record",
           "writable": true
         },
         {
@@ -1087,15 +1328,8 @@
           "name": "enemy_hero"
         },
         {
-          "name": "player_mono",
-          "writable": true
-        },
-        {
           "name": "challenger",
           "writable": true
-        },
-        {
-          "name": "token_program"
         }
       ],
       "args": []
@@ -1126,10 +1360,18 @@
         },
         {
           "name": "escrow",
+          "docs": [
+            "PvP only."
+          ],
+          "writable": true,
+          "optional": true
+        },
+        {
+          "name": "mono_mint",
           "writable": true
         },
         {
-          "name": "arena_vault",
+          "name": "season_vault",
           "writable": true
         },
         {
@@ -1138,7 +1380,11 @@
         },
         {
           "name": "challenger_mono",
-          "writable": true
+          "docs": [
+            "PvP only."
+          ],
+          "writable": true,
+          "optional": true
         },
         {
           "name": "opponent_char",
@@ -1185,8 +1431,25 @@
           "signer": true
         },
         {
+          "name": "config"
+        },
+        {
           "name": "arena_match",
           "writable": true
+        },
+        {
+          "name": "escrow",
+          "writable": true
+        },
+        {
+          "name": "mono_mint"
+        },
+        {
+          "name": "creator_mono",
+          "writable": true
+        },
+        {
+          "name": "token_program"
         },
         {
           "name": "system_program"
@@ -1204,6 +1467,10 @@
         {
           "name": "session",
           "type": "pubkey"
+        },
+        {
+          "name": "stake",
+          "type": "u64"
         }
       ]
     },
@@ -1227,6 +1494,17 @@
         {
           "name": "arena_match",
           "writable": true
+        },
+        {
+          "name": "escrow",
+          "writable": true
+        },
+        {
+          "name": "joiner_mono",
+          "writable": true
+        },
+        {
+          "name": "token_program"
         }
       ],
       "args": [
@@ -1257,6 +1535,27 @@
         {
           "name": "arena_match",
           "writable": true
+        },
+        {
+          "name": "config"
+        },
+        {
+          "name": "escrow",
+          "writable": true
+        },
+        {
+          "name": "mono_mint"
+        },
+        {
+          "name": "season_vault",
+          "writable": true
+        },
+        {
+          "name": "creator_mono",
+          "writable": true
+        },
+        {
+          "name": "token_program"
         }
       ],
       "args": []
@@ -1281,6 +1580,38 @@
         {
           "name": "payer",
           "writable": true
+        },
+        {
+          "name": "config"
+        },
+        {
+          "name": "mono_mint",
+          "writable": true
+        },
+        {
+          "name": "season_vault",
+          "writable": true
+        },
+        {
+          "name": "escrow",
+          "docs": [
+            "Staked matches only, as are the two MONO accounts."
+          ],
+          "writable": true,
+          "optional": true
+        },
+        {
+          "name": "mono0",
+          "writable": true,
+          "optional": true
+        },
+        {
+          "name": "mono1",
+          "writable": true,
+          "optional": true
+        },
+        {
+          "name": "token_program"
         }
       ],
       "args": []
@@ -1823,6 +2154,19 @@
       ]
     },
     {
+      "name": "Cosmetic",
+      "discriminator": [
+        191,
+        145,
+        3,
+        226,
+        133,
+        186,
+        64,
+        166
+      ]
+    },
+    {
       "name": "Enemy",
       "discriminator": [
         167,
@@ -1964,6 +2308,19 @@
         248,
         47
       ]
+    },
+    {
+      "name": "Wardrobe",
+      "discriminator": [
+        70,
+        227,
+        212,
+        140,
+        99,
+        180,
+        36,
+        51
+      ]
     }
   ],
   "types": [
@@ -2033,6 +2390,21 @@
           {
             "name": "bump",
             "type": "u8"
+          },
+          {
+            "name": "accepts_soft",
+            "docs": [
+              "`pull` may be paid in Stardust, at `price` Stardust a pull."
+            ],
+            "type": "bool"
+          },
+          {
+            "name": "odds",
+            "type": {
+              "defined": {
+                "name": "Odds"
+              }
+            }
           }
         ]
       }
@@ -2069,6 +2441,21 @@
                 }
               }
             }
+          },
+          {
+            "name": "odds",
+            "type": {
+              "defined": {
+                "name": "Odds"
+              }
+            }
+          },
+          {
+            "name": "accepts_soft",
+            "docs": [
+              "Main banners take Stardust as well as MONO; premium banners take MONO only."
+            ],
+            "type": "bool"
           }
         ]
       }
@@ -2132,7 +2519,7 @@
           {
             "name": "wager",
             "docs": [
-              "MONO base units, per side."
+              "MONO base units, per side. PvE: 0, PvE is never staked."
             ],
             "type": "u64"
           },
@@ -2297,10 +2684,6 @@
             "type": "u16"
           },
           {
-            "name": "battle_fee_bps",
-            "type": "u16"
-          },
-          {
             "name": "turn_timeout_slots",
             "type": "u64"
           },
@@ -2321,6 +2704,89 @@
           {
             "name": "bump",
             "type": "u8"
+          },
+          {
+            "name": "pve_cap",
+            "docs": [
+              "Most Stardust one wallet can win from PvE per `MONTH` period."
+            ],
+            "type": "u64"
+          },
+          {
+            "name": "stardust_granted",
+            "docs": [
+              "Stardust ledger: every Stardust ever granted. Held by players = granted - burned."
+            ],
+            "type": "u64"
+          },
+          {
+            "name": "stardust_burned",
+            "docs": [
+              "Stardust ledger: every Stardust ever spent on pulls."
+            ],
+            "type": "u64"
+          },
+          {
+            "name": "tables",
+            "docs": [
+              "The wager tables: a PvP duel or arena match stakes exactly one of these `stake`s per side."
+            ],
+            "type": {
+              "array": [
+                {
+                  "defined": {
+                    "name": "Table"
+                  }
+                },
+                5
+              ]
+            }
+          },
+          {
+            "name": "rake_cap",
+            "docs": [
+              "Most MONO one settled pot pays in rake."
+            ],
+            "type": "u64"
+          },
+          {
+            "name": "fuse_reward",
+            "docs": [
+              "Shards `fuse` credits per burned copy, by rarity byte (3\u2605, 4\u2605, 5\u2605). The admin retunes it monthly."
+            ],
+            "type": {
+              "array": [
+                "u16",
+                3
+              ]
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "Cosmetic",
+      "docs": [
+        "[\"cosmetic\", id]. A cosmetic costs `price_mono` MONO (burned) or `price_shards` shards; 0 means not sold for that."
+      ],
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "id",
+            "type": "u8"
+          },
+          {
+            "name": "price_mono",
+            "type": "u64"
+          },
+          {
+            "name": "price_shards",
+            "type": "u64"
+          },
+          {
+            "name": "bump",
+            "type": "u8"
           }
         ]
       }
@@ -2328,7 +2794,7 @@
     {
       "name": "Enemy",
       "docs": [
-        "[\"enemy\", enemy_id]. An enemy is a HeroDef that is on no banner, plus economics."
+        "[\"enemy\", enemy_id]. An enemy is a HeroDef that is on no banner, plus the Stardust a win pays."
       ],
       "type": {
         "kind": "struct",
@@ -2342,18 +2808,10 @@
             "type": "u16"
           },
           {
-            "name": "reward_bps",
+            "name": "reward",
             "docs": [
-              "Reward on a win, as bps of the wager."
+              "Stardust a win pays, before the player's per-period cap."
             ],
-            "type": "u16"
-          },
-          {
-            "name": "min_wager",
-            "type": "u64"
-          },
-          {
-            "name": "max_wager",
             "type": "u64"
           },
           {
@@ -2776,6 +3234,13 @@
             "type": "u8"
           },
           {
+            "name": "stake",
+            "docs": [
+              "MONO per side, escrowed at `[\"match_escrow\", match]`. 0 for ranked matches, which are never staked."
+            ],
+            "type": "u64"
+          },
+          {
             "name": "ranked",
             "docs": [
               "Ranked matches are created by `pair_queue` and rated once by `rate_match` before they close."
@@ -2891,6 +3356,43 @@
           {
             "name": "bump",
             "type": "u8"
+          },
+          {
+            "name": "stardust",
+            "docs": [
+              "Free soft currency, a counter rather than a token so it can never be transferred."
+            ],
+            "type": "u64"
+          },
+          {
+            "name": "pve_period",
+            "docs": [
+              "The `MONTH` period `pve_won` counts for."
+            ],
+            "type": "u32"
+          },
+          {
+            "name": "pve_won",
+            "docs": [
+              "Stardust won from PvE in `pve_period`, at most `config.pve_cap`."
+            ],
+            "type": "u64"
+          },
+          {
+            "name": "missions_period",
+            "docs": [
+              "The last `MONTH` period `claim_missions` paid for."
+            ],
+            "type": {
+              "option": "u32"
+            }
+          },
+          {
+            "name": "shards",
+            "docs": [
+              "Cosmetic currency from `fuse`. Never convertible to MONO."
+            ],
+            "type": "u64"
           }
         ]
       }
@@ -3168,6 +3670,13 @@
           {
             "name": "bump",
             "type": "u8"
+          },
+          {
+            "name": "paid",
+            "docs": [
+              "`pay_season_rewards` has run."
+            ],
+            "type": "bool"
           }
         ]
       }
@@ -3228,6 +3737,52 @@
           },
           {
             "name": "Finished"
+          }
+        ]
+      }
+    },
+    {
+      "name": "Table",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "stake",
+            "docs": [
+              "MONO base units per side."
+            ],
+            "type": "u64"
+          },
+          {
+            "name": "rake_bps",
+            "docs": [
+              "Rake on the pot (both stakes), before `rake_cap`."
+            ],
+            "type": "u16"
+          }
+        ]
+      }
+    },
+    {
+      "name": "Wardrobe",
+      "docs": [
+        "[\"cosmetics\", player]. Bit `id` set = owned."
+      ],
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "owned",
+            "type": {
+              "array": [
+                "u8",
+                32
+              ]
+            }
+          },
+          {
+            "name": "bump",
+            "type": "u8"
           }
         ]
       }
@@ -3345,6 +3900,23 @@
           },
           {
             "name": "Def"
+          }
+        ]
+      }
+    },
+    {
+      "name": "Currency",
+      "docs": [
+        "What a pull is paid with. Stardust and MONO share base units: a pull costs `banner.price` of either."
+      ],
+      "type": {
+        "kind": "enum",
+        "variants": [
+          {
+            "name": "Mono"
+          },
+          {
+            "name": "Stardust"
           }
         ]
       }
@@ -3751,6 +4323,50 @@
       }
     },
     {
+      "name": "Odds",
+      "docs": [
+        "A banner's 5\u2605 pity curve, 4\u2605 base rate and featured share. The 4\u2605 soft and hard pity are global."
+      ],
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "base5_bps",
+            "type": "u16"
+          },
+          {
+            "name": "soft5",
+            "docs": [
+              "From this pull count on, each pull adds `step5_bps` to the 5\u2605 rate."
+            ],
+            "type": "u8"
+          },
+          {
+            "name": "step5_bps",
+            "type": "u16"
+          },
+          {
+            "name": "hard5",
+            "docs": [
+              "This pull count is a guaranteed 5\u2605."
+            ],
+            "type": "u8"
+          },
+          {
+            "name": "base4_bps",
+            "type": "u16"
+          },
+          {
+            "name": "featured_bps",
+            "docs": [
+              "Chance a 5\u2605 is the featured hero when not guaranteed: 5,000 is a 50/50, 10,000 always featured."
+            ],
+            "type": "u16"
+          }
+        ]
+      }
+    },
+    {
       "name": "Pick",
       "docs": [
         "A team choice from the player's own bring, committed blind. `picks[0]` leads."
@@ -3800,7 +4416,7 @@
           {
             "name": "since_five",
             "docs": [
-              "Pulls since the last 5\u2605 awarded, 0..=HARD_FIVE."
+              "Pulls since the last 5\u2605 awarded, 0..=the banner's `hard5`."
             ],
             "type": "u8"
           },
@@ -3951,41 +4567,6 @@
       }
     },
     {
-      "name": "BattleFinished",
-      "type": {
-        "fields": [
-          {
-            "name": "battle",
-            "type": "pubkey"
-          },
-          {
-            "name": "mode",
-            "type": {
-              "defined": {
-                "name": "Mode"
-              }
-            }
-          },
-          {
-            "name": "winner",
-            "type": "u8"
-          },
-          {
-            "name": "turns",
-            "type": "u16"
-          },
-          {
-            "docs": [
-              "MONO paid to the winning player (0 when a PvE enemy wins)."
-            ],
-            "name": "payout",
-            "type": "u64"
-          }
-        ],
-        "kind": "struct"
-      }
-    },
-    {
       "name": "MatchRated",
       "type": {
         "fields": [
@@ -4054,6 +4635,41 @@
             ],
             "name": "repeat",
             "type": "bool"
+          }
+        ],
+        "kind": "struct"
+      }
+    },
+    {
+      "name": "BattleFinished",
+      "type": {
+        "fields": [
+          {
+            "name": "battle",
+            "type": "pubkey"
+          },
+          {
+            "name": "mode",
+            "type": {
+              "defined": {
+                "name": "Mode"
+              }
+            }
+          },
+          {
+            "name": "winner",
+            "type": "u8"
+          },
+          {
+            "name": "turns",
+            "type": "u16"
+          },
+          {
+            "docs": [
+              "PvP: MONO paid to the winner. PvE: Stardust granted to the player (0 on a loss)."
+            ],
+            "name": "payout",
+            "type": "u64"
           }
         ],
         "kind": "struct"
@@ -4416,6 +5032,54 @@
     {
       "code": 6075,
       "name": "RankedNonce"
+    },
+    {
+      "code": 6076,
+      "name": "SoftNotAccepted"
+    },
+    {
+      "code": 6077,
+      "name": "NotEnoughStardust"
+    },
+    {
+      "code": 6078,
+      "name": "MissionsClaimed"
+    },
+    {
+      "code": 6079,
+      "name": "BadOdds"
+    },
+    {
+      "code": 6080,
+      "name": "NotATableStake"
+    },
+    {
+      "code": 6081,
+      "name": "BadTables"
+    },
+    {
+      "code": 6082,
+      "name": "AlreadyOwned"
+    },
+    {
+      "code": 6083,
+      "name": "NotForSale"
+    },
+    {
+      "code": 6084,
+      "name": "NotEnoughShards"
+    },
+    {
+      "code": 6085,
+      "name": "SeasonNotOver"
+    },
+    {
+      "code": 6086,
+      "name": "AlreadyPaid"
+    },
+    {
+      "code": 6087,
+      "name": "WrongRewardAccount"
     }
   ],
   "events": [
@@ -4434,19 +5098,6 @@
     },
     {
       "discriminator": [
-        216,
-        198,
-        118,
-        186,
-        252,
-        198,
-        15,
-        109
-      ],
-      "name": "BattleFinished"
-    },
-    {
-      "discriminator": [
         144,
         145,
         192,
@@ -4457,6 +5108,19 @@
         61
       ],
       "name": "MatchRated"
+    },
+    {
+      "discriminator": [
+        216,
+        198,
+        118,
+        186,
+        252,
+        198,
+        15,
+        109
+      ],
+      "name": "BattleFinished"
     },
     {
       "discriminator": [

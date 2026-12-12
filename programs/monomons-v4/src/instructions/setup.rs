@@ -46,6 +46,7 @@ pub struct Initialize<'info> {
     pub system_program: Program<'info, System>,
 }
 
+#[allow(clippy::too_many_arguments)]
 pub fn initialize(
     mut ctx: Context<Initialize>,
     mono_price: u64,

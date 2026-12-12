@@ -25,6 +25,7 @@ declare_id!("JAQCdpdYMFwXgSZGAmd52986gNteKSPVzJGg5JuxMcsu");
 pub mod monomons_v4 {
     use super::*;
 
+    #[allow(clippy::too_many_arguments)]
     pub fn initialize(
         ctx: Context<Initialize>,
         mono_price: u64,

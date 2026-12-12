@@ -1,3 +1,4 @@
+#![allow(clippy::result_large_err)]
 //! LiteSVM tests for the v4 instructions: heroes, banners, pity pulls, reveal and ability combat.
 //! Randomness is the SlotHashes sysvar, written directly by the tests.
 mod common;
