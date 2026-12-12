@@ -35,12 +35,32 @@ uv run test_pixel.py                     # invariant check
 |----------|---------|---------|-----------|--------------------------------------------|
 | scene    | 576x360 | x5      | 2880x1800 | opaque                                     |
 | card     | 300x300 | x4      | 1200x1200 | opaque                                     |
-| hero     | 84x126  | x5      | 420x630   | generated on flat magenta, keyed out       |
+| hero     | 105x157 | x4      | 420x630   | magenta keyed out; 2px top pad to 630      |
+| creature | 96x96   | x4      | 384x384   | generated on flat magenta, keyed out       |
 | monster  | 64x64   | x4      | 256x256   | generated on flat magenta, keyed out       |
 | logo     | 120x40  | x6      | 720x240   | keeps the source alpha (banner: 168x56 x5) |
 
 Override any preset with `--native WxH --scale N`. `--native auto` keeps the grid that proper-pixel-art detects
 in the image (use it when the generator already drew clean pixels).
+
+Sprite presets (hero, creature, monster) fit the subject instead of centre-cropping: the generator's own grid is
+kept when it already puts the subject at 85-100% of the free height, otherwise the subject is resampled to fill it,
+with a 3px margin on the sides and top and 2px at the bottom. Near-neutral colours map only onto Apollo's grey ramp,
+so steel, fur and white hair never go brown, and a dark colour covering 30% of a cell wins it, which keeps eyes and
+outlines.
+
+`--ref` is the IDENTITY reference (copy this character exactly); `--style-ref` is style and framing only.
+
+## Roster redo
+
+```sh
+uv run redo.py status                    # queue: candidates per sprite, which are shipped
+uv run redo.py gen [name...] --cap 12    # resumable; skips sprites that have candidates, stops on a usage limit
+uv run redo.py ship seravine 03          # app file -> old/, out/redo/seravine-03.png -> app
+uv run roster.py out/roster-x.png a.png b.png --h 315   # contact sheet on the app's dark background
+```
+
+Identity is the sprite's pre-redo art, style is `app/public/heroes/brannoc.png`. Briefs: `scenes/redo/<name>.txt`.
 
 ## Palette
 

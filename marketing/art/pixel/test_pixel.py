@@ -25,6 +25,17 @@ s = np.full((630, 420, 3), KEY, np.uint8); s[150:500, 120:300] = (180, 60, 50)
 Image.fromarray(s).save(d / "hero.png")
 process("hero", d / "hero.png", d / "h.png")
 h = np.asarray(Image.open(d / "h.native.png"))
-assert h.shape == (126, 84, 4) and h[0, 0, 3] == 0 and h[60, 42, 3] == 255
+assert h.shape == (157, 105, 4) and h[0, 0, 3] == 0 and h[78, 52, 3] == 255
+assert Image.open(d / "h.png").size == (420, 630)
 assert {tuple(c) for c in h[h[..., 3] > 0][:, :3]} <= pal
+print("ok")
+
+# a near-neutral warm grey must land on Apollo's grey ramp, not a brown
+from pixel import GREY_CHROMA, oklab
+s = np.full((630, 420, 3), KEY, np.uint8); s[150:500, 120:300] = (128, 122, 118)
+Image.fromarray(s).save(d / "grey.png")
+process("hero", d / "grey.png", d / "g.png")
+g = np.asarray(Image.open(d / "g.native.png"))
+c = oklab(g[g[..., 3] > 0][:, :3])
+assert (np.hypot(c[:, 1], c[:, 2]) < GREY_CHROMA).all(), "neutral went brown"
 print("ok")

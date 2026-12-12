@@ -19,7 +19,8 @@ HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[2]
 PALETTE = HERE / "apollo.hex"
 KEY = (255, 0, 255)
-PINKS = ("c65197", "df84a5")  # Apollo's two pinks: scenes drop them so glass and violet stay on-brand  # flat background the generator paints behind sprites; keyed out
+PINKS = ("c65197", "df84a5")  # Apollo's two pinks: scenes drop them so glass and violet stay on-brand
+GREY_CHROMA = 0.045  # source colours below this OKLab chroma map only onto Apollo's grey ramp, never to brown
 
 # native size, integer upscale, transparent bg, dither strength, prompt guidance
 PRESETS = {
@@ -27,12 +28,21 @@ PRESETS = {
         "a wide environment illustration drawn on a 576x360 pixel canvas")),
     "card": dict(native=(300, 300), scale=4, alpha=False, dither=0.0, exclude=PINKS, brief=(
         "a square card illustration drawn on a 300x300 pixel canvas")),
-    "hero": dict(native=(84, 126), scale=5, alpha=True, dither=0.0, brief=(
-        "a single full-body character sprite, about 120 pixels tall on an 84x126 pixel canvas, "
-        "front three-quarter view, standing, whole body in frame with a small margin")),
+    # 105x157 x4 = 420x628, padded 2px on top to the app's 420x630 slot (heroes/brannoc.png)
+    "hero": dict(native=(105, 157), scale=4, canvas=(420, 630), alpha=True, dither=0.0, brief=(
+        "a single full-body character sprite, about 140 pixels tall on a 105x157 pixel canvas, front three-quarter "
+        "view, standing. Slim, readable silhouette with a GENEROUS empty margin on every side: nothing (weapon, "
+        "hair, cape, effects) touches or crosses the canvas edge. Clean 1-2 pixel dark outline around the whole "
+        "figure, flat colour clusters rather than noisy texture, and a clear, readable face with distinct eyes")),
+    "creature": dict(native=(96, 96), scale=4, alpha=True, dither=0.0, brief=(
+        "a single small creature sprite, about 76 pixels tall on a 96x96 pixel canvas, three-quarter view. "
+        "Compact readable silhouette with a generous empty margin on every side, nothing touching the canvas edge; "
+        "clean 1-2 pixel dark outline, flat colour clusters, a clear expressive face")),
     "logo": dict(native=(120, 40), scale=6, alpha=True, dither=0.0, brief="a game logo"),
     "monster": dict(native=(64, 64), scale=4, alpha=True, dither=0.0, brief=(
-        "a single creature sprite, about 56 pixels tall on a 64x64 pixel canvas, whole body in frame")),
+        "a single creature sprite, about 52 pixels tall on a 64x64 pixel canvas, three-quarter view. Compact "
+        "readable silhouette with a generous empty margin on every side, nothing touching the canvas edge; clean "
+        "1-2 pixel dark outline, flat colour clusters, a clear face")),
 }
 
 STYLE = """TRUE HAND-PLACED PIXEL ART in the tradition of premium modern pixel-art games (Octopath Traveler, \
@@ -46,8 +56,13 @@ midnight blue-black, deep crimson, antique gold, bone and candlelight, with smal
 Clear value structure: one dominant light, secondary rim lights, deep readable shadows; only the focal point \
 has the brightest values. Strong readable silhouettes and a clear focal hierarchy. \
 STRICTLY NO text, letters, numbers, runes, glyphs, UI, frames, borders, logos or watermarks. \
-Characters must match the attached reference art EXACTLY (face, hair, outfit, colours, weapon); they are \
-original characters and must not resemble any existing franchise character."""
+Characters are original and must not resemble any existing franchise character."""
+
+IDENTITY = ("The first {n} attached image(s) are the IDENTITY reference: this exact character. Copy its design "
+            "exactly: face, hair, body type, gender, outfit, colours, weapon, element motif and silhouette. This is "
+            "a restyle, not a redesign; change nothing about who it is.")
+STYLE_REF = ("The last {n} attached image(s) are STYLE references only: match their pixel density, outline weight, "
+             "flat shading, palette mood and framing, but do NOT copy their character, costume or pose.")
 
 SPRITE_BG = (" Draw the subject alone on a perfectly flat, uniform pure magenta #FF00FF background with no "
              "shadow, floor, gradient or scenery; do not use magenta anywhere on the subject.")
@@ -100,6 +115,9 @@ def downsample(rgb, alpha, xs, ys, pal, dither):
     pal_lab = oklab(pal)
     lab = oklab(rgb)
     idx = nearest(lab, pal_lab)  # full-res palette map
+    greys = np.flatnonzero(np.hypot(pal_lab[:, 1], pal_lab[:, 2]) < GREY_CHROMA)
+    neutral = np.hypot(lab[..., 1], lab[..., 2]) < GREY_CHROMA
+    idx[neutral] = greys[nearest(lab[neutral], pal_lab[greys])]
     H, W = idx.shape
     cx = np.clip(np.searchsorted(xs, np.arange(W), side="right") - 1, 0, len(xs) - 2)
     cy = np.clip(np.searchsorted(ys, np.arange(H), side="right") - 1, 0, len(ys) - 2)
@@ -112,6 +130,11 @@ def downsample(rgb, alpha, xs, ys, pal, dither):
     P, n = len(pal), nw * nh
     hist = np.bincount(cell * P + idx.ravel(), wgt, n * P).reshape(n, P)
     out = hist.argmax(1)
+    # line-art bias: a dark colour covering 30%+ of a cell beats a lighter majority (keeps eyes, outlines)
+    share = hist / np.maximum(hist.sum(1, keepdims=True), 1e-9)
+    Lp = pal_lab[:, 0]
+    dark = np.where(share >= 0.3, Lp[None, :], np.inf).argmin(1)
+    out = np.where(Lp[dark] < Lp[out] - 0.2, dark, out)
     cnt = np.bincount(cell, None, n)[:, None]
     mean = np.stack([np.bincount(cell, lab[..., i].ravel(), n) for i in range(3)], 1) / cnt
     var = np.stack([np.bincount(cell, lab[..., i].ravel() ** 2, n) for i in range(3)], 1) / cnt - mean ** 2
@@ -170,6 +193,35 @@ def outline(rgba, pal):
     return rgba
 
 
+# ---------------------------------------------------------------- fit
+
+FIT_MARGIN = (3, 3, 2)  # sides, top, bottom: native pixels kept empty around a sprite
+
+
+def fit_grid(im, alpha, native):
+    """Cell edges for a generated sprite. The generator draws on its own pixel grid, which varies per image
+    (8-12 px cells seen). When that grid puts the subject at 85-100% of the free canvas height it is used as is,
+    so every pixel stays crisp; otherwise the subject is resampled to fill the free height."""
+    W, H = native
+    aw, ah = W - 2 * FIT_MARGIN[0], H - FIT_MARGIN[1] - FIT_MARGIN[2]
+    ys_, xs_ = np.nonzero(alpha)
+    l, r, t, b = xs_.min(), xs_.max() + 1, ys_.min(), ys_.max() + 1
+    gx, gy = detect_grid(im)
+    c = float(np.median(np.diff(gx)))
+    if (b - t) / c <= ah and (r - l) / c <= aw and (b - t) / c >= 0.85 * ah:
+        l, t = gx[gx <= l].max(initial=0), gy[gy <= t].max(initial=0)  # snap to the generator's grid
+        how = f"native grid {c:.0f}px"
+    else:
+        c = max((b - t) / ah, (r - l) / aw)
+        how = f"resampled {c:.1f}px cells"
+    nx, ny = int(np.ceil((r - l) / c)), int(np.ceil((b - t) / c))
+    xs = np.minimum(np.round(np.arange(nx + 1) * c), im.width - l).astype(int)
+    ys = np.minimum(np.round(np.arange(ny + 1) * c), im.height - t).astype(int)
+    xs, ys = np.unique(xs), np.unique(ys)
+    box = (int(l), int(t), int(l + xs[-1]), int(t + ys[-1]))
+    return im.crop(box), alpha[box[1]:box[3], box[0]:box[2]], xs, ys, how
+
+
 # ---------------------------------------------------------------- process
 
 def process(preset, raw, out, native=None, scale=None, dither=None, line=False):
@@ -177,16 +229,23 @@ def process(preset, raw, out, native=None, scale=None, dither=None, line=False):
     pal = load_palette(exclude=cfg.get("exclude", ()))
     src = Image.open(raw)
     im = src.convert("RGB")
+    native_override = native is not None or scale is not None
     native = native or cfg["native"]
     alpha = None
     if cfg["alpha"]:
         if "A" in src.getbands():  # already transparent (existing sprite / logo)
             alpha = np.asarray(src.getchannel("A"))
         else:  # generated on flat magenta: key it out
-            key = np.sqrt(((oklab(np.asarray(im)) - oklab(np.array(KEY, np.uint8))) ** 2).sum(-1)) < 0.18
+            d = np.sqrt(((oklab(np.asarray(im)) - oklab(np.array(KEY, np.uint8))) ** 2).sum(-1))
+            key = d < 0.18
+            near = np.asarray(Image.fromarray(key).filter(ImageFilter.MaxFilter(5)))
+            key |= near & (d < 0.32)  # anti-aliased magenta fringe around the subject
             alpha = np.where(key, 0, 255).astype(np.uint8)
+    fit = None
     if native == "auto":
         xs, ys = detect_grid(im)
+    elif cfg["alpha"] and not native_override and "A" not in src.getbands():
+        im, alpha, xs, ys, fit = fit_grid(im, alpha, native)
     else:
         aspect = native[0] / native[1]
         w, h = im.size
@@ -208,22 +267,40 @@ def process(preset, raw, out, native=None, scale=None, dither=None, line=False):
         if line:
             px = outline(px, pal)
     small = Image.fromarray(px)
+    if fit:
+        W, H = native
+        box = small.getbbox() or (0, 0, 1, 1)
+        small = small.crop(box)
+        canvas = Image.new("RGBA", (W, H))
+        canvas.paste(small, ((W - small.width) // 2, H - FIT_MARGIN[2] - small.height))
+        small = canvas
+        print(f"  fit: {fit}, subject {box[2] - box[0]}x{box[3] - box[1]} in {W}x{H}")
     out = Path(out)
     out.parent.mkdir(parents=True, exist_ok=True)
     small.save(out.with_suffix(".native.png"))
     s = scale or cfg["scale"]
-    small.resize((small.width * s, small.height * s), Image.NEAREST).save(out)
+    big = small.resize((small.width * s, small.height * s), Image.NEAREST)
+    if cfg.get("canvas") and not native_override and big.size != cfg["canvas"]:  # bottom-anchored pad
+        W, H = cfg["canvas"]
+        padded = Image.new(big.mode, (W, H))
+        padded.paste(big, ((W - big.width) // 2, H - big.height))
+        big = padded
+    big.save(out)
     print(f"{out}  native {small.width}x{small.height} x{s}  colours {len(np.unique(idx[a] if a is not None else idx))}/{len(pal)}")
     return out
 
 
 # ---------------------------------------------------------------- generate
 
-def gen_one(preset, scene, out, refs, effort):
+def gen_one(preset, scene, out, refs, effort, style_refs=()):
     cfg = PRESETS[preset]
     aspect = "square" if cfg["native"][0] == cfg["native"][1] else (
         "landscape" if cfg["native"][0] > cfg["native"][1] else "portrait")
     style = STYLE.format(brief=cfg["brief"]) + (SPRITE_BG if cfg["alpha"] else "")
+    if refs:
+        style += "\n\n" + IDENTITY.format(n=len(refs))
+    if style_refs:
+        style += "\n\n" + STYLE_REF.format(n=len(style_refs))
     prompt = (f"Use your image generation tool at its HIGHEST quality setting to create exactly ONE image, "
               f"{aspect} orientation. Before generating, think carefully about composition, lighting and pixel "
               f"consistency, and write the most precise image prompt you can from the brief below.\n\n{style}\n\n"
@@ -231,7 +308,7 @@ def gen_one(preset, scene, out, refs, effort):
               f"resize, crop or edit it) to {out} . Do not create or modify any other file. Reply with just the saved path.")
     args = ["codex", "exec", "-c", f"model_reasoning_effort={effort}", "--skip-git-repo-check",
             "-s", "workspace-write", "-C", str(ROOT), "--add-dir", str(Path(out).parent)]
-    for r in refs:
+    for r in [*refs, *style_refs]:
         args += ["-i", str(Path(r).resolve())]
     t = time.time()
     log = Path(out).with_suffix(".log")
@@ -242,7 +319,7 @@ def gen_one(preset, scene, out, refs, effort):
     return out if ok else None
 
 
-def gen(preset, scene_file, rawdir, refs, n, effort):
+def gen(preset, scene_file, rawdir, refs, n, effort, style_refs=()):
     scene = Path(scene_file).read_text().strip()
     rawdir = Path(rawdir).resolve()
     rawdir.mkdir(parents=True, exist_ok=True)
@@ -250,7 +327,7 @@ def gen(preset, scene_file, rawdir, refs, n, effort):
     start = len(list(rawdir.glob(f"{stem}-*.png")))
     outs = [rawdir / f"{stem}-{start + i + 1:02d}.png" for i in range(n)]
     with ThreadPoolExecutor(n) as ex:
-        return [o for o in ex.map(lambda o: gen_one(preset, scene, o, refs, effort), outs) if o]
+        return [o for o in ex.map(lambda o: gen_one(preset, scene, o, refs, effort, style_refs), outs) if o]
 
 
 def main():
@@ -259,7 +336,8 @@ def main():
     ap.add_argument("preset", choices=PRESETS)
     ap.add_argument("src")
     ap.add_argument("out")
-    ap.add_argument("--ref", action="append", default=[])
+    ap.add_argument("--ref", action="append", default=[], help="identity reference: copy this character exactly")
+    ap.add_argument("--style-ref", action="append", default=[], help="style/framing reference only")
     ap.add_argument("-n", type=int, default=4)
     ap.add_argument("--effort", default=os.environ.get("EFFORT", "xhigh"))
     ap.add_argument("--native", help="WxH, or 'auto' to keep the generator's detected grid")
@@ -271,10 +349,10 @@ def main():
     if a.cmd == "process":
         process(a.preset, a.src, a.out, native, a.scale, a.dither, a.outline)
     elif a.cmd == "gen":
-        gen(a.preset, a.src, a.out, a.ref, a.n, a.effort)
+        gen(a.preset, a.src, a.out, a.ref, a.n, a.effort, a.style_ref)
     else:
         out = Path(a.out)
-        for raw in gen(a.preset, a.src, out.parent / "raw", a.ref, a.n, a.effort):
+        for raw in gen(a.preset, a.src, out.parent / "raw", a.ref, a.n, a.effort, a.style_ref):
             process(a.preset, raw, out.parent / f"{out.stem}-{raw.stem.split('-')[-1]}.png",
                     native, a.scale, a.dither, a.outline)
 
