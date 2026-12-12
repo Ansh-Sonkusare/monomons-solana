@@ -11,7 +11,7 @@ This is version 4, the final build for the Turbin3 Q4 2026 Builders Cohort capst
 | Account types | 17 |
 | Errors | 88 |
 | Events | 4 |
-| Tests | 205 LiteSVM tests, plus a 25-test black-box suite that runs against any cluster |
+| Tests | 221 LiteSVM tests, plus a 26-test black-box suite that runs against any cluster |
 | Randomness | The SlotHashes sysvar. No oracle. |
 | Currency | MONO. USDC only buys MONO. Stardust is a free counter that cannot be transferred. |
 
@@ -301,13 +301,13 @@ cargo test --release -p monomons-v4
 python3 scripts/build-idl.py monomons-v4
 ```
 
-`cargo test` does not rebuild the `.so`, so build first. The 219 tests are:
+`cargo test` does not rebuild the `.so`, so build first. The 221 tests are:
 
 | Suite | Tests | Covers |
 |---|---|---|
-| Unit tests in `src/` | 82 | Gacha pity and deck draws, combat, the commit hash layout, rating, constellations, validation |
+| Unit tests in `src/` | 83 | Gacha pity and deck draws, combat, the commit hash layout, rating, constellations, validation |
 | `tests/v4.rs` | 48 | Heroes, banners, summon, the market, PvE, Stardust, fuse, cosmetics |
-| `tests/ranked.rs` | 22 | Profiles, the queue, pairing, rating, the leaderboard, the season grace, season rewards |
+| `tests/ranked.rs` | 23 | Profiles, the queue, pairing, rating, the leaderboard, the season grace, season rewards |
 | `tests/slot_hashes.rs` | 18 | Target slots, skipped slots, re-rolls, forfeits, aged-out hashes |
 | `tests/arena.rs` | 16 | 3v3 matches, commit-reveal, bans, replacements, timeouts, escrow and rake |
 | `tests/constellation.rs` | 16 | Ascension, fuse, the 15% power budget |

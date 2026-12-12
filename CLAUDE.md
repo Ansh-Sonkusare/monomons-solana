@@ -3,7 +3,7 @@
 > Current status and next steps: `docs/STATUS.md`. Full spec: `README.md`. Design: `docs/DESIGN-v4.md`, `docs/DESIGN-v4-arena.md`. Economy: `docs/ECONOMY.md`. Ranked tuning: `docs/RANKED-TUNING.md`. Devnet deploy and upgrade: `scripts/devnet/UPGRADE.md`. Lore: `docs/lore/`.
 
 ## What this is
-Monomons (the game name stays "Monomons") is a hero-collecting game on Solana for the Turbin3 Q4 2026 capstone (Collectibles track). Players own what they pull: banners are decks with a fixed supply per hero, and heroes change hands only through the program's own market. Heroes fight in on-chain 3v3 commit-reveal matches, and a ranked ladder rates them with integer Elo. Everything is one Anchor program, `programs/monomons-v4` (46 instructions, 17 account types), with a React client in `app/`.
+Monomons (the game name stays "Monomons") is a hero-collecting game on Solana for the Turbin3 Q4 2026 capstone (Collectibles track). Players own what they pull: banners are decks with a fixed supply per hero, and heroes change hands only through the program's own market. Heroes fight in on-chain 3v3 commit-reveal matches, and a ranked ladder rates them with integer Elo. Everything is one Anchor program, `programs/monomons-v4` (46 instructions, 18 account types), with a React client in `app/`.
 
 Branch `v4` is the live line. v3 (Switchboard VRF, stats rolled at reveal, MONO-wagered PvE paying MONO) is the Assignment 2 program, kept on its own branch and at `CSYXJneXt8EAQbhrj5bv14WjHKb3bHF7BLQTgY6NhtSG`. Do not port v3 rules into v4.
 
