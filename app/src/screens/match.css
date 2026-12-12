@@ -36,3 +36,9 @@
 .mt-card { width: 148px; }
 .mt-tile .art, .mt-card .art { width: 56px; height: 56px; max-width: none !important; object-fit: contain; justify-self: center; }
 .mt-card .mt-btns { width: 100%; } .mt-card .mt-btns .gx-btn { flex: 1; padding: 0 4px; min-width: 0; }
+.mt-bringbox { margin: 6px 0 10px; }
+.mt-bringbox > summary { display: flex; align-items: center; gap: 10px; cursor: pointer; list-style: none; }
+.mt-bringbox > summary::-webkit-details-marker { display: none; }
+.mt-bringbox > summary .ar-label { margin: 0; }
+.mt-chosen { display: flex; gap: 4px; flex: 1; flex-wrap: wrap; }
+.mt-bringbox[open] > summary .gx-btn { opacity: .6; }

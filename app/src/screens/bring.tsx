@@ -38,8 +38,13 @@ export function useBring(s: Snapshot) {
 export function BringPicker({ s, bring }: { s: Snapshot; bring: ReturnType<typeof useBring> }) {
   const sorted = [...bring.free].sort((a, b) => starsOf(s, b.heroId) - starsOf(s, a.heroId) || a.heroId - b.heroId);
   return (
-    <div>
-      <div className="ar-label">Bring 3 to 6 heroes ({bring.chosen.length} chosen). You pick your team of 3 once the match opens.</div>
+    <details className="mt-bringbox">
+      <summary>
+        <span className="ar-label">Bringing {bring.chosen.length} of 3 to 6</span>
+        <span className="mt-chosen">{bring.chosen.map((c) => { const h = s.heroes.get(c.heroId); return h && <HeroArt key={c.pk.toBase58()} id={h.id} size={32} stars={h.stars} />; })}</span>
+        <span className="gx-btn ghost sm">Change</span>
+      </summary>
+      <div className="dim">You pick your team of 3 once the match opens.</div>
       <div className="mt-bring" role="group" aria-label="Bring">
         {sorted.map((c) => {
           const hero = s.heroes.get(c.heroId);
@@ -53,7 +58,7 @@ export function BringPicker({ s, bring }: { s: Snapshot; bring: ReturnType<typeo
           );
         })}
       </div>
-    </div>
+    </details>
   );
 }
 

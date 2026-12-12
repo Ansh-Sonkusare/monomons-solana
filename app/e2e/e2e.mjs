@@ -257,6 +257,7 @@ const rivalKey = Keypair.fromSecretKey(Uint8Array.from(JSON.parse(readFileSync(n
 const setBring = async (p, wanted) => {
   const seen = new Set();
   const plan = [];
+  for (const box of await p.locator(".mt-bringbox:not([open]) > summary").all()) await box.click();
   for (const tile of await p.locator(".mt-bring .mt-tile").all()) {
     const key = `${await tile.getAttribute("data-hero")}:${await tile.getAttribute("data-loaner")}`;
     const want = wanted.includes(key) && !seen.has(key);
@@ -330,7 +331,7 @@ const playMatch = async (tag) => {
 
 await a.reload(); await b.reload();
 await tab(a, "Match"); await tab(b, "Match");
-await a.locator(".mt-bring .mt-tile").first().waitFor({ timeout: 20_000 });
+await a.locator(".mt-bringbox > summary").first().waitFor({ timeout: 20_000 });
 await setBring(a, ["101:false", "201:false", "301:false", "305:false", "302:true"]);
 await a.getByLabel("Opponent address").fill(rivalKey);
 await a.getByLabel("Stake in MONO").selectOption("10");
@@ -413,7 +414,7 @@ await shot(a, "24d-ladder-name-demo"); await shot(b, "24e-ladder-name-rival");
 // ---------- timeout claim: rival joins a match and never answers ----------
 await a.getByRole("button", { name: "Dismiss" }).first().click().catch(() => {});
 await tab(a, "Match"); await tab(b, "Match");
-await a.locator(".mt-bring .mt-tile").first().waitFor({ timeout: 20_000 });
+await a.locator(".mt-bringbox > summary").first().waitFor({ timeout: 20_000 });
 await a.getByLabel("Opponent address").fill(rivalKey);
 if ((await a.getByLabel("Stake in MONO").inputValue()) !== "0") throw new Error("a new match does not default to a friendly");
 const friendly0 = [await monoOf(demoKey), await monoOf(rivalPk)];
