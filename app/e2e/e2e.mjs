@@ -145,7 +145,11 @@ passed.push("Marketplace fee (5% of 5 MONO) landed in the season vault");
 await shot(b, "06-bought");
 
 // PvP: demo's Seravine challenges, rival's Korrath accepts, both play the best legal move until the battle closes.
-const pick = (p, id) => p.locator(`.ar-pick[data-hero="${id}"]`).first().click();
+const pick = async (p, id) => {
+  const box = p.locator(".ar-fighterbox:not([open]) > summary");
+  if (await box.count()) await box.first().click();
+  await p.locator(`.ar-pick[data-hero="${id}"]`).first().click();
+};
 await tab(a, "Arena"); await tab(b, "Arena");
 await pick(a, 101);
 const stake = await a.getByLabel("Wager in MONO").inputValue();

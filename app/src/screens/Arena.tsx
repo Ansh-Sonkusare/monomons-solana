@@ -16,6 +16,7 @@ export default function ArenaScreen() {
   const { w, snap } = useApp();
   const [picked, setPicked] = useState<string | null>(null);
   const [result, setResult] = useState<Result | null>(null);
+  const [open, setOpen] = useState(false);
   if (!w || !snap) return <div className="gx-empty gx"><NeedWallet /></div>;
 
   const me = w.publicKey;
@@ -36,8 +37,13 @@ export default function ArenaScreen() {
       )}
       {live.map((b) => <BattleStage key={b.pk.toBase58()} b={b} onFinish={(f) => setResult({ ...f, mySide: b.challenger.equals(me) ? 0 : 1, pve: b.mode === "pve" })} />)}
       <section className="gx-panel">
-        <div className="gx-head"><h2>Choose a fighter</h2><span className="rule" /><span className="meta">{free.length} ready</span></div>
+        <div className="gx-head"><h2>Fighter</h2><span className="rule" /><span className="meta">{free.length} ready</span></div>
         {free.length ? (
+          <details className="mt-bringbox ar-fighterbox" open={open} onToggle={(e) => setOpen(e.currentTarget.open)}>
+            <summary>
+              {fighter && (() => { const h = snap.heroes.get(fighter.heroId); return h && <><HeroArt id={h.id} size={40} stars={h.stars} /><span className="mt-chosen"><b>{heroMeta(h.id).name}</b>&nbsp;<span className="num dim">{STAR_NAME[h.stars]} · #{fighter.serial}</span></span></>; })()}
+              <span className={`gx-btn sm ${open ? "" : "ghost"}`}>{open ? "Save" : "Change"}</span>
+            </summary>
           <div className="ar-roster">
             {free.map((c) => {
               const hero = snap.heroes.get(c.heroId);
@@ -50,6 +56,7 @@ export default function ArenaScreen() {
               );
             })}
           </div>
+          </details>
         ) : <div className="gx-empty">No free heroes. Summon one, or cancel a listing.</div>}
       </section>
       <div className="ar-cols">

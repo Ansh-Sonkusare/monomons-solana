@@ -36,13 +36,14 @@ export function useBring(s: Snapshot) {
 }
 
 export function BringPicker({ s, bring }: { s: Snapshot; bring: ReturnType<typeof useBring> }) {
+  const [open, setOpen] = useState(false);
   const sorted = [...bring.free].sort((a, b) => starsOf(s, b.heroId) - starsOf(s, a.heroId) || a.heroId - b.heroId);
   return (
-    <details className="mt-bringbox">
+    <details className="mt-bringbox" open={open} onToggle={(e) => setOpen(e.currentTarget.open)}>
       <summary>
         <span className="ar-label">Bringing {bring.chosen.length} of 3 to 6</span>
         <span className="mt-chosen">{bring.chosen.map((c) => { const h = s.heroes.get(c.heroId); return h && <HeroArt key={c.pk.toBase58()} id={h.id} size={32} stars={h.stars} />; })}</span>
-        <span className="gx-btn ghost sm">Change</span>
+        <span className={`gx-btn sm ${open ? "" : "ghost"}`}>{open ? "Save" : "Change"}</span>
       </summary>
       <div className="dim">You pick your team of 3 once the match opens.</div>
       <div className="mt-bring" role="group" aria-label="Bring">
