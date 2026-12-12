@@ -1,0 +1,13 @@
+Wide 16:10 cinematic banner, 2880x1800 final crop.
+
+PIXEL DENSITY: the entire image, hero included, is drawn on ONE canvas about 720 x 450 art pixels and scaled up with nearest-neighbour; the hero uses the same pixel size as the stone wall. Hard 1-pixel dark outline on the hero only.
+
+SUBJECT: a single hero, Seravine, exactly as in the attached reference: long silver-white hair in one thick braid over her shoulder, small gold leaf hair ornament, gold circlet with a teal gem, teal-green eyes, deep teal robe with wide sleeves and antique gold trim and panels, pale grey underskirt, brown boots with gold fittings, golden staff with a crescent head. She stands in a tall plain pointed gothic stone doorway, full body, her figure about 38% of the frame height, three-quarter FRONT view, staff held loosely in her right hand at her side, left palm raised at shoulder height holding a small living flame.
+
+LIGHT: that small orange flame is the ONLY light source in the entire image and the brightest point. It warmly lights her face, the front of her robe and the inner stone edges of the doorway, and throws a soft pool of light on the floor stones in front of her; her long shadow falls toward the bottom-left of the frame, away from the flame. The gem in her staff is dull and unlit. Behind her, through the doorway, is pure black. No other light anywhere.
+
+ENVIRONMENT: the doorway sits in a plain wall of large dark stone blocks, centred at about 66% from the left edge. The arch is simple: no carvings, no ornaments, no doors, no windows, no torches, no banners, no candles, no plants. Floor: a few plain stone flags visible only inside the pool of light.
+
+PALETTE: midnight blue-black, warm umber and ember orange in the light, teal and gold on the hero, silver-white hair. About 24 colours.
+
+NEGATIVE SPACE: the LEFT half of the frame is empty quiet darkness reserved for the logo and text; the top third is near-black. Asymmetric, still, lonely, anticipatory mood.

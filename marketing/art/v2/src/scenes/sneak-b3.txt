@@ -1,0 +1,15 @@
+Wide 16:10 cinematic banner, 2880x1800 final crop.
+
+PIXEL DENSITY: everything is drawn on ONE canvas about 720 x 450 art pixels and scaled up with nearest-neighbour; one uniform pixel size everywhere.
+
+RENDERING: clean, deliberate pixel art in the style of a premium indie game key art. Each material uses a short hand-picked ramp of 4 to 5 colours with hard-edged shadow shapes and minimal ordered dithering. NO grainy noise, NO streaky brush smears, NO airbrushed gradients, NO soft blurry edges, NO photographic texture. Wood grain is suggested by two or three clean pixel lines, not smeared streaks.
+
+SUBJECT: the Unhanded Bell, an enormous ancient bronze church bell with NO clapper, its open mouth an empty black hollow. Dramatic LOW-ANGLE view looking up from beneath and slightly to the side. The bell fills the RIGHT 45% of the frame, its crown and hanging straps cropped by the top edge, tilted about 8 degrees as if it has just stopped swinging. Surface is smooth bronze with two or three thin green patina drips and one long jagged crack running from the shoulder to the lip. No engravings, no symbols, no inscriptions, no text, no decorations.
+
+LIGHT: exactly one light source: a single tall, narrow, hard-edged vertical band of pale gold light, like light through one slit window off-frame right, landing as ONE clean stripe across the bell's shoulder and lip and continuing as a thin bright line on the rim. Everything outside that band is in deep shadow: the bell's left side falls into near-black brown. Nothing glows.
+
+ENVIRONMENT: the inside of a stone bell tower: one heavy dark timber cross-beam the bell hangs from, cleanly drawn, and large simple stone blocks behind, fading to black within a short distance. No windows visible, no ropes, no people, no birds, no particles, no ash, no dust.
+
+PALETTE: midnight blue-black, deep umber, bronze ochre, a pale gold highlight, a muted verdigris green accent. About 20 colours.
+
+NEGATIVE SPACE: the LEFT 50% of the frame is calm and dark, an almost flat midnight gradient reserved for the logo and text. Heavy, still, ominous mood. Strong asymmetric composition.
