@@ -131,3 +131,37 @@ td.r, th.r { text-align: right; }
 @media (max-width: 900px) { .stage { height: 700px; } .arena { padding: 0; } .duelist .art { width: 150px; height: 150px; } .nameplate { width: 220px; } .combatlog { display: none; } .orb { width: 76px; height: 76px; } .slot { width: 60px; height: 60px; } }
 
 .status { z-index: 50; }
+
+/* wallet: connect modal, account menu, banners (gothic palette shared with .gx) */
+.wl-banners { display: grid; gap: 1px; }
+.wl-banner { padding: 8px 24px; font-size: 13px; background: #1a1410; border-bottom: 1px solid #6b5232; color: #f0cf8e; }
+.wl-banner.bad { background: #3a0f0b; border-color: #d8473b; color: #ffb4a8; }
+.wl-mini { min-height: 24px; padding: 0 10px; border: 1px solid #a8803e; background: transparent; color: #f0cf8e; border-radius: 2px; font: 700 11px Cinzel, serif; letter-spacing: .1em; text-transform: uppercase; }
+.wl-menu { position: relative; }
+.wl-chip { display: flex; align-items: center; gap: 10px; min-height: 40px; padding: 4px 12px 4px 6px; background: linear-gradient(180deg, #2a221c, #0f0b09); border: 1px solid #a8803e; border-radius: 2px; box-shadow: 0 0 0 1px #000; }
+.wl-who { display: grid; text-align: left; line-height: 1.15; font-size: 12px; }
+.wl-who .dim { font-size: 10px; letter-spacing: .08em; text-transform: uppercase; }
+.wl-sigil { border: 1px solid #a8803e; image-rendering: pixelated; display: block; }
+.wl-drop { position: absolute; right: 0; top: calc(100% + 6px); z-index: 60; width: 300px; display: grid; background: #120e0c; border: 1px solid #a8803e; box-shadow: 0 0 0 1px #000, 0 12px 30px rgba(0,0,0,.7); }
+.wl-drop-head { display: flex; gap: 10px; align-items: center; padding: 12px; border-bottom: 1px solid var(--line); font-size: 11px; }
+.wl-addr { word-break: break-all; font-size: 11px; }
+.wl-drop > button, .wl-drop > a { padding: 11px 14px; text-align: left; background: none; border: 0; border-bottom: 1px solid var(--line); color: var(--ink); text-decoration: none; font: 600 12px Cinzel, serif; letter-spacing: .1em; text-transform: uppercase; }
+.wl-drop > :last-child { border-bottom: 0; }
+.wl-drop > button:hover, .wl-drop > a:hover { background: #1f1814; color: #f0cf8e; }
+.wl-drop .danger { color: #ff8a7a; }
+.wl-backdrop { position: fixed; inset: 0; z-index: 100; display: grid; place-items: center; padding: 16px; background: rgba(4, 3, 2, .82); }
+.wl-modal { width: min(440px, 100%); max-height: calc(100vh - 32px); overflow: auto; --gx-gold: #f0cf8e; --gx-bronze: #a8803e; --gx-line: rgba(168, 128, 62, .38); }
+.wl-title-row { display: flex; justify-content: space-between; align-items: center; }
+.wl-title-row h2 { margin: 0; font: 700 18px Cinzel, serif; letter-spacing: .14em; text-transform: uppercase; color: #f0cf8e; }
+.wl-x { background: none; border: 0; color: var(--dim); font-size: 24px; line-height: 1; padding: 0 4px; }
+.wl-sub { font-size: 12px; color: var(--dim); }
+.wl-group { font: 600 11px Cinzel, serif; letter-spacing: .18em; text-transform: uppercase; color: #a8803e; margin-top: 4px; }
+.wl-row { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 52px; padding: 8px 12px; background: linear-gradient(180deg, #2a221c, #0f0b09); border: 1px solid #6b5232; border-radius: 2px; color: var(--ink); text-decoration: none; text-align: left; }
+.wl-row:hover { border-color: #f0cf8e; }
+.wl-row.off { opacity: .7; }
+.wl-row.burner { border-style: dashed; }
+.wl-name { flex: 1; font: 700 13px Cinzel, serif; letter-spacing: .08em; }
+.wl-tag { font-size: 11px; color: var(--dim); }
+.wl-icon { width: 32px; height: 32px; border-radius: 2px; flex: none; }
+.wl-blank { display: grid; place-items: center; background: #0a0807; border: 1px solid #6b5232; color: #a8803e; font: 700 15px Cinzel, serif; }
+.wl-note, .wl-empty { font-size: 12px; color: var(--dim); }

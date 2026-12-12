@@ -1,5 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
-import { RPC, burnerWallet, connectPhantom, demoWallet, describeError, explorer, short, type Wallet } from "./chain";
+import { RPC, describeError, explorer, type Wallet } from "./chain";
+import { AccountMenu, Banners, ConnectModal, useSession } from "./wallet";
 import { load, type Snapshot } from "./v4";
 import { autoReveal, sideOf, stored } from "./arena3";
 import { MonoIcon, Sprite } from "./ui";
@@ -28,10 +29,12 @@ type Tab = keyof typeof SCREENS;
 export default function App() {
   const fromHash = (): Tab => ((location.hash.slice(1) as Tab) in SCREENS ? (location.hash.slice(1) as Tab) : "Summon");
   const [tab, setTab] = useState<Tab>(fromHash);
-  const [w, setW] = useState<Wallet | null>(() => (localStorage.getItem("monomons-wallet") === "burner" ? burnerWallet() : null));
   const [snap, setSnap] = useState<Snapshot | null>(null);
   const [busy, setBusy] = useState(false);
   const [status, setStatus] = useState<Status>(null);
+  const reportError = useCallback((text: string) => setStatus({ text, error: true }), []);
+  const session = useSession(reportError);
+  const { w } = session;
 
   const refresh = useCallback(async () => {
     try { setSnap(await load(w?.publicKey ?? null)); } catch (e) { setStatus({ text: `Could not load chain state: ${describeError(e)}`, error: true }); }
@@ -75,19 +78,6 @@ export default function App() {
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [snap, w]);
 
-  useEffect(() => {
-    const saved = localStorage.getItem("monomons-wallet");
-    if (saved === "demo" || saved === "rival") demoWallet(saved).then(setW).catch(() => localStorage.removeItem("monomons-wallet"));
-  }, []);
-
-  const connect = async (kind: "phantom" | "burner" | "demo" | "rival") => {
-    try {
-      const next = kind === "burner" ? burnerWallet() : kind === "phantom" ? await connectPhantom() : await demoWallet(kind);
-      localStorage.setItem("monomons-wallet", kind);
-      setW(next);
-    } catch (e) { setStatus({ text: describeError(e), error: true }); }
-  };
-
   const Screen = SCREENS[tab];
   return (
     <AppCtx.Provider value={{ w, snap, busy, run }}>
@@ -110,22 +100,12 @@ export default function App() {
             {snap.player && <span className="bal" title="Stardust: free, never tradable"><b className="num">✧ {snap.player.stardust.toFixed(0)}</b><span className="dim"> Stardust</span></span>}
             <span><span className="dim">SOL </span><b className="num">{snap.sol.toFixed(3)}</b></span>
           </>}
-          {w ? (
-            <button className="btn2" onClick={() => { localStorage.removeItem("monomons-wallet"); setW(null); }} title="Disconnect">
-              <span className="num">{short(w.publicKey)}</span> <span className="dim">· {w.kind}</span>
-            </button>
-          ) : (
-            <>
-              {LOCAL && <>
-                <button className="btn2" onClick={() => connect("demo")}>Demo player</button>
-                <button className="btn2" onClick={() => connect("rival")} title="The seeded opponent, for duels">Rival</button>
-              </>}
-              <button className="btn2" onClick={() => connect("burner")}>Burner wallet</button>
-              <button className="btn" style={{ minHeight: 36 }} onClick={() => connect("phantom")}>Connect Phantom</button>
-            </>
+          {w ? <AccountMenu w={w} session={session} /> : (
+            <button className="gx-btn" disabled={session.connecting} onClick={() => session.setModal(true)}>{session.connecting ? "Connecting…" : "Connect wallet"}</button>
           )}
         </div>
       </header>
+      <Banners />
       <main>
         {snap && !snap.config && <div className="notice">The program is not initialized on <span className="num">{RPC}</span>. Run <span className="num">scripts/localnet/seed-v4.mjs</span> first.</div>}
         {w && snap?.config && !snap.registered && tab !== "Wallet" && (
@@ -133,6 +113,7 @@ export default function App() {
         )}
         <Screen />
       </main>
+      {session.modal && <ConnectModal session={session} />}
       {status && (
         <div className={`status${status.error ? " err" : ""}`} role="status">
           {status.text}{" "}
@@ -146,5 +127,5 @@ export default function App() {
 
 /** Shown in place of a screen's actions until a wallet is connected. */
 export function NeedWallet() {
-  return <div className="empty">Connect a wallet to play. The burner wallet works without an extension.</div>;
+  return <div className="empty">Connect a wallet to play. No extension? The burner option works instantly.</div>;
 }

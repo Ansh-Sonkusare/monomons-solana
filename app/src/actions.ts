@@ -1,6 +1,8 @@
 import { EventParser } from "@coral-xyz/anchor";
 import { Keypair, LAMPORTS_PER_SOL, type PublicKey } from "@solana/web3.js";
-import { TOKEN, UNIT, ata, bn, connection, describeError, send, type Wallet } from "./chain";
+import { TOKEN, UNIT, ata, bn, connection, describeError, send, signBatch, type Wallet } from "./chain";
+import { createAssociatedTokenAccountIdempotentInstruction, createMintToInstruction } from "@solana/spl-token";
+import faucetKey from "../../keys/devnet/usdc-faucet.json";
 import { PDA, SLOT_HASHES, program, type Battle, type Character, type Enemy, type Listing, type Snapshot } from "./v4";
 
 const m = program.methods as Record<string, (...args: any[]) => any>;
@@ -11,6 +13,18 @@ export async function airdrop(w: Wallet) {
   const sig = await connection.requestAirdrop(w.publicKey, LAMPORTS_PER_SOL);
   await connection.confirmTransaction(sig, "confirmed");
   return sig;
+}
+
+export const FAUCET_USDC = 50;
+/** Devnet and local only: mints test USDC to the wallet. The faucet key is the test mint's authority and is public on purpose; the token is worthless. The wallet pays the fee and signs as usual. */
+export async function faucetUsdc(w: Wallet, s: Snapshot) {
+  const mint = cfg(s).usdcMint;
+  const faucet = Keypair.fromSecretKey(Uint8Array.from(faucetKey));
+  const to = ata(w.publicKey, mint);
+  return send(w, [
+    createAssociatedTokenAccountIdempotentInstruction(w.publicKey, to, w.publicKey, mint),
+    createMintToInstruction(mint, to, faucet.publicKey, FAUCET_USDC * UNIT),
+  ], [faucet]);
 }
 
 /** Also creates the three loaner heroes when the admin has set them. */
@@ -28,27 +42,39 @@ async function waitPast(slot: number, stage: Stage) {
   while ((await connection.getSlot("confirmed")) <= slot) await new Promise((r) => setTimeout(r, 400));
 }
 
+type PullAccounts = { player: PublicKey; banner: PublicKey; randomness: PublicKey; count: number };
+const revealIx = (revealer: PublicKey, pullPk: PublicKey, p: PullAccounts) => m.reveal().accountsStrict({ revealer, puller: p.player, banner: p.banner, pity: PDA.pity(p.banner, p.player), pull: pullPk, randomnessAccount: p.randomness, systemProgram: TOKEN.systemProgram, slotHashes: SLOT_HASHES })
+  .remainingAccounts(Array.from({ length: p.count }, (_, i) => ({ pubkey: PDA.character(pullPk, i), isWritable: true, isSigner: false }))).instruction();
+
 export type Currency = "mono" | "stardust";
-/** A SlotHashes summon of `count` (1 or 10) on a banner, paid in MONO (burned) or Stardust, then the reveal. */
+/** A SlotHashes summon of `count` (1 or 10) on a banner, paid in MONO (burned) or Stardust, then the reveal. The wallet approves the summon and its reveal together, so a real wallet prompts once. */
 export async function pull(w: Wallet, bannerId: number, count: 1 | 10, pay: Currency, stage: Stage = () => {}): Promise<PullResult> {
   const key = Keypair.generate().publicKey;
   const banner = PDA.banner(bannerId);
+  const pullPk = PDA.pull(key);
   stage("Summoning");
-  await send(w, [await m.pull(count, { [pay]: {} }).accountsStrict({ player: w.publicKey, config: PDA.config, playerRecord: PDA.player(w.publicKey), banner, pity: PDA.pity(banner, w.publicKey), pull: PDA.pull(key), randomnessAccount: key, monoMint: PDA.monoMint, playerMono: monoOf(w.publicKey), tokenProgram: TOKEN.tokenProgram, systemProgram: TOKEN.systemProgram }).instruction()]);
-  return reveal(w, PDA.pull(key), stage);
+  const pullIx = await m.pull(count, { [pay]: {} }).accountsStrict({ player: w.publicKey, config: PDA.config, playerRecord: PDA.player(w.publicKey), banner, pity: PDA.pity(banner, w.publicKey), pull: pullPk, randomnessAccount: key, monoMint: PDA.monoMint, playerMono: monoOf(w.publicKey), tokenProgram: TOKEN.tokenProgram, systemProgram: TOKEN.systemProgram }).instruction();
+  const [sendPull, sendReveal] = await signBatch(w, [{ ixs: [pullIx] }, { ixs: [await revealIx(w.publicKey, pullPk, { player: w.publicKey, banner, randomness: key, count })] }]);
+  await sendPull();
+  return reveal(w, pullPk, stage, sendReveal);
 }
 
-/** Anyone may reveal; the heroes go to the puller. A skipped target slot is re-rolled and retried, so the player never notices. A pull whose hash has left the sysvar is forfeited instead. */
-export async function reveal(w: Wallet, pullPk: PublicKey, stage: Stage = () => {}): Promise<PullResult> {
+/** Anyone may reveal; the heroes go to the puller. A skipped target slot is re-rolled and retried, so the player never notices. A pull whose hash has left the sysvar is forfeited instead. `presigned` is a reveal the wallet already approved: it is tried first, and any failure falls back to a fresh signature. */
+export async function reveal(w: Wallet, pullPk: PublicKey, stage: Stage = () => {}, presigned?: () => Promise<string>): Promise<PullResult> {
   for (let attempt = 0; attempt < 5; attempt++) {
     const p = await acc.pull.fetch(pullPk);
     if (p.revealed) throw new Error("This summon was already revealed.");
     await waitPast(Number(p.targetSlot), stage);
-    const chars = Array.from({ length: p.count }, (_, i) => ({ pubkey: PDA.character(pullPk, i), isWritable: true, isSigner: false }));
-    const ix = await m.reveal().accountsStrict({ revealer: w.publicKey, puller: p.player, banner: p.banner, pity: PDA.pity(p.banner, p.player), pull: pullPk, randomnessAccount: p.randomness, systemProgram: TOKEN.systemProgram, slotHashes: SLOT_HASHES }).remainingAccounts(chars).instruction();
     stage("Revealing");
     try {
-      return resultOf(await send(w, [ix]));
+      if (presigned && attempt === 0) {
+        const approved = presigned;
+        presigned = undefined;
+        try { return await resultOf(await approved()); } catch (e) {
+          if (/RandomnessNotReady|TargetSkipped|RandomnessExpired/.test(describeError(e))) throw e;
+        }
+      }
+      return resultOf(await send(w, [await revealIx(w.publicKey, pullPk, p)]));
     } catch (e) {
       const msg = describeError(e);
       if (/RandomnessNotReady/.test(msg)) {

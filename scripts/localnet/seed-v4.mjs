@@ -114,6 +114,13 @@ for (const kp of [demo, rival]) {
 }
 log("registered", registered.length, "players");
 
+// The app's test-USDC faucet signs mints with keys/devnet/usdc-faucet.json, so it must be the USDC mint authority (as on devnet).
+const faucet = keypair(path.join(ROOT, "keys/devnet/usdc-faucet.json"));
+if ((await spl.getMint(conn, usdcMint)).mintAuthority?.equals(admin.publicKey)) {
+  await spl.setAuthority(conn, admin, usdcMint, admin, spl.AuthorityType.MintTokens, faucet.publicKey);
+  log("usdc mint authority ->", faucet.publicKey.toBase58());
+}
+
 // --duel: leave a live PvP duel (rival's Oskar vs demo's Brannoc) mid-fight, for a chain whose players own fixture heroes.
 if (process.argv.includes("--duel")) {
   const charOf = async (owner, heroId) => (await program.account.character.all()).find((c) => c.account.owner.equals(owner.publicKey) && c.account.heroId === heroId);

@@ -10,7 +10,11 @@
   "dependencies": {
     "@coral-xyz/anchor": "^0.32.1",
     "@solana/spl-token": "^0.4.15",
+    "@solana/wallet-adapter-base": "^0.9.28",
+    "@solana/wallet-adapter-react": "^0.15.40",
+    "@solana/wallet-standard-features": "^1.5.0",
     "@solana/web3.js": "^1.99.0",
+    "@wallet-standard/app": "^1.1.1",
     "bn.js": "^5.2.5",
     "buffer": "^6.0.3",
     "react": "^19.3.1",
