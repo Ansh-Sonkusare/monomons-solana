@@ -10,7 +10,21 @@ import { readFileSync } from "node:fs";
 import { homedir } from "node:os";
 
 export const RPC = process.env.RPC_URL ?? "https://api.devnet.solana.com";
-export const connection = new Connection(RPC, "confirmed");
+// Public RPCs rate-limit bursts with HTTP 429. Space requests out and retry 429s with backoff, so the suite measures the program, not the RPC.
+const GAP_MS = Number(process.env.RPC_GAP_MS ?? (RPC.includes("api.devnet.solana.com") ? 150 : 0));
+let nextSlot = 0;
+const pause = (ms: number) => new Promise((r) => setTimeout(r, ms));
+const politeFetch: typeof fetch = async (input, init) => {
+  for (let attempt = 0; ; attempt++) {
+    const wait = nextSlot - Date.now();
+    nextSlot = Math.max(nextSlot, Date.now()) + GAP_MS;
+    if (wait > 0) await pause(wait);
+    const res = await fetch(input, init);
+    if (res.status !== 429 || attempt >= 12) return res;
+    await pause(Math.min(500 * 2 ** attempt, 15_000));
+  }
+};
+export const connection = new Connection(RPC, { commitment: "confirmed", fetch: politeFetch, disableRetryOnRateLimit: true });
 export const UNIT = 1_000_000n;
 
 export const loadKeypair = (path: string) => Keypair.fromSecretKey(Uint8Array.from(JSON.parse(readFileSync(path, "utf8"))));

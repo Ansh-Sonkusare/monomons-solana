@@ -13,7 +13,15 @@ const pickRpc = (): string => {
   return localStorage.getItem("monomons-rpc") ?? import.meta.env.VITE_RPC_URL ?? "https://api.devnet.solana.com";
 };
 export const RPC: string = pickRpc();
-export const connection = new Connection(RPC, "confirmed");
+// The public devnet RPC answers bursts with HTTP 429. Retry those with backoff so a page load survives it.
+const politeFetch: typeof fetch = async (input, init) => {
+  for (let attempt = 0; ; attempt++) {
+    const res = await fetch(input, init);
+    if (res.status !== 429 || attempt >= 8) return res;
+    await new Promise((r) => setTimeout(r, Math.min(400 * 2 ** attempt, 10_000)));
+  }
+};
+export const connection = new Connection(RPC, { commitment: "confirmed", fetch: politeFetch, disableRetryOnRateLimit: true });
 export const UNIT = 1_000_000;
 export const CLUSTER = RPC.includes("devnet") ? "devnet" : `custom&customUrl=${encodeURIComponent(RPC)}`;
 export const explorer = (sig: string) => `https://explorer.solana.com/tx/${sig}?cluster=${CLUSTER}`;
