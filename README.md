@@ -334,7 +334,7 @@ Result on a local validator running this build: 26 of 26 tests pass. The usernam
 
 ![Test suite passing on a local validator](docs/screenshots/localnet-tests.png)
 
-Result on devnet: 25 of 25 tests pass against the deployed program. The full output is in [`docs/evidence/devnet-suite-devnet.txt`](docs/evidence/devnet-suite-devnet.txt).
+Result on devnet: 26 of 26 tests pass against the deployed program. The full output is in [`docs/evidence/devnet-suite-devnet.txt`](docs/evidence/devnet-suite-devnet.txt).
 
 ![Test suite passing on devnet](docs/screenshots/devnet-tests.png)
 

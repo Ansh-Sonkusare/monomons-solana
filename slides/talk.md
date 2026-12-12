@@ -2,7 +2,7 @@
 
 Length 4:45 for 5 slides. Open `monomons-demo-day.html` in a browser, press F11, and advance with the right arrow. The times are cumulative. Speak about 150 words a minute, which is what the word counts below assume.
 
-Slide 3 shows the devnet program ID and slide 4 the devnet suite result (25 of 25).
+Slide 3 shows the devnet program ID and slide 4 the devnet suite result (26 of 26).
 
 ## Slide 1. Problem (0:00 to 0:40)
 
@@ -32,7 +32,7 @@ Switch to the live app for the first minute, then come back to the slide. If the
 4. Match tab (0:15). Show a 3v3 match and point at Lock in. Say: "My choice is hidden until both of us lock in."
 5. Slide again (0:35).
 
-"The program has 205 LiteSVM tests. A separate black-box suite talks to it over RPC, the way a real client does. It covers summon, the market, ascend, fuse, PvE, a staked 3v3 match and a ranked match. It passes 25 of 25 on a local validator, and `<N> of <N>` on devnet." Play the recorded devnet run here if you have one, cut to 20 seconds.
+"The program has 221 LiteSVM tests. A separate black-box suite talks to it over RPC, the way a real client does. It covers summon, the market, ascend, fuse, PvE, a staked 3v3 match and a ranked match. It passes 26 of 26 on a local validator and 26 of 26 on devnet." Play the recorded devnet run here if you have one, cut to 20 seconds.
 
 "I also ran 20 bots through 114 ranked matches. Ratings stay zero-sum and smart play beats random play. It also showed that the higher-rarity team wins 76% of uneven matches. That is by design, and it is a real cost."
 
