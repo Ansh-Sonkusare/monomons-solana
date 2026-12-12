@@ -3541,8 +3541,8 @@
             "name": "recent",
             "type": {
               "array": [
-                "pubkey",
-                10
+                "u64",
+                32
               ]
             }
           },
@@ -3569,7 +3569,7 @@
     {
       "name": "Queue",
       "docs": [
-        "[\"queue\", season u16 LE, bucket u8], bucket = min(rating / 100, 24). Vecs keep the entries on the",
+        "[\"queue\", season u16 LE, bucket u8], bucket = min((rating - 800) / 100, 5), 0 below 800. Vecs keep the entries on the",
         "heap: as an array they would overflow the 4 KB SBF stack frame on deserialize."
       ],
       "type": {
@@ -3650,17 +3650,24 @@
           {
             "name": "recent",
             "docs": [
-              "The last `RECENT` opponents, a ring written at `recent_i`."
+              "The last `RECENT` opponents (`short` keys), a ring written at `recent_i`."
             ],
             "type": {
               "array": [
-                "pubkey",
-                10
+                "u64",
+                32
               ]
             }
           },
           {
             "name": "recent_i",
+            "type": "u8"
+          },
+          {
+            "name": "tier_held",
+            "docs": [
+              "The tier shown in the app: rises at once, falls only 25 below its floor (`held_tier`)."
+            ],
             "type": "u8"
           },
           {
@@ -4678,6 +4685,41 @@
       }
     },
     {
+      "name": "BattleFinished",
+      "type": {
+        "fields": [
+          {
+            "name": "battle",
+            "type": "pubkey"
+          },
+          {
+            "name": "mode",
+            "type": {
+              "defined": {
+                "name": "Mode"
+              }
+            }
+          },
+          {
+            "name": "winner",
+            "type": "u8"
+          },
+          {
+            "name": "turns",
+            "type": "u16"
+          },
+          {
+            "docs": [
+              "PvP: MONO paid to the winner. PvE: Stardust granted to the player (0 on a loss)."
+            ],
+            "name": "payout",
+            "type": "u64"
+          }
+        ],
+        "kind": "struct"
+      }
+    },
+    {
       "name": "MatchRated",
       "type": {
         "fields": [
@@ -4746,41 +4788,6 @@
             ],
             "name": "repeat",
             "type": "bool"
-          }
-        ],
-        "kind": "struct"
-      }
-    },
-    {
-      "name": "BattleFinished",
-      "type": {
-        "fields": [
-          {
-            "name": "battle",
-            "type": "pubkey"
-          },
-          {
-            "name": "mode",
-            "type": {
-              "defined": {
-                "name": "Mode"
-              }
-            }
-          },
-          {
-            "name": "winner",
-            "type": "u8"
-          },
-          {
-            "name": "turns",
-            "type": "u16"
-          },
-          {
-            "docs": [
-              "PvP: MONO paid to the winner. PvE: Stardust granted to the player (0 on a loss)."
-            ],
-            "name": "payout",
-            "type": "u64"
           }
         ],
         "kind": "struct"
@@ -5237,19 +5244,6 @@
     },
     {
       "discriminator": [
-        144,
-        145,
-        192,
-        190,
-        79,
-        12,
-        232,
-        61
-      ],
-      "name": "MatchRated"
-    },
-    {
-      "discriminator": [
         216,
         198,
         118,
@@ -5260,6 +5254,19 @@
         109
       ],
       "name": "BattleFinished"
+    },
+    {
+      "discriminator": [
+        144,
+        145,
+        192,
+        190,
+        79,
+        12,
+        232,
+        61
+      ],
+      "name": "MatchRated"
     },
     {
       "discriminator": [
