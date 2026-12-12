@@ -2,7 +2,7 @@
 
 Length 4:45 for 5 slides. Open `monomons-demo-day.html` in a browser, press F11, and advance with the right arrow. The times are cumulative. Speak about 150 words a minute, which is what the word counts below assume.
 
-Before you start, fill the two placeholders: slide 3 shows `<DEVNET_PROGRAM_ID>` and slide 4 shows `TBD` for the devnet result. Replace both in the HTML once the deploy is done.
+Slide 3 shows the devnet program ID and slide 4 the devnet suite result (25 of 25).
 
 ## Slide 1. Problem (0:00 to 0:40)
 

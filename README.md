@@ -6,7 +6,7 @@ This is version 4, the final build for the Turbin3 Q4 2026 Builders Cohort capst
 
 | Thing | Value |
 |---|---|
-| Program ID (devnet) | `<DEVNET_PROGRAM_ID>`, filled in after the devnet deploy. See [Deployment](#deployment). |
+| Program ID (devnet) | [`JAQCdpdYMFwXgSZGAmd52986gNteKSPVzJGg5JuxMcsu`](https://explorer.solana.com/address/JAQCdpdYMFwXgSZGAmd52986gNteKSPVzJGg5JuxMcsu?cluster=devnet) |
 | Instructions | 45 |
 | Account types | 17 |
 | Errors | 88 |
@@ -306,19 +306,18 @@ Result on a local validator running this build: 25 of 25 tests pass. The full ou
 
 ![Test suite passing on a local validator](docs/screenshots/localnet-tests.png)
 
-Result on devnet, pending the deploy:
+Result on devnet: 25 of 25 tests pass against the deployed program. The full output is in [`docs/evidence/devnet-suite-devnet.txt`](docs/evidence/devnet-suite-devnet.txt).
 
-<!-- devnet test screenshot: replace with ![Test suite passing on devnet](docs/screenshots/devnet-tests.png) after the deploy -->
-`<DEVNET_TEST_SCREENSHOT>`
+![Test suite passing on devnet](docs/screenshots/devnet-tests.png)
 
 ## Deployment
 
-The program is not deployed to devnet yet. When it is, this table is filled in.
+The program is live on devnet. The admin wallet `3M6b2yjhEFPnqmsWxbTzhACNbPMxDWTUDXa6wNWYHPY2` is the upgrade authority and the config admin.
 
 | Thing | Value |
 |---|---|
-| Program ID | `<DEVNET_PROGRAM_ID>` |
-| Explorer | `https://explorer.solana.com/address/<DEVNET_PROGRAM_ID>?cluster=devnet` |
+| Program ID | `JAQCdpdYMFwXgSZGAmd52986gNteKSPVzJGg5JuxMcsu` |
+| Explorer | https://explorer.solana.com/address/JAQCdpdYMFwXgSZGAmd52986gNteKSPVzJGg5JuxMcsu?cluster=devnet |
 
 `declare_id!` in `programs/monomons-v4/src/lib.rs` fixes the program ID at build time, and `idl/monomons-v4.json` carries the same address. The deploy keypair in `keys/v4/program.json` matches it. [`scripts/devnet/UPGRADE.md`](scripts/devnet/UPGRADE.md) has the deploy, initialize and test steps and the SOL they need.
 

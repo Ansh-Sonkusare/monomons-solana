@@ -108,3 +108,10 @@ OUT=../../docs/evidence/devnet-suite-localnet.txt ./local.sh
 ## Upgrading the program later
 
 An upgrade keeps the program ID and the accounts. Build, then run `solana program deploy target/deploy/monomons_v4.so --program-id <id> -u devnet` with the admin wallet, which is the upgrade authority. If the binary grows, the deploy extends the program data account and the admin pays the extra rent. Run `npm test` again afterwards. An account layout change breaks existing accounts, so close or migrate them first.
+
+## Recorded devnet deploy (Dec 12)
+
+- Program `JAQCdpdYMFwXgSZGAmd52986gNteKSPVzJGg5JuxMcsu`, ProgramData `3Qp8XHM7UjLTapdb87R6doHMb1aHbjugc3uNer1saNB7`, upgrade authority `3M6b2yjhEFPnqmsWxbTzhACNbPMxDWTUDXa6wNWYHPY2`.
+- The ProgramData account holds 2.95 SOL on devnet, well under the local estimate above. The admin went from 17.98 to about 15.03 SOL.
+- The first deploy over the public RPC stopped with `Max retries exceeded` partway through the writes. Resuming with `--buffer <buffer address> --with-compute-unit-price 10000` finished it.
+- The public RPC rate-limits the suite (HTTP 429). Use a dedicated devnet RPC (Helius free tier) through `RPC_URL`. The suite passed 25 of 25 that way.
