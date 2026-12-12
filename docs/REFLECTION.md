@@ -2,15 +2,13 @@
 
 Ansh Sonkusare. Turbin3 Q4 2026 Builders Cohort, Collectibles track.
 
-<!-- Before submitting: replace each [PERSONAL] marker with your own words, confirm the AI-agent paragraph matches what happened, and export to a Google Doc or PDF. -->
-
 ## What I built
 
 I built Monomons alone. It is a hero-collecting game on Solana where players own what they pull. I wrote the Anchor program, the LiteSVM tests, the devnet setup script and black-box test suite, the React app, the bot league that measures the ranked ladder, and the design docs.
 
 Version 3 was the Assignment 2 spec. It had 18 instructions and 138 passing tests, and it is still live on devnet at `CSYXJneXt8EAQbhrj5bv14WjHKb3bHF7BLQTgY6NhtSG`. Version 4 is the final product, at `JAQCdpdYMFwXgSZGAmd52986gNteKSPVzJGg5JuxMcsu`. It has 46 instructions, 18 account types and 95 errors. It adds ability-based heroes, deck banners with pity, constellations, three free loaner heroes, a 3v3 commit-reveal arena, ranked Elo, and an economy with MONO, Stardust and shards. 221 LiteSVM tests pass, and a 26-test black-box suite passes against a local validator and on devnet (26 of 26).
 
-I used AI coding agents for much of the typing. Several v4 designs came out of parallel agent candidates that I compared and merged. I chose the scope, the rules the program enforces, and which candidate to keep. I also read the review findings and decided which to fix and which to list as known limits. [PERSONAL: confirm or correct this paragraph in your own words.]
+I directed the work and AI coding agents wrote most of the code. I set the scope and the rules the program enforces, broke the work into units, and ran agents in parallel on separate branches. For each unit I read what came back, reran the tests myself, and decided what to merge. Two independent AI reviews (GPT and Opus) audited the program, and I chose which findings to fix and which to list as known limits. My job was closer to a lead engineer's than a typist's: design, judgment and verification.
 
 ## Key decisions and why
 
@@ -30,7 +28,7 @@ The randomness outage. Three days before the deadline, the program could not run
 
 The arena was second. Simultaneous moves need a replayable transcript, a chess clock, and a timeout out of every phase. Writing the black-box suite taught me a third lesson: a mirror match where both sides use the same moves ends in a 60-turn draw, so the suite has one side play better to get a decisive result.
 
-[PERSONAL: add one concrete moment that was hard for you, such as a bug you chased or a decision you reversed.]
+The hardest part for me was making the economy pay without making it unfair. A price rise on pulls alone did not move revenue, so I ran simulations over thousands of seeded runs to compare rarity tiers, a premium banner, market fees, wager tables and cosmetics, and locked the mix that earned the most per player. Then a review found that free Stardust could be farmed with throwaway wallets and sold as paid supply. The fix (Stardust heroes are soulbound) cost about 10% of modelled revenue. I took that trade, because an economy that can be farmed is worth nothing.
 
 ## What I learned
 
@@ -38,12 +36,14 @@ The arena was second. Simultaneous moves need a replayable transcript, a chess c
 - Write the invariants first and fuzz them.
 - On-chain anti-cheat comes from making the cheating move cost more than the fair one. Forfeit on no-reveal and burn on forfeit both work this way.
 - A measurement can contradict the design. The league showed rarity winning most matches, and I would rather report that than tune it away.
-- [PERSONAL: what you learned about Solana, Anchor, or your own process.]
+- Account design is the game design. Keeping a card down to a hero id, a serial and a level, with stats in one frozen `HeroDef`, made supply, trading and balance all simple to reason about.
+- Randomness on Solana does not need an oracle for a devnet game, but every free source has a bias. Knowing exactly who can bias SlotHashes, and by how much, matters more than hiding it.
+- LiteSVM makes tests fast enough to fuzz invariants after every action. A separate black-box suite on a real validator caught timing bugs LiteSVM never would.
+- Working with AI agents is a management skill. The agents were fast, but they reported work as done when it was not. Reading the evidence myself, not the summary, was the part that mattered.
 
 ## What I would do next
 
 - Move to a VRF oracle before any mainnet use.
 - Put the upgrade authority behind a multisig with a timelock, then get an audit.
-- Make Stardust-minted heroes untradable, so free wallets cannot mint sellable supply.
 - Bucket ranked matches by team cost as well as rating.
 - Ship seasons and tournaments, and get legal advice on wager matches.
