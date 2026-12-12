@@ -378,7 +378,13 @@ pub struct Wardrobe {
     pub bump: u8,
 }
 
-pub const RECENT: usize = 10;
+pub const RECENT: usize = 32;
+
+/// What the recent-opponent ring stores for a player: the first 8 bytes of the key. 32 full keys
+/// would push three full queues past the 32 KB heap; a collision only skips one pairing.
+pub fn short(p: &Pubkey) -> u64 {
+    u64::from_le_bytes(p.to_bytes()[..8].try_into().unwrap())
+}
 
 /// ["rank", season u16 LE, player]. Tier and provisional status are derived from `rating` and `games`.
 #[account]
@@ -394,9 +400,11 @@ pub struct RankedProfile {
     pub draws: u16,
     /// Games rated with K > 0.
     pub fresh_games: u16,
-    /// The last `RECENT` opponents, a ring written at `recent_i`.
-    pub recent: [Pubkey; RECENT],
+    /// The last `RECENT` opponents (`short` keys), a ring written at `recent_i`.
+    pub recent: [u64; RECENT],
     pub recent_i: u8,
+    /// The tier shown in the app: rises at once, falls only 25 below its floor (`rating::held_tier`).
+    pub tier_held: u8,
     pub last_played_ts: i64,
     /// Decay weeks already charged since `last_played_ts`, so lazy decay never charges a week twice.
     pub decayed_weeks: u16,
@@ -421,7 +429,7 @@ pub struct QEntry {
     pub session: Pubkey,
     pub rating: u16,
     pub since_slot: u64,
-    pub recent: [Pubkey; RECENT],
+    pub recent: [u64; RECENT],
     pub bring: [Brought; BRING_MAX],
     pub bring_len: u8,
 }
@@ -430,7 +438,7 @@ pub struct QEntry {
 /// (`a_join_that_reads_three_full_queues_fits_the_heap_and_compute_budget`).
 pub const QUEUE_SLOTS: usize = 10;
 
-/// ["queue", season u16 LE, bucket u8], bucket = min(rating / 100, 24). Vecs keep the entries on the
+/// ["queue", season u16 LE, bucket u8], bucket = min((rating - 800) / 100, 5), 0 below 800. Vecs keep the entries on the
 /// heap: as an array they would overflow the 4 KB SBF stack frame on deserialize.
 #[account]
 #[derive(InitSpace)]

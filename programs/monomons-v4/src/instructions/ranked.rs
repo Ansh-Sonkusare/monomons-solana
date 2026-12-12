@@ -114,8 +114,9 @@ pub fn create_profile(ctx: Context<CreateProfile>) -> Result<()> {
         losses: 0,
         draws: 0,
         fresh_games: 0,
-        recent: [Pubkey::default(); RECENT],
+        recent: [0; RECENT],
         recent_i: 0,
+        tier_held: rating::tier(rating) as u8,
         last_played_ts: now()?.1,
         decayed_weeks: 0,
         nonce: 0,
@@ -419,7 +420,7 @@ pub fn rate_match(ctx: Context<RateMatch>) -> Result<()> {
     require!(!m.rated, MonomonsError::AlreadyRated);
     let ts = now()?.1;
     require!(ts <= m.rate_by, MonomonsError::SeasonFinal);
-    let repeat = a.profile_0.recent.contains(&m.players[1]) || a.profile_1.recent.contains(&m.players[0]);
+    let repeat = a.profile_0.recent.contains(&short(&m.players[1])) || a.profile_1.recent.contains(&short(&m.players[0]));
     let p = [&a.profile_0, &a.profile_1];
     let before = p.map(|p| p.rating);
     let r = settle(p.map(|p| Side { rating: p.rating, games: p.games }), m.winner, repeat);
@@ -438,8 +439,9 @@ pub fn rate_match(ctx: Context<RateMatch>) -> Result<()> {
             prof.fresh_games = prof.fresh_games.saturating_add(1);
         }
         let ri = usize::from(prof.recent_i) % RECENT;
-        prof.recent[ri] = m.players[1 - i];
+        prof.recent[ri] = short(&m.players[1 - i]);
         prof.recent_i = ((ri + 1) % RECENT) as u8;
+        prof.tier_held = rating::held_tier(rating::tier_from(prof.tier_held), prof.rating) as u8;
         prof.last_played_ts = ts;
         prof.decayed_weeks = 0;
         prof.active_match = None;

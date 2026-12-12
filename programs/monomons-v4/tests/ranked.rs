@@ -108,7 +108,7 @@ impl Ranked {
         let mut entries = self.queue(bucket);
         while entries.len() < QUEUE_SLOTS {
             let mut e = QEntry { player: Pubkey::new_unique(), since_slot: self.w.slot(), bring_len: 3, ..QEntry::default() };
-            e.recent[0] = *p;
+            e.recent[0] = short(p);
             entries.push(e);
         }
         let (key, bump) = Pubkey::find_program_address(&[b"queue", &SEASON.to_le_bytes(), &[bucket]], &monomons_v4::ID);
@@ -224,7 +224,7 @@ impl Ranked {
         self.w.send(&anyone, accounts, instruction::ClaimMatchTimeout {})
     }
 
-    /// Two fresh players who join bucket 10 and pair, in side order. Returns them and the match.
+    /// Two fresh players who join bucket 2 and pair, in side order. Returns them and the match.
     fn paired(&mut self) -> ([Keypair; 2], Pubkey) {
         let (p, key, _) = self.paired_with_chars();
         (p, key)
@@ -233,18 +233,18 @@ impl Ranked {
     fn paired_with_chars(&mut self) -> ([Keypair; 2], Pubkey, [Vec<Pubkey>; 2]) {
         let (a, ca) = self.player(BRING);
         let (b, cb) = self.player(BRING_B);
-        self.join(&a, &ca, 10).unwrap();
+        self.join(&a, &ca, 2).unwrap();
         self.w.warp(1);
         let key = self.match_key(&b.pubkey());
-        self.join(&b, &cb, 10).unwrap();
+        self.join(&b, &cb, 2).unwrap();
         ([b, a], key, [cb, ca])
     }
 
     /// `p` and `q` join, pair and time out together: a rated draw that moves no rating.
     fn draw(&mut self, (p, cp): &(Keypair, Vec<Pubkey>), (q, cq): &(Keypair, Vec<Pubkey>)) {
-        self.join(p, cp, 10).unwrap();
+        self.join(p, cp, 2).unwrap();
         let key = self.match_key(&q.pubkey());
-        self.join(q, cq, 10).unwrap();
+        self.join(q, cq, 2).unwrap();
         self.w.warp(FREE_SLOTS + u64::from(BANK_SLOTS) + 1);
         self.claim(&key).unwrap();
         self.rate(&key).unwrap();
@@ -306,24 +306,24 @@ fn a_joiner_pairs_at_once_with_the_oldest_eligible_entry_and_no_other() {
     let (c, cc) = r.player(BRING);
     let (d, cd) = r.player(BRING_B);
     r.edit::<RankedProfile>(&profile_pda(&d.pubkey()), |p| p.rating = 1_150);
-    r.edit::<RankedProfile>(&profile_pda(&b.pubkey()), |p| p.recent[0] = a.pubkey());
-    assert_error(r.join(&d, &cd, 10), E::WrongBucket);
-    r.join(&d, &cd, 11).unwrap();
+    r.edit::<RankedProfile>(&profile_pda(&b.pubkey()), |p| p.recent[0] = short(&a.pubkey()));
+    assert_error(r.join(&d, &cd, 2), E::WrongBucket);
+    r.join(&d, &cd, 3).unwrap();
     for (p, cs) in [(&a, &ca), (&b, &cb)] {
-        r.join(p, cs, 10).unwrap();
+        r.join(p, cs, 2).unwrap();
         r.w.warp(1);
     }
-    assert_eq!(r.queue(10).iter().map(|e| e.player).collect::<Vec<_>>(), [a.pubkey(), b.pubkey()], "b played a recently");
+    assert_eq!(r.queue(2).iter().map(|e| e.player).collect::<Vec<_>>(), [a.pubkey(), b.pubkey()], "b played a recently");
     assert!(r.w.character(&ca[0]).in_battle, "queued Characters are locked");
-    assert_error(r.join(&a, &ca, 10), E::Busy);
+    assert_error(r.join(&a, &ca, 2), E::Busy);
     let anyone = r.w.wallet();
-    assert_error(r.pair(&anyone, &a.pubkey(), &b.pubkey(), 10), E::WrongPair);
+    assert_error(r.pair(&anyone, &a.pubkey(), &b.pubkey(), 2), E::WrongPair);
 
-    assert_error(r.join_against(&c, &cc, 10, None), E::WrongPair);
-    assert_error(r.join_against(&c, &cc, 10, Some(b.pubkey())), E::WrongPair);
-    assert_error(r.join_against(&c, &cc, 10, Some(d.pubkey())), E::WrongPair);
+    assert_error(r.join_against(&c, &cc, 2, None), E::WrongPair);
+    assert_error(r.join_against(&c, &cc, 2, Some(b.pubkey())), E::WrongPair);
+    assert_error(r.join_against(&c, &cc, 2, Some(d.pubkey())), E::WrongPair);
     let key = r.match_key(&c.pubkey());
-    r.join(&c, &cc, 10).unwrap();
+    r.join(&c, &cc, 2).unwrap();
     let m = r.m(&key);
     assert!(m.ranked && !m.rated);
     assert_eq!((m.players, m.phase, m.season, m.payer), ([c.pubkey(), a.pubkey()], Phase::PickCommit, SEASON, c.pubkey()));
@@ -332,11 +332,11 @@ fn a_joiner_pairs_at_once_with_the_oldest_eligible_entry_and_no_other() {
         let prof = r.profile(&p.pubkey());
         assert_eq!((prof.queued, prof.active_match), (false, Some(key)));
     }
-    assert_eq!(r.queue(10).iter().map(|e| e.player).collect::<Vec<_>>(), [b.pubkey()], "b waits");
-    assert_eq!(r.queue(11).iter().map(|e| e.player).collect::<Vec<_>>(), [d.pubkey()], "d waits");
+    assert_eq!(r.queue(2).iter().map(|e| e.player).collect::<Vec<_>>(), [b.pubkey()], "b waits");
+    assert_eq!(r.queue(3).iter().map(|e| e.player).collect::<Vec<_>>(), [d.pubkey()], "d waits");
 }
 
-/// league: QUEUE_SLOTS idle wallets that can't pair with each other filled bucket 10 and every later
+/// league: QUEUE_SLOTS idle wallets that can't pair with each other filled bucket 2 and every later
 /// joiner got QueueFull. A joiner who can pair with any of them now pairs at once, with the oldest.
 #[test]
 fn idle_wallets_that_fill_a_bucket_cannot_block_the_next_joiner() {
@@ -346,22 +346,22 @@ fn idle_wallets_that_fill_a_bucket_cannot_block_the_next_joiner() {
     for (i, (p, _)) in idle.iter().enumerate() {
         r.edit::<RankedProfile>(&profile_pda(&p.pubkey()), |x| {
             for (d, slot) in x.recent.iter_mut().take(QUEUE_SLOTS / 2).enumerate() {
-                *slot = keys[(i + d + 1) % QUEUE_SLOTS];
+                *slot = short(&keys[(i + d + 1) % QUEUE_SLOTS]);
             }
         });
     }
     for (p, cs) in &idle {
-        r.join(p, cs, 10).unwrap();
+        r.join(p, cs, 2).unwrap();
         r.w.warp(1);
     }
-    let q: Queue = r.w.fetch(&queue_pda(10));
+    let q: Queue = r.w.fetch(&queue_pda(2));
     assert_eq!(q.entries.len(), QUEUE_SLOTS, "every idle wallet waits");
 
     let (x, cx) = r.player(BRING_B);
     let key = r.match_key(&x.pubkey());
-    r.join(&x, &cx, 10).unwrap();
+    r.join(&x, &cx, 2).unwrap();
     assert_eq!(r.m(&key).players, [x.pubkey(), keys[0]]);
-    let q: Queue = r.w.fetch(&queue_pda(10));
+    let q: Queue = r.w.fetch(&queue_pda(2));
     assert_eq!(q.entries.len(), QUEUE_SLOTS - 1);
 }
 
@@ -373,15 +373,15 @@ fn a_join_that_reads_three_full_queues_fits_the_heap_and_compute_budget() {
     let (x, cx) = r.player(BRING);
     let (y, cy) = r.player(BRING_B);
     r.edit::<RankedProfile>(&profile_pda(&y.pubkey()), |p| p.rating = 1_150);
-    r.join(&y, &cy, 11).unwrap();
-    r.w.warp(601);
-    for bucket in [9, 10, 11] {
+    r.join(&y, &cy, 3).unwrap();
+    r.w.warp(301);
+    for bucket in [1, 2, 3] {
         r.fill_queue(bucket, &x.pubkey());
     }
     let key = r.match_key(&x.pubkey());
-    let meta = r.join(&x, &cx, 10).unwrap();
+    let meta = r.join(&x, &cx, 2).unwrap();
     assert_eq!(r.m(&key).players, [x.pubkey(), y.pubkey()]);
-    assert_eq!(r.queue(11).len(), QUEUE_SLOTS - 1);
+    assert_eq!(r.queue(3).len(), QUEUE_SLOTS - 1);
     assert!(meta.compute_units_consumed < 150_000, "{} CU", meta.compute_units_consumed);
 }
 
@@ -391,24 +391,24 @@ fn the_neighbour_bucket_opens_after_the_wait() {
     let (a, ca) = r.player(BRING);
     let (d, cd) = r.player(BRING_B);
     r.edit::<RankedProfile>(&profile_pda(&d.pubkey()), |p| p.rating = 1_150);
-    r.join(&a, &ca, 10).unwrap();
-    r.join(&d, &cd, 11).unwrap();
+    r.join(&a, &ca, 2).unwrap();
+    r.join(&d, &cd, 3).unwrap();
     let anyone = r.w.wallet();
-    assert_error(r.pair(&anyone, &a.pubkey(), &d.pubkey(), 10), E::WrongPair);
-    r.w.warp(601);
-    assert_error(r.pair(&anyone, &d.pubkey(), &a.pubkey(), 10), E::WrongPair);
-    r.pair(&anyone, &a.pubkey(), &d.pubkey(), 10).unwrap();
-    assert!(r.queue(11).is_empty());
+    assert_error(r.pair(&anyone, &a.pubkey(), &d.pubkey(), 2), E::WrongPair);
+    r.w.warp(301);
+    assert_error(r.pair(&anyone, &d.pubkey(), &a.pubkey(), 2), E::WrongPair);
+    r.pair(&anyone, &a.pubkey(), &d.pubkey(), 2).unwrap();
+    assert!(r.queue(3).is_empty());
 
     let (e, ce) = r.player(BRING);
     let (f, cf) = r.player(BRING_B);
-    r.join(&e, &ce, 10).unwrap();
-    r.w.warp(601);
+    r.join(&e, &ce, 2).unwrap();
+    r.w.warp(301);
     r.edit::<RankedProfile>(&profile_pda(&f.pubkey()), |p| p.rating = 1_150);
     let key = r.match_key(&f.pubkey());
-    r.join(&f, &cf, 11).unwrap();
+    r.join(&f, &cf, 3).unwrap();
     assert_eq!(r.m(&key).players, [f.pubkey(), e.pubkey()], "a joiner takes a neighbour that has waited");
-    assert!(r.queue(10).is_empty());
+    assert!(r.queue(2).is_empty());
 }
 
 #[test]
@@ -422,7 +422,7 @@ fn a_rated_win_is_zero_sum_for_equal_k_and_rates_exactly_once() {
     assert_eq!((a.rating, b.rating), (1_020, 980), "K = 40 each: +20 / -20");
     assert_eq!((a.games, a.wins, a.losses, b.games, b.losses), (1, 1, 0, 1, 1));
     assert_eq!((a.fresh_games, a.peak, b.peak), (1, 1_020, 1_000));
-    assert_eq!((a.recent[0], b.recent[0]), (p[1].pubkey(), p[0].pubkey()));
+    assert_eq!((a.recent[0], b.recent[0]), (short(&p[1].pubkey()), short(&p[0].pubkey())));
     assert_eq!((a.active_match, b.active_match), (None, None));
     assert!(r.m(&key).rated);
 
@@ -451,11 +451,25 @@ fn a_mixed_match_rates_both_sides_at_the_established_k() {
     }
 }
 
+/// The shown tier rises as soon as the rating crosses a floor but a loss just under it keeps it.
+#[test]
+fn the_held_tier_rises_at_once_and_a_dip_just_under_the_floor_keeps_it() {
+    let mut r = Ranked::new();
+    let (p, key) = r.paired();
+    r.edit::<RankedProfile>(&profile_pda(&p[0].pubkey()), |x| (x.rating, x.tier_held) = (1_095, 2));
+    r.edit::<RankedProfile>(&profile_pda(&p[1].pubkey()), |x| (x.rating, x.tier_held) = (1_105, 3));
+    r.forfeit(&p, &key, 1);
+    r.rate(&key).unwrap();
+    let (a, b) = (r.profile(&p[0].pubkey()), r.profile(&p[1].pubkey()));
+    assert!(a.rating >= 1_100 && b.rating < 1_100, "{} {}", a.rating, b.rating);
+    assert_eq!((a.tier_held, b.tier_held), (3, 3), "a rose to Platinum; b dipped under 1,100 but is still shown Platinum");
+}
+
 #[test]
 fn a_repeat_opponent_counts_the_game_but_moves_no_rating() {
     let mut r = Ranked::new();
     let (p, key) = r.paired();
-    r.edit::<RankedProfile>(&profile_pda(&p[0].pubkey()), |x| x.recent[3] = p[1].pubkey());
+    r.edit::<RankedProfile>(&profile_pda(&p[0].pubkey()), |x| x.recent[3] = short(&p[1].pubkey()));
     r.forfeit(&p, &key, 1);
     r.rate(&key).unwrap();
     let (a, b) = (r.profile(&p[0].pubkey()), r.profile(&p[1].pubkey()));
@@ -478,8 +492,8 @@ fn players_who_met_within_their_last_ten_games_are_not_paired_again() {
         r.draw(&b, &y);
     }
     assert_eq!(r.profile(&a.0.pubkey()).games, 6);
-    r.join(&a.0, &a.1, 10).unwrap();
-    r.join(&b.0, &b.1, 10).unwrap();
+    r.join(&a.0, &a.1, 2).unwrap();
+    r.join(&b.0, &b.1, 2).unwrap();
     let pb = r.profile(&b.0.pubkey());
     assert_eq!((pb.queued, pb.active_match), (true, None), "b waits instead of meeting a again");
 }
@@ -491,12 +505,12 @@ fn a_repeat_opponent_is_never_paired_by_the_queue() {
     r.forfeit(&p, &key, 0);
     r.rate(&key).unwrap();
     r.close(&key).unwrap();
-    r.join(&p[0], &ca, 9).unwrap();
-    r.join(&p[1], &cb, 10).unwrap();
+    r.join(&p[0], &ca, 1).unwrap();
+    r.join(&p[1], &cb, 2).unwrap();
     r.w.warp(700);
     let anyone = r.w.wallet();
-    assert_error(r.pair(&anyone, &p[1].pubkey(), &p[0].pubkey(), 10), E::WrongPair);
-    assert_error(r.pair(&anyone, &p[0].pubkey(), &p[1].pubkey(), 9), E::WrongPair);
+    assert_error(r.pair(&anyone, &p[1].pubkey(), &p[0].pubkey(), 2), E::WrongPair);
+    assert_error(r.pair(&anyone, &p[0].pubkey(), &p[1].pubkey(), 1), E::WrongPair);
 }
 
 #[test]
@@ -599,7 +613,7 @@ fn a_played_ranked_match_rates_its_winner_and_the_board_orders_by_rating() {
         assert_eq!(r.profile(player).rating, *rating);
     }
     assert_eq!(board[0], (win, 1_020));
-    assert_eq!(board[1..3], [(q[0].pubkey(), 1_000), (q[1].pubkey(), 1_000)], "a provisional loser can't lift an established winner");
+    assert_eq!(board[1..3], [(q[1].pubkey(), 1_005), (q[0].pubkey(), 995)], "a provisional loser gives an established winner only half K");
     assert_eq!(board[3], (lose, 980));
 }
 
@@ -612,20 +626,20 @@ fn decay_is_lazy_charged_once_per_week_and_floored() {
     r.close(&key).unwrap();
     let a = p[0].pubkey();
     let board = r.board();
-    r.edit::<RankedProfile>(&profile_pda(&a), |x| x.rating = 1_760);
-    r.join(&p[0], &chars[0], 17).unwrap();
-    assert_eq!(r.profile(&a).rating, 1_760, "no idle week yet");
-    r.leave(&p[0], &a, &chars[0], 17).unwrap();
+    r.edit::<RankedProfile>(&profile_pda(&a), |x| x.rating = 1_250);
+    r.join(&p[0], &chars[0], 4).unwrap();
+    assert_eq!(r.profile(&a).rating, 1_250, "no idle week yet");
+    r.leave(&p[0], &a, &chars[0], 4).unwrap();
     set_ts(&mut r, T0 + 3 * 7 * DAY + 1);
-    r.join(&p[0], &chars[0], 17).unwrap();
-    assert_eq!(r.profile(&a).rating, 1_710, "two weeks after the first: -50");
-    r.leave(&p[0], &a, &chars[0], 17).unwrap();
-    r.join(&p[0], &chars[0], 17).unwrap();
-    assert_eq!(r.profile(&a).rating, 1_710, "the same weeks are not charged twice");
-    r.leave(&p[0], &a, &chars[0], 17).unwrap();
+    r.join(&p[0], &chars[0], 4).unwrap();
+    assert_eq!(r.profile(&a).rating, 1_200, "two weeks after the first: -50");
+    r.leave(&p[0], &a, &chars[0], 4).unwrap();
+    r.join(&p[0], &chars[0], 4).unwrap();
+    assert_eq!(r.profile(&a).rating, 1_200, "the same weeks are not charged twice");
+    r.leave(&p[0], &a, &chars[0], 4).unwrap();
     set_ts(&mut r, T0 + 4 * 7 * DAY + 1);
-    r.join(&p[0], &chars[0], 17).unwrap();
-    assert_eq!(r.profile(&a).rating, 1_700, "floored at 1,700");
+    r.join(&p[0], &chars[0], 3).unwrap();
+    assert_eq!(r.profile(&a).rating, 1_180, "floored at 1,180");
     assert_eq!(r.board(), board, "decay is never written to the board; the payout applies it at end_ts");
 }
 
@@ -633,17 +647,17 @@ fn decay_is_lazy_charged_once_per_week_and_floored() {
 fn leaving_the_queue_unlocks_and_strangers_wait_for_expiry() {
     let mut r = Ranked::new();
     let (a, ca) = r.player(BRING);
-    r.join(&a, &ca, 10).unwrap();
+    r.join(&a, &ca, 2).unwrap();
     let stranger = r.w.wallet();
-    assert_error(r.leave(&stranger, &a.pubkey(), &ca, 10), E::NotYourEntry);
-    r.leave(&a, &a.pubkey(), &ca, 10).unwrap();
+    assert_error(r.leave(&stranger, &a.pubkey(), &ca, 2), E::NotYourEntry);
+    r.leave(&a, &a.pubkey(), &ca, 2).unwrap();
     assert!(!r.w.character(&ca[0]).in_battle && !r.profile(&a.pubkey()).queued);
 
-    r.join(&a, &ca, 10).unwrap();
+    r.join(&a, &ca, 2).unwrap();
     r.w.warp(EXPIRE_SLOTS + 1);
-    r.leave(&stranger, &a.pubkey(), &ca, 10).unwrap();
+    r.leave(&stranger, &a.pubkey(), &ca, 2).unwrap();
     assert!(!r.w.character(&ca[0]).in_battle);
-    assert_error(r.leave(&a, &a.pubkey(), &ca, 10), E::NotQueued);
+    assert_error(r.leave(&a, &a.pubkey(), &ca, 2), E::NotQueued);
 }
 
 fn set_ts(r: &mut Ranked, ts: i64) {
@@ -663,7 +677,7 @@ fn a_match_finished_inside_the_grace_rates_normally_until_the_grace_ends() {
     r.rate(&key).unwrap();
     assert_eq!((r.profile(&p[0].pubkey()).rating, r.profile(&p[1].pubkey()).rating), (1_020, 980));
     let (c, cc) = r.player(BRING);
-    assert_error(r.join(&c, &cc, 10), E::SeasonClosed);
+    assert_error(r.join(&c, &cc, 2), E::SeasonClosed);
 }
 
 /// codex H2 (review 2): `rate_match` stayed open forever, so a payout called right after the grace
@@ -700,9 +714,9 @@ fn opus_a_direct_match_must_not_squat_the_next_ranked_match_pda() {
     let accounts = create_match_accounts(&b.pubkey(), key);
     let data = instruction::CreateMatch { nonce, opponent: decoy.pubkey(), session: Pubkey::default(), stake: STAKE };
     assert_error(r.w.send_remaining(&b, &[], accounts, &squat, data), E::RankedNonce);
-    r.join(&a, &ca, 10).unwrap();
+    r.join(&a, &ca, 2).unwrap();
     r.w.warp(1);
-    let res = r.join(&b, &cb, 10);
+    let res = r.join(&b, &cb, 2);
     assert!(res.is_ok(), "pairing blocked by the squatted ranked match PDA: {:?}", res.err().map(|e| e.err));
 }
 
