@@ -65,6 +65,10 @@ await tab(a, "Wallet");
 await act(a, a.getByRole("button", { name: /^Buy 50 MONO$/ }), "Buy 50 MONO");
 await a.getByText("150.00").first().waitFor({ timeout: 15_000 });
 await shot(a, "03-wallet");
+await act(a, a.getByRole("button", { name: /^Get 50 test USDC$/ }), "Get 50 test USDC");
+await a.getByRole("row", { name: /^USDC/ }).getByText("1035.00").waitFor({ timeout: 15_000 });
+await a.getByRole("button", { name: /Test USDC again in \d+s/ }).waitFor();
+passed.push("Faucet minted 50 test USDC (985 to 1035) and then holds for 60 s");
 
 // Summon x1 reveals from the SlotHashes target slot on a plain local validator.
 await tab(a, "Summon");
