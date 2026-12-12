@@ -247,6 +247,14 @@ pub mod tests {
     }
 
     #[test]
+    fn the_buffed_loaner_302_stays_a_three_star() {
+        let sh = |p| Effect::Shield { pct_max_hp: p };
+        let (s, k) = (st(120, 12, 16, 7), kit([d(80), sh(5), N], (3, [sh(20), N, N]), (100, [d(120), sh(20), N])));
+        assert!(validate(Rarity::Three, &s, &k));
+        assert!(!validate(Rarity::Four, &s, &k), "still below the 4-star band");
+    }
+
+    #[test]
     fn two_extra_turns_rejected() {
         let (_, r, s, k) = roster()[2];
         let mut x = k;

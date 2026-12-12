@@ -840,7 +840,7 @@ pub fn close_match_accounts(m: &Match, arena_match: Pubkey) -> accounts::CloseMa
         config: config_pda(),
         mono_mint: mono_mint(),
         season_vault: season_vault(),
-        escrow: staked.then(|| match_escrow_pda(&arena_match)),
+        escrow: (!m.ranked).then(|| match_escrow_pda(&arena_match)),
         mono0: staked.then(|| ata(&m.players[0], &mono_mint())),
         mono1: staked.then(|| ata(&m.players[1], &mono_mint())),
         token_program: token::ID,

@@ -1595,7 +1595,7 @@
         {
           "name": "escrow",
           "docs": [
-            "Staked matches only, as are the two MONO accounts."
+            "Every direct match has one; ranked matches have none. The two MONO accounts: staked matches only."
           ],
           "writable": true,
           "optional": true
@@ -4531,36 +4531,35 @@
       }
     },
     {
-      "name": "PullRevealed",
+      "name": "BattleFinished",
       "type": {
         "fields": [
           {
-            "name": "pull",
+            "name": "battle",
             "type": "pubkey"
           },
           {
-            "name": "heroes",
+            "name": "mode",
             "type": {
-              "vec": "u16"
+              "defined": {
+                "name": "Mode"
+              }
             }
           },
           {
-            "name": "serials",
-            "type": {
-              "vec": "u32"
-            }
-          },
-          {
-            "name": "since_five",
+            "name": "winner",
             "type": "u8"
           },
           {
-            "name": "since_four",
-            "type": "u8"
+            "name": "turns",
+            "type": "u16"
           },
           {
-            "name": "guaranteed",
-            "type": "bool"
+            "docs": [
+              "PvP: MONO paid to the winner. PvE: Stardust granted to the player (0 on a loss)."
+            ],
+            "name": "payout",
+            "type": "u64"
           }
         ],
         "kind": "struct"
@@ -4641,35 +4640,36 @@
       }
     },
     {
-      "name": "BattleFinished",
+      "name": "PullRevealed",
       "type": {
         "fields": [
           {
-            "name": "battle",
+            "name": "pull",
             "type": "pubkey"
           },
           {
-            "name": "mode",
+            "name": "heroes",
             "type": {
-              "defined": {
-                "name": "Mode"
-              }
+              "vec": "u16"
             }
           },
           {
-            "name": "winner",
+            "name": "serials",
+            "type": {
+              "vec": "u32"
+            }
+          },
+          {
+            "name": "since_five",
             "type": "u8"
           },
           {
-            "name": "turns",
-            "type": "u16"
+            "name": "since_four",
+            "type": "u8"
           },
           {
-            "docs": [
-              "PvP: MONO paid to the winner. PvE: Stardust granted to the player (0 on a loss)."
-            ],
-            "name": "payout",
-            "type": "u64"
+            "name": "guaranteed",
+            "type": "bool"
           }
         ],
         "kind": "struct"
@@ -5085,16 +5085,16 @@
   "events": [
     {
       "discriminator": [
-        113,
-        32,
-        147,
-        7,
-        227,
-        175,
-        203,
-        93
+        216,
+        198,
+        118,
+        186,
+        252,
+        198,
+        15,
+        109
       ],
-      "name": "PullRevealed"
+      "name": "BattleFinished"
     },
     {
       "discriminator": [
@@ -5111,16 +5111,16 @@
     },
     {
       "discriminator": [
-        216,
-        198,
-        118,
-        186,
-        252,
-        198,
-        15,
-        109
+        113,
+        32,
+        147,
+        7,
+        227,
+        175,
+        203,
+        93
       ],
-      "name": "BattleFinished"
+      "name": "PullRevealed"
     },
     {
       "discriminator": [

@@ -43,6 +43,7 @@ struct Arena {
     fields: Vec<Field>,
     /// The most compute a resolving reveal used.
     max_cu: u64,
+    stake: u64,
 }
 
 /// A brings 101 (5★), 201 (4★), 301, 302 (3★). B brings 102, 103 (5★), 301, 302 (3★).
@@ -60,7 +61,7 @@ fn arena_with(ids: [[u16; 4]; 2]) -> Arena {
         .map(|(ids, k)| ids.iter().map(|&id| w.grant_character(&k.pubkey(), id)).collect())
         .collect::<Vec<Vec<Pubkey>>>();
     let key = match_pda(&p[0].pubkey(), NONCE);
-    Arena { w, p, session, chars: [chars[0].clone(), chars[1].clone()], key, log: vec![], fields: vec![], max_cu: 0 }
+    Arena { w, p, session, chars: [chars[0].clone(), chars[1].clone()], key, log: vec![], fields: vec![], max_cu: 0, stake: STAKE }
 }
 
 fn salt(round: u16, side: usize) -> [u8; 32] {
@@ -81,7 +82,7 @@ impl Arena {
     fn create(&mut self, session: Pubkey) -> TransactionResult {
         let a = self.p[0].insecure_clone();
         let accounts = create_match_accounts(&a.pubkey(), self.key);
-        let data = instruction::CreateMatch { nonce: NONCE, opponent: self.p[1].pubkey(), session, stake: STAKE };
+        let data = instruction::CreateMatch { nonce: NONCE, opponent: self.p[1].pubkey(), session, stake: self.stake };
         let chars = self.chars[0].clone();
         self.w.send_remaining(&a, &[], accounts, &chars, data)
     }
@@ -290,6 +291,28 @@ fn full_match_settles_replays_and_closes() {
     for c in a.chars.iter().flatten() {
         assert!(!a.w.character(c).in_battle);
     }
+}
+
+#[test]
+fn a_friendly_at_stake_0_moves_no_mono_and_closes_its_escrow() {
+    let mut a = arena();
+    a.stake = 0;
+    let (supply, vault) = (a.w.mono_supply(), a.w.season_mono());
+    a.started();
+    let (m, _) = play_out(&mut a);
+    assert_eq!(m.stake, 0);
+    let mut no_escrow = close_match_accounts(&m, a.key);
+    no_escrow.escrow = None;
+    let stranger = a.w.wallet();
+    let chars: Vec<Pubkey> = a.chars.iter().flatten().copied().collect();
+    assert_error(a.w.send_remaining(&stranger, &[], no_escrow, &chars, instruction::CloseMatch {}), E::WrongBattleAccount);
+    a.close(&stranger).unwrap();
+    for p in &a.p {
+        assert_eq!(a.w.mono(&p.pubkey()), GRANT, "a friendly is free win or lose");
+    }
+    assert_eq!((a.w.mono_supply(), a.w.season_mono()), (supply, vault), "no rake on a friendly");
+    assert!(!a.w.exists(&match_escrow_pda(&a.key)) && !a.w.exists(&a.key));
+    assert!(a.chars.iter().flatten().all(|c| !a.w.character(c).in_battle));
 }
 
 #[test]
