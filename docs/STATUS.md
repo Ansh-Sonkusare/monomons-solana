@@ -6,7 +6,7 @@ Where the project stands on 2026-12-12 (version 4, branch `v4`). Start here when
 
 | Part | State |
 |---|---|
-| On-chain program (`programs/monomons-v4`) | Done. 46 instructions, 17 account types. SlotHashes randomness, no oracle. |
+| On-chain program (`programs/monomons-v4`) | Done. 46 instructions, 18 account types. SlotHashes randomness, no oracle. |
 | Tests | 221 LiteSVM tests (`cargo test --release -p monomons-v4`). Black-box suite `scripts/devnet/tests/suite.test.ts`: 26 of 26 pass on devnet. |
 | Devnet | Program `JAQCdpdYMFwXgSZGAmd52986gNteKSPVzJGg5JuxMcsu`, upgraded on 2026-12-12 with usernames and the ranked tuning. |
 | Ranked | Tuned per `docs/RANKED-TUNING.md` (tiers, 6 buckets, provisional 10, recent window 32, half K over provisional opponents). |

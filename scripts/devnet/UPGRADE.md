@@ -114,7 +114,7 @@ An upgrade keeps the program ID and the accounts. Build, then run `solana progra
 - Program `JAQCdpdYMFwXgSZGAmd52986gNteKSPVzJGg5JuxMcsu`, ProgramData `3Qp8XHM7UjLTapdb87R6doHMb1aHbjugc3uNer1saNB7`, upgrade authority `3M6b2yjhEFPnqmsWxbTzhACNbPMxDWTUDXa6wNWYHPY2`.
 - The ProgramData account holds 2.95 SOL on devnet, well under the local estimate above. The admin went from 17.98 to about 15.03 SOL.
 - The first deploy over the public RPC stopped with `Max retries exceeded` partway through the writes. Resuming with `--buffer <buffer address> --with-compute-unit-price 10000` finished it.
-- The public RPC rate-limits the suite (HTTP 429). Use a dedicated devnet RPC (Helius free tier) through `RPC_URL`. The suite passed 25 of 25 that way.
+- The public RPC rate-limits the suite (HTTP 429). Use a dedicated devnet RPC (Helius free tier) through `RPC_URL`. The suite passed 26 of 26 that way.
 
 ## Recorded devnet upgrade (Dec 12): usernames and ranked tuning
 

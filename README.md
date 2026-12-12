@@ -9,9 +9,9 @@ This is version 4, the final build for the Turbin3 Q4 2026 Builders Cohort capst
 | Thing | Value |
 |---|---|
 | Program ID (devnet) | [`JAQCdpdYMFwXgSZGAmd52986gNteKSPVzJGg5JuxMcsu`](https://explorer.solana.com/address/JAQCdpdYMFwXgSZGAmd52986gNteKSPVzJGg5JuxMcsu?cluster=devnet) |
-| Instructions | 45 |
-| Account types | 17 |
-| Errors | 88 |
+| Instructions | 46 |
+| Account types | 18 |
+| Errors | 95 |
 | Events | 4 |
 | Tests | 221 LiteSVM tests, plus a 26-test black-box suite that runs against any cluster |
 | Randomness | The SlotHashes sysvar. No oracle. |
@@ -68,7 +68,7 @@ flowchart LR
   Listing -.->|5 percent fee| Vault
 ```
 
-A `Character` stores only `hero_id`, a serial, a constellation level and two flags. Its stats and abilities live in the `HeroDef`, which becomes immutable the first time a banner lists it, so nobody can change a card after someone pulled it.
+A `Character` stores only `hero_id`, a serial, a constellation level and four flags (listed, in battle, loaner, soulbound). Its stats and abilities live in the `HeroDef`, and no instruction can change a `HeroDef` after it is created, so nobody can change a card after someone pulled it.
 
 ### Summon with SlotHashes randomness
 
@@ -134,17 +134,17 @@ The commitment is `sha256("monomons:arena:v1" || program || match || rules_hash 
 
 ```mermaid
 flowchart TD
-  CP["create_profile<br/>rating 1000, soft reset from the last season"] --> JQ["join_queue<br/>3 to 6 heroes locked, bucket = rating / 100"]
+  CP["create_profile<br/>rating 1000, soft reset from the last season"] --> JQ["join_queue<br/>3 to 6 heroes locked, bucket = (rating - 800) / 100, capped at 5"]
   JQ --> Own{"Eligible entry in<br/>the own bucket?"}
   Own -->|yes| Pair["Pair on the spot<br/>Match created, ranked flag set"]
   Own -->|no| Wait["Wait in the queue<br/>entry expires after 1,500 slots"]
-  Wait -->|600 slots pass| Widen["Neighbour buckets<br/>become eligible"]
+  Wait -->|300 slots pass| Widen["Neighbour buckets<br/>become eligible"]
   Widen --> Pair2["pair_queue, called by anyone"]
   Wait -->|leave_queue| Out["Heroes unlocked"]
   Pair --> Play["3v3 commit-reveal match"]
   Pair2 --> Play
   Play --> Fin["Finished"]
-  Fin --> Rate["rate_match, once<br/>zero-sum Elo, K 40 under 20 games, else 20"]
+  Fin --> Rate["rate_match, once<br/>zero-sum Elo, K 40 under 10 games, else 20"]
   Rate --> Board["Leaderboard top 100<br/>and ranked profiles"]
   Rate --> Close["close_match<br/>unlocks the heroes"]
   Fin -->|"not rated by the grace end"| Close
@@ -242,7 +242,7 @@ The numbers below are the ones the program is seeded with. `scripts/localnet/v4.
 | Main banner (id 1) | 10 MONO or 10 Stardust per pull. A 10-pull is one request and costs 10 times the price. 704 cards: 44 five-star (8 of the featured hero), 180 four-star, 480 three-star. |
 | Main odds | 5-star 0.6% base, soft pity from pull 74 (plus 6% a pull), hard pity at 90, 50% chance of the featured hero. 4-star soft pity at 9, hard at 10. |
 | Premium banner (id 2) | 12 MONO, MONO only. 5-star 1.2% base, soft pity at 50, hard pity at 70, always the featured hero. |
-| Market fee | 5% of the price, paid in MONO to the season vault. The admin can set it up to 20%. |
+| Market fee | 5% of the price, paid in MONO to the season vault. Set once at `initialize` (capped at 20%); no instruction changes it later. |
 | Wager tables (stake per side, rake on the pot) | 10 MONO 8%, 50 MONO 7%, 200 MONO 5%, 1,000 MONO 4%, 3,000 MONO 3%. The rake is capped at 150 MONO. |
 | Rake split | 60% burned, 40% to the season vault. A drawn match refunds both stakes with no rake. |
 | Season payout | After the season's grace, ranks 1 to 10 take 15%, 10%, 7%, 5%, 4%, 3%, 2.5%, 1.5%, 1% and 1% of the season vault. Ranks use each row's rating decayed to the season's `end_ts`. A season can be paid only until the next season ends; an unpaid season's share stays in the vault. |
@@ -358,7 +358,7 @@ The Assignment 2 program (version 3) is still live on devnet at `CSYXJneXt8EAQbh
 - Randomness is biasable by a slot leader, as described above.
 - Every pull, PvE resolve and missions claim writes the `config` account to update the Stardust ledger, so under heavy load those transactions queue behind one write lock. A dedicated ledger account would remove it.
 - Seasons must be created with consecutive ids. A season's payout window ends when the season with the next id ends.
-- Queue entries pair when a player joins. There is no crank button, and a pair across neighbouring buckets needs someone to call `pair_queue` once 600 slots have passed.
+- Queue entries pair when a player joins. There is no crank button, and a pair across neighbouring buckets needs someone to call `pair_queue` once 300 slots have passed.
 - The ranked ladder favors rarer rosters, as measured above.
 - Character art is one sprite per hero. Art and metadata are out of scope for the program.
 - Wager PvP raises legal questions that this project does not answer.

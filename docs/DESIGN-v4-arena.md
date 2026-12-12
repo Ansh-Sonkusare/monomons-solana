@@ -181,7 +181,7 @@ Glicko-2 needs `exp`, `ln`, `sqrt` and an iterative volatility solve. An integer
 pub const ELO_E: [u16; 17] = [5000, 4285, 3599, 2966, 2403, 1917, 1510, 1177, 909, 698, 532, 405, 307, 232, 175, 132, 99];
 pub fn expected_bps(me: u16, opp: u16) -> u16;
 pub fn delta(me: u16, opp: u16, score_bps: u16 /* 10_000 win, 5_000 draw, 0 loss */, k: u16) -> i16;
-//  K = 40 while games < 20 (provisional), else 20; a mixed match uses the smaller K for both sides. Round half away from zero.
+//  K = 40 while games < 10 (provisional), else 20; a mixed match uses the established side's K for both sides. Round half away from zero.
 ```
 - Start at 1,000. Season soft reset: `1000 + (old − 1000) / 2`.
 - **Superseded by docs/RANKED-TUNING.md:** the tier lines, provisional length, decay floor, buckets, widen window, recent window and the provisional-opponent rule below carry the pre-tuning values.

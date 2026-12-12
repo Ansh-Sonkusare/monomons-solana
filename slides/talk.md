@@ -16,7 +16,7 @@ The whole economy runs on one token, MONO. USDC only buys MONO. You sell heroes 
 
 ## Slide 3. Architecture (1:30 to 2:30)
 
-"It is one Anchor program with 45 instructions and 17 account types. The React app builds transactions, and the player's wallet signs them.
+"It is one Anchor program with 46 instructions and 18 account types. The React app builds transactions, and the player's wallet signs them.
 
 Randomness comes from the SlotHashes sysvar. A pull commits to a slot 8 slots ahead, anyone can reveal it, and the cards go to the player who paid. I switched to this when Switchboard's devnet oracles went offline for 63 days. A skipped slot re-rolls. An unrevealed pull can be forfeited, and the MONO stays burned.
 
@@ -38,7 +38,7 @@ Switch to the live app for the first minute, then come back to the slide. If the
 
 ## Slide 5. What's next (4:00 to 4:45)
 
-"What you have to trust today: one slot leader could try to bias one slot's hash, and I hold the upgrade authority. That is fine on devnet. Before mainnet, I would move to a VRF oracle, put the upgrade key behind a multisig with a timelock, and get an audit. I would also make Stardust-minted heroes untradable, so free wallets can't mint supply to sell, and bucket ranked matches by team cost. Everything else, the supply, the odds, the pity and every match result, anyone can check on chain. Thank you."
+"What you have to trust today: one slot leader could try to bias one slot's hash, and I hold the upgrade authority. That is fine on devnet. Before mainnet, I would move to a VRF oracle, put the upgrade key behind a multisig with a timelock, and get an audit. I would also bucket ranked matches by team cost. Stardust-minted heroes are already soulbound, so free wallets cannot mint supply to sell. Everything else, the supply, the odds, the pity and every match result, anyone can check on chain. Thank you."
 
 ## If you run long
 
