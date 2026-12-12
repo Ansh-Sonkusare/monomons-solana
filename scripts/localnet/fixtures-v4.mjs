@@ -1,5 +1,5 @@
-// Writes Character account fixtures for a throwaway demo validator (reveal cannot run on a plain local validator,
-// so owned heroes are preloaded the way app/e2e/fixtures.mjs preloads v3 characters).
+// Writes Character, Pity and Pull account fixtures for a throwaway demo validator (heroes are
+// preloaded so the journey starts with a collection; app/e2e/fixtures.mjs does the same for v3).
 //   node scripts/localnet/fixtures-v4.mjs <out-dir>
 import { mkdirSync, writeFileSync } from "node:fs";
 import path from "node:path";
@@ -13,11 +13,14 @@ const OWNED = [
   ["demo", 101, 1], ["demo", 103, 5], ["demo", 201, 3], ["demo", 201, 17], ["demo", 301, 9], ["demo", 305, 22],
   ["rival", 102, 2], ["rival", 204, 8], ["rival", 302, 14],
 ];
+// Borsh writes an Option's None as one byte, but the program allocates the full declared size and
+// `init_if_needed` refuses a shorter account, so every fixture is padded to it.
+const encode = async (name, v) => { const d = await coder.encode(name, v); return Buffer.concat([d, Buffer.alloc(coder.size(name) - d.length)]); };
 let i = 0;
 for (const [who, heroId, serial] of OWNED) {
   const pull = web3.Keypair.fromSeed(Uint8Array.from({ length: 32 }, (_, k) => (k === 0 ? ++i : 7))).publicKey;
   const [pk, bump] = PDA.character(pull, 0);
-  const data = await coder.encode("Character", { owner: owners[who].publicKey, banner: PDA.banner(1), hero_id: heroId, serial, listed: false, in_battle: false, constellation: 0, loaner: false, bump });
+  const data = await encode("Character", { owner: owners[who].publicKey, banner: PDA.banner(1), hero_id: heroId, serial, listed: false, in_battle: false, constellation: 0, loaner: false, bump });
   writeFileSync(path.join(out, `${pk.toBase58()}.json`), JSON.stringify({ pubkey: pk.toBase58(), account: { lamports: 5_000_000, data: [data.toString("base64"), "base64"], owner: PROGRAM_ID.toBase58(), executable: false, rentEpoch: 0, space: data.length } }));
 }
 
@@ -30,8 +33,8 @@ const randomness = web3.Keypair.fromSeed(Uint8Array.from({ length: 32 }, () => 9
 const [pullPk, pullBump] = web3.PublicKey.findProgramAddressSync([Buffer.from("pull"), randomness.toBuffer()], PROGRAM_ID);
 const [demoPity, demoBump] = pityPda(owners.demo.publicKey);
 const [rivalPity, rivalBump] = pityPda(owners.rival.publicKey);
-write(demoPity, PROGRAM_ID, await coder.encode("Pity", { track: { since_five: 58, since_four: 6, guaranteed: true }, in_flight: null, bump: demoBump }));
-write(rivalPity, PROGRAM_ID, await coder.encode("Pity", { track: { since_five: 12, since_four: 2, guaranteed: false }, in_flight: pullPk, bump: rivalBump }));
-write(pullPk, PROGRAM_ID, await coder.encode("Pull", { player: owners.rival.publicKey, banner, randomness, count: 10, pulled_slot: new BN(5), revealed: false, bump: pullBump, target_slot: new BN(13) }));
+write(demoPity, PROGRAM_ID, await encode("Pity", { track: { since_five: 58, since_four: 6, guaranteed: true }, in_flight: null, bump: demoBump }));
+write(rivalPity, PROGRAM_ID, await encode("Pity", { track: { since_five: 12, since_four: 2, guaranteed: false }, in_flight: pullPk, bump: rivalBump }));
+write(pullPk, PROGRAM_ID, await encode("Pull", { player: owners.rival.publicKey, banner, randomness, count: 10, pulled_slot: new BN(5), revealed: false, bump: pullBump, target_slot: new BN(13) }));
 
 console.log(`wrote ${OWNED.length} characters to ${out}`);

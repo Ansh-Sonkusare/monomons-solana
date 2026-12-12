@@ -175,9 +175,17 @@ export async function resolvePve(w: Wallet, s: Snapshot, b: Battle, stage: Stage
   const c = s.characters.get(b.challengerChar.toBase58())!;
   const battle = await acc.battle.fetch(b.pk);
   await waitPast(Number(battle.pendingTargetSlot), stage);
-  stage("Resolving");
   const ix = await m.resolvePveTurn().accountsStrict({ resolver: w.publicKey, config: PDA.config, battle: b.pk, slotHashes: SLOT_HASHES, escrow: PDA.escrow(b.pk), arenaVault: PDA.arenaVault, character: b.challengerChar, hero: PDA.hero(c.heroId), enemy: e.pk, enemyHero: PDA.hero(e.heroId), playerMono: monoOf(b.challenger), challenger: b.challenger, tokenProgram: TOKEN.tokenProgram }).instruction();
-  return finishedIn(await send(w, [ix]));
+  for (let attempt = 0; ; attempt++) {
+    stage("Resolving");
+    try {
+      return finishedIn(await send(w, [ix]));
+    } catch (e) {
+      // A skipped target resolves from the next produced slot, which may not have landed yet.
+      if (attempt >= 5 || !/RandomnessNotReady/.test(describeError(e))) throw e;
+      await waitPast((await connection.getSlot("confirmed")) + 1, stage);
+    }
+  }
 }
 
 export async function claimTimeout(w: Wallet, b: Battle): Promise<Finished | null> {

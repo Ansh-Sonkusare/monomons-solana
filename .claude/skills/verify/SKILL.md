@@ -24,7 +24,7 @@ $S/cleanup.sh    # stops what launch.sh started; keeps evidence
 1. Picks the program binary: `$VERIFY_SO`, else `target/deploy/monomons_v4.so` (build `programs/monomons-v4` first).
 2. `node scripts/localnet/fixtures-v4.mjs` writes preloaded `Character` accounts into the state dir: demo owns 6 heroes, rival owns 3 (reveal cannot mint on a plain validator).
 3. `solana-test-validator --reset` on RPC `127.0.0.1:8999` (websocket 9000, gossip 9001, faucet 9999, dynamic 9099-9199) with `--bpf-program` and `--account-dir`. Ready = `getHealth` returns ok.
-4. `node scripts/localnet/seed-v4.mjs <rpc>` (log in `setup.log`): initialize, 16 heroes, banner 1, then registers and funds demo and rival (5-10 SOL, 1,000 test USDC) and writes `app/public/demo-player.json`. Ready = `[seed-v4] done`.
+4. `node scripts/localnet/seed-v4.mjs <rpc>` (log in `setup.log`): initialize, 16 heroes, banner 1, then registers and funds demo and rival (5-10 SOL, 1,000 test USDC, of which 10 buys 100 MONO; the starter grant is 0) and writes `app/public/demo-player.json`. Ready = `[seed-v4] done`.
 5. Vite on `localhost:5183` with `VITE_RPC_URL` set and `--bypass-lock` (Vite otherwise refuses a second dev server for the same project). Ready = the page serves `<div id="root">`.
 
 Ports and paths are overridable: `VERIFY_RPC_PORT`, `VERIFY_APP_PORT`, `VERIFY_STATE` (default `$TMPDIR/monomons-verify`), `VERIFY_EVIDENCE` (default `.verify-evidence/`, gitignored), `CHROME`. `launch.sh` refuses to start if its ports are taken or its state dir already has a `pids` file, so it never drives someone else's validator or dev server (the user often has one on 8899/5173).
@@ -37,7 +37,7 @@ Run `doctor.sh` first whenever anything looks off. It checks: each pid launch.sh
 
 ## Drive
 
-Default proof: `drive.sh` runs `app/e2e/e2e.mjs` from the state dir (it reads `wallets.json` from the cwd). The journey: demo sees the 16-hero deck on Summon and 6 hero cards with kits on Collection, buys 50 MONO (balance 150.00), lists / cancels / relists Ilyth, rival buys it. Battle steps arrive with the Battle screen. It exits non-zero on any page error, console error, or failed transaction.
+Default proof: `drive.sh` runs `app/e2e/e2e.mjs` from the state dir (it reads `wallets.json` from the cwd). The journey: demo sees the 16-hero deck on Summon and 6 hero cards with kits on Collection, buys 50 MONO (balance 150.00), summons ×1 (reveal overlay, balance 140.00), lists / cancels / relists Ilyth, rival buys it, then a PvP duel and a PvE fight against Slime played to a result. It exits non-zero on any page error, console error, or failed transaction.
 
 For a single feature, write a short Playwright script in the same style. Wallet injection (no extension): before page load set `localStorage["monomons-wallet"]` to `demo` or `rival` via `context.addInitScript`; the app then loads that player's key from `/demo-player.json`. Use one browser context per player. Stable handles the app exposes:
 
@@ -57,6 +57,6 @@ Each `drive.sh` run writes `$VERIFY_EVIDENCE/<YYYYMMDD-HHMMSS>/`: numbered full-
 
 ## Limits
 
-- **Pulls (Summon tab) and PvE rounds need randomness the v4 program only reads from a Switchboard-owned account.** A local validator has no Switchboard, and an account cannot be given foreign-owned data, so neither runs locally until the SlotHashes source (branch `devnet-rng`) is ported to v4. The deck, pity and Collection render fine.
+- Pulls and PvE rounds read the SlotHashes sysvar, so they reveal on a plain local validator about 8 slots (a few seconds) after the commit.
 - Owned heroes locally are fixtures, not pulls. `seed-v4.mjs` against a validator that was not started with `fixtures-v4.mjs` output gives players with no heroes.
 - The app's chain picker (`?rpc=<url>`, sticky in localStorage) lets a dev server point at another local chain, e.g. the user's demo chain on 8901.

@@ -292,7 +292,7 @@ function BattleStage({ b, onFinish }: { b: Battle; onFinish: (f: Finished) => vo
               {slotsLeft <= 0 && <button className="gx-btn" disabled={busy} onClick={() => run("Claim timeout", async () => finish(await claimTimeout(w!, b)))}>Claim timeout</button>}
             </div>
           )}
-          <div className="hint">{myHero && kit ? `Skill: ${describeEffect(kit.skill.effects[0])}, then ${kit.skill.cooldown} turn cooldown. Burst costs ${kit.burst.cost} energy.` : ""}{pve ? " The enemy's move comes from the oracle." : ""}</div>
+          <div className="hint">{myHero && kit ? `Skill: ${describeEffect(kit.skill.effects[0])}, then ${kit.skill.cooldown} turn cooldown. Burst costs ${kit.burst.cost} energy.` : ""}{pve ? " The enemy's move comes from a future slot's hash." : ""}</div>
         </div>
         <div className="orb sp" title={`Energy ${me.energy}`}><div className="orb-fill" style={{ height: `${me.energy}%` }} /><span className="num">{me.energy}</span></div>
       </div>
