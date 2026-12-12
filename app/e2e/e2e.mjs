@@ -500,6 +500,33 @@ await tab(a, "Ranked");
 await a.locator('[data-ladder] tr[data-you="true"] [data-title]').waitFor({ timeout: 20_000 });
 await shot(a, "32-ladder-title");
 
+// ---------- verify page ----------
+await tab(a, "Wallet");
+await act(a, a.getByRole("button", { name: /^Buy 50 MONO$/ }), "Buy 50 MONO");
+await tab(a, "Summon");
+await act(a, a.getByRole("button", { name: /^Summon ×1 for 10 MONO/ }), "Summon ×1", async () => {
+  const d = await calling(a, 1, "skip");
+  await d.getByRole("button", { name: "Close" }).click();
+});
+await a.locator("[data-hist-row] a[data-verify-tx]").first().click();
+await a.locator('[data-fair="match"]').waitFor({ timeout: 60_000 });
+await a.locator('[data-ix="reveal"]').waitFor();
+await a.locator("[data-event]").getByText(/^Revealed 1 hero: /).waitFor();
+passed.push("Verify: a fresh reveal decodes and its draw is recomputed from the slot hash and matches");
+await shot(a, "33-verify-reveal");
+await tab(a, "Collection");
+await a.locator("a[data-verify-app]").first().click();
+await a.locator("[data-hero-account] [data-check=true]").nth(1).waitFor({ timeout: 30_000 });
+await a.locator("[data-hero-account]").getByText("that's you").waitFor();
+passed.push("Verify: a card's Verify on-chain opens its hero account with owner and discriminator checks");
+await shot(a, "34-verify-hero");
+await a.locator(".wl-chip").click();
+await a.getByRole("menuitem", { name: "Verify my wallet" }).click();
+await a.locator("[data-wallet]").getByText("yes, it has a player record").waitFor({ timeout: 30_000 });
+await a.locator("[data-recent]").first().waitFor({ timeout: 30_000 });
+passed.push("Verify: the wallet menu opens a wallet summary with recent transactions");
+await shot(a, "35-verify-wallet");
+
 console.log("passed:", passed.join(", "));
 if (errors.length) { console.log("errors:\n" + errors.join("\n")); process.exitCode = 1; }
 await browser.close();
