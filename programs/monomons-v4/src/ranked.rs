@@ -42,22 +42,25 @@ fn by_age(q: &[QEntry], now: u64) -> Vec<usize> {
     idx
 }
 
-/// Which pair `pair_queue` must form, as `(index in own, (in_other, index))`. The oldest entry of the
-/// own bucket that has any eligible partner is paired with its oldest eligible partner in the own
-/// bucket, else in the neighbour bucket once either side has waited `WIDEN_SLOTS`. Pure, so any
-/// client can compute the same answer and nobody picks their opponent.
-pub fn choose_pair(own: &[QEntry], other: &[QEntry], now: u64) -> Option<(usize, (bool, usize))> {
-    let (own_age, other_age) = (by_age(own, now), by_age(other, now));
-    for &a in &own_age {
-        if let Some(&b) = own_age.iter().find(|&&b| b != a && eligible(&own[a], &own[b])) {
-            return Some((a, (false, b)));
-        }
-        let waited = |e: &QEntry| now.saturating_sub(e.since_slot) > WIDEN_SLOTS;
-        if let Some(&b) = other_age.iter().find(|&&b| eligible(&own[a], &other[b]) && (waited(&own[a]) || waited(&other[b]))) {
-            return Some((a, (true, b)));
-        }
+/// The entry `e` must be paired with, as `(pool, index)` into `pools` = [its own bucket, the bucket
+/// below, the bucket above]: the oldest live eligible entry of its own bucket, else the oldest live
+/// eligible neighbour once either side has waited `WIDEN_SLOTS`. Ties keep pool then queue order.
+/// Pure, so any client computes the same answer and nobody picks their opponent.
+pub fn partner(e: &QEntry, pools: [&[QEntry]; 3], now: u64) -> Option<(usize, usize)> {
+    let live = |p: usize| by_age(pools[p], now).into_iter().map(move |i| (p, i));
+    if let Some(own) = live(0).find(|&(p, i)| eligible(e, &pools[p][i])) {
+        return Some(own);
     }
-    None
+    let waited = |x: &QEntry| now.saturating_sub(x.since_slot) > WIDEN_SLOTS;
+    let mut near: Vec<(usize, usize)> = live(1).chain(live(2)).collect();
+    near.sort_by_key(|&(p, i)| pools[p][i].since_slot);
+    near.into_iter().find(|&(p, i)| eligible(e, &pools[p][i]) && (waited(e) || waited(&pools[p][i])))
+}
+
+/// The pair `pair_queue` must form: the oldest entry of the own bucket (`pools[0]`) that has a
+/// `partner`, with that partner.
+pub fn choose_pair(pools: [&[QEntry]; 3], now: u64) -> Option<(usize, (usize, usize))> {
+    by_age(pools[0], now).into_iter().find_map(|a| partner(&pools[0][a], pools, now).map(|b| (a, b)))
 }
 
 /// Writes `player`'s new rating into the top-N board. A player already on it moves; a new one enters
@@ -129,26 +132,38 @@ mod tests {
     #[test]
     fn pairs_the_two_oldest_eligible_in_the_own_bucket() {
         let q = [entry(1, 30, &[]), entry(2, 10, &[]), entry(3, 20, &[])];
-        assert_eq!(choose_pair(&q, &[], 100), Some((1, (false, 2))), "2 (slot 10) with 3 (slot 20)");
+        assert_eq!(choose_pair([&q, &[], &[]], 100), Some((1, (0, 2))), "2 (slot 10) with 3 (slot 20)");
     }
 
     #[test]
     fn recent_opponents_are_skipped_both_ways() {
         let q = [entry(1, 10, &[2]), entry(2, 20, &[]), entry(3, 30, &[])];
-        assert_eq!(choose_pair(&q, &[], 100), Some((0, (false, 2))));
+        assert_eq!(choose_pair([&q, &[], &[]], 100), Some((0, (0, 2))));
         let q = [entry(1, 10, &[]), entry(2, 20, &[1])];
-        assert_eq!(choose_pair(&q, &[], 100), None, "2 played 1 recently");
+        assert_eq!(choose_pair([&q, &[], &[]], 100), None, "2 played 1 recently");
     }
 
     #[test]
     fn the_neighbour_bucket_opens_after_the_wait_and_expired_entries_never_pair() {
         let own = [entry(1, 1_000, &[])];
         let other = [entry(2, 1_000, &[])];
-        assert_eq!(choose_pair(&own, &other, 1_000 + WIDEN_SLOTS), None, "nobody has waited long enough");
-        assert_eq!(choose_pair(&own, &other, 1_001 + WIDEN_SLOTS), Some((0, (true, 0))));
+        assert_eq!(choose_pair([&own, &[], &other], 1_000 + WIDEN_SLOTS), None, "nobody has waited long enough");
+        assert_eq!(choose_pair([&own, &[], &other], 1_001 + WIDEN_SLOTS), Some((0, (2, 0))));
+        let below = [entry(4, 990, &[])];
+        assert_eq!(choose_pair([&own, &below, &other], 1_001 + WIDEN_SLOTS), Some((0, (1, 0))), "the older neighbour, either side");
         let own = [entry(1, 0, &[]), entry(3, 10, &[])];
-        assert_eq!(choose_pair(&own, &[], EXPIRE_SLOTS + 5), None, "1 expired, 3 is alone");
-        assert_eq!(choose_pair(&own, &[], EXPIRE_SLOTS), Some((0, (false, 1))));
+        assert_eq!(choose_pair([&own, &[], &[]], EXPIRE_SLOTS + 5), None, "1 expired, 3 is alone");
+        assert_eq!(choose_pair([&own, &[], &[]], EXPIRE_SLOTS), Some((0, (0, 1))));
+    }
+
+    #[test]
+    fn a_joiner_takes_the_oldest_eligible_entry_of_its_own_bucket_first() {
+        let joiner = entry(9, 2_000, &[1]);
+        let own = [entry(1, 10, &[]), entry(2, 30, &[]), entry(3, 20, &[])];
+        let below = [entry(4, 0, &[])];
+        assert_eq!(partner(&joiner, [&own, &below, &[]], 1_000), Some((0, 2)), "1 is a recent opponent; 3 is older than 2");
+        assert_eq!(partner(&joiner, [&[], &below, &[]], 1_000), Some((1, 0)), "4 has waited past WIDEN_SLOTS");
+        assert_eq!(partner(&joiner, [&[], &below, &[]], 500), None, "neither side has waited");
     }
 
     #[test]

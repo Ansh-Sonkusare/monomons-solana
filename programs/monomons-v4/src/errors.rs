@@ -105,7 +105,7 @@ pub enum MonomonsError {
     NotQueued,
     /// The queue entry has not expired, so only its player may remove it.
     NotYourEntry,
-    /// The accounts passed to `pair_queue` are not the pair the queue rules choose.
+    /// The accounts passed to `join_queue` or `pair_queue` are not the pair the queue rules choose.
     WrongPair,
     /// A profile passed does not belong to this match or season.
     WrongProfile,

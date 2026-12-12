@@ -1604,8 +1604,32 @@
           "writable": true
         },
         {
+          "name": "below",
+          "writable": true
+        },
+        {
+          "name": "above",
+          "writable": true
+        },
+        {
           "name": "leaderboard",
           "writable": true
+        },
+        {
+          "name": "opponent",
+          "docs": [
+            "The profile of the entry `partner` picks, when it picks one."
+          ],
+          "writable": true,
+          "optional": true
+        },
+        {
+          "name": "arena_match",
+          "docs": [
+            "The match, passed exactly when `opponent` is."
+          ],
+          "writable": true,
+          "optional": true
         },
         {
           "name": "system_program"
@@ -1678,6 +1702,14 @@
         },
         {
           "name": "queue",
+          "writable": true
+        },
+        {
+          "name": "below",
+          "writable": true
+        },
+        {
+          "name": "above",
           "writable": true
         },
         {
@@ -2956,7 +2988,7 @@
       "name": "Queue",
       "docs": [
         "[\"queue\", season u16 LE, bucket u8], bucket = min(rating / 100, 24). Vecs keep the entries on the",
-        "heap: a 3.5 KB array would overflow the 4 KB SBF stack frame on deserialize."
+        "heap: as an array they would overflow the 4 KB SBF stack frame on deserialize."
       ],
       "type": {
         "kind": "struct",
@@ -3873,6 +3905,41 @@
       }
     },
     {
+      "name": "BattleFinished",
+      "type": {
+        "fields": [
+          {
+            "name": "battle",
+            "type": "pubkey"
+          },
+          {
+            "name": "mode",
+            "type": {
+              "defined": {
+                "name": "Mode"
+              }
+            }
+          },
+          {
+            "name": "winner",
+            "type": "u8"
+          },
+          {
+            "name": "turns",
+            "type": "u16"
+          },
+          {
+            "docs": [
+              "MONO paid to the winning player (0 when a PvE enemy wins)."
+            ],
+            "name": "payout",
+            "type": "u64"
+          }
+        ],
+        "kind": "struct"
+      }
+    },
+    {
       "name": "PullRevealed",
       "type": {
         "fields": [
@@ -3977,41 +4044,6 @@
             ],
             "name": "repeat",
             "type": "bool"
-          }
-        ],
-        "kind": "struct"
-      }
-    },
-    {
-      "name": "BattleFinished",
-      "type": {
-        "fields": [
-          {
-            "name": "battle",
-            "type": "pubkey"
-          },
-          {
-            "name": "mode",
-            "type": {
-              "defined": {
-                "name": "Mode"
-              }
-            }
-          },
-          {
-            "name": "winner",
-            "type": "u8"
-          },
-          {
-            "name": "turns",
-            "type": "u16"
-          },
-          {
-            "docs": [
-              "MONO paid to the winning player (0 when a PvE enemy wins)."
-            ],
-            "name": "payout",
-            "type": "u64"
           }
         ],
         "kind": "struct"
@@ -4379,6 +4411,19 @@
   "events": [
     {
       "discriminator": [
+        216,
+        198,
+        118,
+        186,
+        252,
+        198,
+        15,
+        109
+      ],
+      "name": "BattleFinished"
+    },
+    {
+      "discriminator": [
         113,
         32,
         147,
@@ -4402,19 +4447,6 @@
         61
       ],
       "name": "MatchRated"
-    },
-    {
-      "discriminator": [
-        216,
-        198,
-        118,
-        186,
-        252,
-        198,
-        15,
-        109
-      ],
-      "name": "BattleFinished"
     },
     {
       "discriminator": [

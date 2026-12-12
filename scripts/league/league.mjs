@@ -230,7 +230,12 @@ class Bot {
         const bucket = bucketOf(prof.rating);
         this.bringKeys = bring.map((c) => c.pk); this.bucket = bucket; this.joinedSlot = SLOT;
         try {
-          await send("join_queue", [await m.joinQueue(bucket, web3.PublicKey.default).accountsStrict({ player: this.pk, season: PDA.season(SEASON), profile: PDA.rank(SEASON, this.pk), queue: PDA.queue(SEASON, bucket), leaderboard: PDA.leaderboard(SEASON), systemProgram: web3.SystemProgram.programId }).remainingAccounts(bring.map((c) => w(c.pk))).instruction()], this.kp);
+          // join_queue pairs on the spot when ranked::partner finds an entry, and then needs its profile and the match.
+          const [own, below, above] = queues(bucket);
+          const [mine, ...qs] = await conn.getMultipleAccountsInfo([PDA.rank(SEASON, this.pk), own, below, above], "confirmed");
+          const ans = await ask(`partner ${SLOT} ${hex(mine.data)} ${qs.map((q) => (q ? hex(q.data) : "-")).join(" ")}`);
+          const opp = ans === "none" ? null : new web3.PublicKey(ans);
+          await send("join_queue", [await m.joinQueue(bucket, web3.PublicKey.default).accountsStrict({ player: this.pk, season: PDA.season(SEASON), profile: PDA.rank(SEASON, this.pk), queue: own, below, above, leaderboard: PDA.leaderboard(SEASON), opponent: opp && PDA.rank(SEASON, opp), arenaMatch: opp && matchOf(this.pk, prof.nonce), systemProgram: web3.SystemProgram.programId }).remainingAccounts(bring.map((c) => w(c.pk))).instruction()], this.kp);
         } catch { await sleep(1000); continue; }
       } else if (SLOT > this.joinedSlot + EXPIRE_SLOTS - 50) {
         await quiet(this.leave());
@@ -343,30 +348,22 @@ async function settle(key, mt) {
 }
 const ratedSigs = [];
 
-// ---------- the permissionless cranker: pairs whatever ranked::choose_pair says ----------
+// ---------- the permissionless cranker: forms the neighbour pairs ranked::choose_pair opens with time ----------
+const queues = (b) => [b, (b + 255) % 256, b + 1].map((x) => PDA.queue(SEASON, x));
+const matchOf = (player, nonce) => PDA.match(player, new BN(((1n << 63n) | (BigInt(SEASON) << 40n) | BigInt(nonce.toString())).toString()));
 async function crank() {
   while (bots.some((b) => !b.done)) {
-    const keys = Array.from({ length: 25 }, (_, b) => PDA.queue(SEASON, b));
-    const infos = await conn.getMultipleAccountsInfo(keys).catch(() => []);
+    const infos = await conn.getMultipleAccountsInfo(Array.from({ length: 25 }, (_, b) => PDA.queue(SEASON, b))).catch(() => []);
     for (let b = 0; b < 25; b++) {
-      const own = infos[b];
-      if (!own) continue;
-      const q = decode("Queue", own.data);
-      if (q.entries.length === 0) continue;
-      for (const nb of [null, b - 1, b + 1]) {
-        if (nb !== null && (nb < 0 || nb > 24 || !infos[nb])) continue;
-        if (nb === null && q.entries.length < 2) continue;
-        const ans = await ask(`pair ${SLOT} ${hex(own.data)}${nb === null ? "" : " " + hex(infos[nb].data)}`);
-        if (ans === "none") continue;
-        const [a, bb] = ans.split(" ").slice(0, 2).map((s) => new web3.PublicKey(s));
-        const prof = await program.account.rankedProfile.fetch(PDA.rank(SEASON, a));
-        const nonce = (1n << 63n) | (BigInt(SEASON) << 40n) | BigInt(prof.nonce.toString());
-        const matchKey = PDA.match(a, new BN(nonce.toString()));
-        const ix = await m.pairQueue().accountsStrict({ payer: admin.publicKey, season: PDA.season(SEASON), queue: keys[b], profileA: PDA.rank(SEASON, a), profileB: PDA.rank(SEASON, bb), arenaMatch: matchKey, systemProgram: web3.SystemProgram.programId })
-          .remainingAccounts(nb === null ? [] : [w(keys[nb])]).instruction();
-        await quiet(send("pair_queue", [ix], admin));
-        break;
-      }
+      if (!infos[b] || decode("Queue", infos[b].data).entries.length === 0) continue;
+      const pools = [infos[b], infos[b - 1], infos[b + 1]].map((q) => (q ? hex(q.data) : "-"));
+      const ans = await ask(`pair ${SLOT} ${pools.join(" ")}`);
+      if (ans === "none") continue;
+      const [a, bb] = ans.split(" ").map((s) => new web3.PublicKey(s));
+      const prof = await program.account.rankedProfile.fetch(PDA.rank(SEASON, a));
+      const [queue, below, above] = queues(b);
+      const ix = await m.pairQueue().accountsStrict({ payer: admin.publicKey, season: PDA.season(SEASON), queue, below, above, profileA: PDA.rank(SEASON, a), profileB: PDA.rank(SEASON, bb), arenaMatch: matchOf(a, prof.nonce), systemProgram: web3.SystemProgram.programId }).instruction();
+      await quiet(send("pair_queue", [ix], admin));
     }
     await sleep(400);
   }
