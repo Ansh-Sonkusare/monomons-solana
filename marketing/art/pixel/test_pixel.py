@@ -39,3 +39,11 @@ g = np.asarray(Image.open(d / "g.native.png"))
 c = oklab(g[g[..., 3] > 0][:, :3])
 assert (np.hypot(c[:, 1], c[:, 2]) < GREY_CHROMA).all(), "neutral went brown"
 print("ok")
+
+# saturated fire yellow must go gold, not lime
+s = np.full((630, 420, 3), KEY, np.uint8); s[150:500, 120:300] = (252, 230, 71)
+Image.fromarray(s).save(d / "y.png")
+process("hero", d / "y.png", d / "y.png")
+y = np.asarray(Image.open(d / "y.native.png"))
+assert not (y[y[..., 3] > 0][:, :3] == (0xd0, 0xda, 0x91)).all(1).any(), "yellow went lime"
+print("ok")

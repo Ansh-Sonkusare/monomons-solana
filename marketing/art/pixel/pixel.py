@@ -19,7 +19,7 @@ HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[2]
 PALETTE = HERE / "apollo.hex"
 KEY = (255, 0, 255)
-PINKS = ("c65197", "df84a5")  # Apollo's two pinks: scenes drop them so glass and violet stay on-brand
+PINKS = ("c65197", "df84a5")  # Apollo's two pinks: dropped everywhere but logos; lavender shadows and violet glass otherwise go pink
 GREY_CHROMA = 0.045  # source colours below this OKLab chroma map only onto Apollo's grey ramp, never to brown
 
 # native size, integer upscale, transparent bg, dither strength, prompt guidance
@@ -29,17 +29,17 @@ PRESETS = {
     "card": dict(native=(300, 300), scale=4, alpha=False, dither=0.0, exclude=PINKS, brief=(
         "a square card illustration drawn on a 300x300 pixel canvas")),
     # 105x157 x4 = 420x628, padded 2px on top to the app's 420x630 slot (heroes/brannoc.png)
-    "hero": dict(native=(105, 157), scale=4, canvas=(420, 630), alpha=True, dither=0.0, brief=(
+    "hero": dict(native=(105, 157), scale=4, canvas=(420, 630), alpha=True, dither=0.0, exclude=PINKS, brief=(
         "a single full-body character sprite, about 140 pixels tall on a 105x157 pixel canvas, front three-quarter "
         "view, standing. Slim, readable silhouette with a GENEROUS empty margin on every side: nothing (weapon, "
         "hair, cape, effects) touches or crosses the canvas edge. Clean 1-2 pixel dark outline around the whole "
         "figure, flat colour clusters rather than noisy texture, and a clear, readable face with distinct eyes")),
-    "creature": dict(native=(96, 96), scale=4, alpha=True, dither=0.0, brief=(
+    "creature": dict(native=(96, 96), scale=4, alpha=True, dither=0.0, exclude=PINKS, brief=(
         "a single small creature sprite, about 76 pixels tall on a 96x96 pixel canvas, three-quarter view. "
         "Compact readable silhouette with a generous empty margin on every side, nothing touching the canvas edge; "
         "clean 1-2 pixel dark outline, flat colour clusters, a clear expressive face")),
     "logo": dict(native=(120, 40), scale=6, alpha=True, dither=0.0, brief="a game logo"),
-    "monster": dict(native=(64, 64), scale=4, alpha=True, dither=0.0, brief=(
+    "monster": dict(native=(64, 64), scale=4, alpha=True, dither=0.0, exclude=PINKS, brief=(
         "a single creature sprite, about 52 pixels tall on a 64x64 pixel canvas, three-quarter view. Compact "
         "readable silhouette with a generous empty margin on every side, nothing touching the canvas edge; clean "
         "1-2 pixel dark outline, flat colour clusters, a clear face")),
@@ -114,6 +114,10 @@ def downsample(rgb, alpha, xs, ys, pal, dither):
     two nearest ramp neighbours (replaces mushy gradients with Bayer dithering)."""
     pal_lab = oklab(pal)
     lab = oklab(rgb)
+    # Apollo has no pure yellow: saturated yellows (fire, gold) would land on the lime d0da91, so turn them to gold
+    hue, ch = np.degrees(np.arctan2(lab[..., 2], lab[..., 1])), np.hypot(lab[..., 1], lab[..., 2])
+    yel = (ch > 0.1) & (hue > 88) & (hue < 112)
+    lab[yel, 1], lab[yel, 2] = ch[yel] * np.cos(np.radians(84)), ch[yel] * np.sin(np.radians(84))
     idx = nearest(lab, pal_lab)  # full-res palette map
     greys = np.flatnonzero(np.hypot(pal_lab[:, 1], pal_lab[:, 2]) < GREY_CHROMA)
     neutral = np.hypot(lab[..., 1], lab[..., 2]) < GREY_CHROMA
