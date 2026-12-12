@@ -21,6 +21,7 @@ export const PDA = {
   config: pda(Buffer.from("config"))[0],
   monoMint: pda(Buffer.from("mono_mint"))[0],
   arenaVault: pda(Buffer.from("arena_vault"))[0],
+  seasonVault: pda(Buffer.from("season_vault"))[0],
   hero: (id) => pda(Buffer.from("hero"), u16(id))[0],
   banner: (id) => pda(Buffer.from("banner"), u64(id))[0],
   enemy: (id) => pda(Buffer.from("enemy"), u64(id))[0],

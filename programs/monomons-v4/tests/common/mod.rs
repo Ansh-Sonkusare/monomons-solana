@@ -44,6 +44,9 @@ pub fn config_pda() -> Pubkey {
 pub fn mono_mint() -> Pubkey {
     pda(&[b"mono_mint"])
 }
+pub fn season_vault() -> Pubkey {
+    pda(&[b"season_vault"])
+}
 pub fn arena_vault() -> Pubkey {
     pda(&[b"arena_vault"])
 }
@@ -225,9 +228,9 @@ impl World {
     pub fn treasury_usdc(&self) -> u64 {
         self.token_balance(&self.treasury)
     }
-    /// The admin's MONO ATA, where the marketplace fee lands.
-    pub fn treasury_mono(&self) -> Pubkey {
-        ata(&self.admin.pubkey(), &mono_mint())
+    /// MONO in the season vault: marketplace fees and the rake's 40%.
+    pub fn season_mono(&self) -> u64 {
+        self.token_balance(&season_vault())
     }
     pub fn mono_supply(&self) -> u64 {
         get_spl_account::<Mint>(&self.svm, &mono_mint()).unwrap().supply
@@ -300,11 +303,10 @@ impl World {
             config: config_pda(),
             mono_mint: mono_mint(),
             arena_vault: arena_vault(),
-            admin_mono: ata(&admin.pubkey(), &mono_mint()),
+            season_vault: season_vault(),
             usdc_mint: self.usdc,
             treasury: self.treasury,
             token_program: token::ID,
-            associated_token_program: associated_token::ID,
             system_program: system_program::ID,
         };
         self.send(&admin, accounts, instruction::Initialize { mono_price, starter_grant, resale_fee_bps, battle_fee_bps, turn_timeout_slots, pve_cap: PVE_CAP })
@@ -373,11 +375,10 @@ impl World {
 
     /// `seller` is whoever the buyer names as the seller (normally the listing's seller).
     pub fn buy(&mut self, buyer: &Keypair, character: &Pubkey, seller: &Pubkey, expected_price: u64) -> TransactionResult {
-        let treasury_mono = self.treasury_mono();
-        self.buy_with_treasury(buyer, character, seller, expected_price, treasury_mono)
+        self.buy_with_vault(buyer, character, seller, expected_price, season_vault())
     }
 
-    pub fn buy_with_treasury(&mut self, buyer: &Keypair, character: &Pubkey, seller: &Pubkey, expected_price: u64, treasury_mono: Pubkey) -> TransactionResult {
+    pub fn buy_with_vault(&mut self, buyer: &Keypair, character: &Pubkey, seller: &Pubkey, expected_price: u64, season_vault: Pubkey) -> TransactionResult {
         let accounts = accounts::Buy {
             buyer: buyer.pubkey(),
             config: config_pda(),
@@ -387,7 +388,7 @@ impl World {
             mono_mint: mono_mint(),
             buyer_mono: ata(&buyer.pubkey(), &mono_mint()),
             seller_mono: ata(seller, &mono_mint()),
-            treasury_mono,
+            season_vault,
             token_program: token::ID,
         };
         self.send(buyer, accounts, instruction::Buy { expected_price })

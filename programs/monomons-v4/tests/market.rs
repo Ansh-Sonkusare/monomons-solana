@@ -1,4 +1,4 @@
-//! LiteSVM tests for the MONO marketplace: 5% fee in MONO, USDC untouched.
+//! LiteSVM tests for the MONO marketplace: 5% fee in MONO to the season vault, USDC untouched.
 mod common;
 
 use anchor_lang::prelude::Pubkey;
@@ -24,10 +24,11 @@ fn a_sale_pays_the_seller_in_mono_less_the_fee_and_moves_the_character() {
     w.list(&seller, &c, price).unwrap();
     assert!(w.character(&c).listed);
     let supply = w.mono_supply();
-    let (s0, b0, t0, usdc_t) = (w.mono(&seller.pubkey()), w.mono(&buyer.pubkey()), w.mono(&w.admin.pubkey()), w.treasury_usdc());
+    let (s0, b0, t0, usdc_t) = (w.mono(&seller.pubkey()), w.mono(&buyer.pubkey()), w.season_mono(), w.treasury_usdc());
     w.buy(&buyer, &c, &seller.pubkey(), price).unwrap();
     assert_eq!(w.mono(&seller.pubkey()), s0 + 38 * UNIT);
-    assert_eq!(w.mono(&w.admin.pubkey()), t0 + 2 * UNIT);
+    assert_eq!(w.season_mono(), t0 + 2 * UNIT, "the 5% fee lands in the season vault");
+    assert_eq!(w.mono(&w.admin.pubkey()), 0, "the admin takes no MONO");
     assert_eq!(w.mono(&buyer.pubkey()), b0 - price);
     assert_eq!(w.mono_supply(), supply, "trades neither mint nor burn");
     assert_eq!(w.treasury_usdc(), usdc_t, "no USDC moves in a sale");
@@ -40,10 +41,10 @@ fn a_sale_pays_the_seller_in_mono_less_the_fee_and_moves_the_character() {
 fn the_fee_rounds_down() {
     let (mut w, seller, buyer, c) = world();
     w.list(&seller, &c, 19).unwrap(); // 19 * 5% = 0.95 -> 0
-    let t0 = w.mono(&w.admin.pubkey());
+    let t0 = w.season_mono();
     let s0 = w.mono(&seller.pubkey());
     w.buy(&buyer, &c, &seller.pubkey(), 19).unwrap();
-    assert_eq!((w.mono(&w.admin.pubkey()) - t0, w.mono(&seller.pubkey()) - s0), (0, 19));
+    assert_eq!((w.season_mono() - t0, w.mono(&seller.pubkey()) - s0), (0, 19));
 }
 
 #[test]
@@ -75,7 +76,7 @@ fn buy_refusals() {
     let other = w.player(0);
     assert_error(w.buy(&buyer, &c, &other.pubkey(), 10 * UNIT), E::NotSeller);
     let wrong_fee = ata(&buyer.pubkey(), &mono_mint());
-    assert_error(w.buy_with_treasury(&buyer, &c, &seller.pubkey(), 10 * UNIT, wrong_fee), E::WrongTreasury);
+    assert!(w.buy_with_vault(&buyer, &c, &seller.pubkey(), 10 * UNIT, wrong_fee).is_err(), "the fee only goes to the season vault");
     let poor = w.wallet();
     w.register(&poor).unwrap();
     w.buy(&buyer, &c, &seller.pubkey(), 10 * UNIT).unwrap();
@@ -167,7 +168,7 @@ fn fuzz_mono_supply_and_usdc_invariants() {
         }
         assert_eq!(w.mono_supply(), 4 * GRANT + bought, "supply = grants + bought");
         assert_eq!(usdc_total(&w), usdc0, "USDC only moves between players and the treasury");
-        let held: u64 = players.iter().map(|p| w.mono(&p.pubkey())).sum::<u64>() + w.mono(&w.admin.pubkey()) + w.vault_mono();
+        let held: u64 = players.iter().map(|p| w.mono(&p.pubkey())).sum::<u64>() + w.season_mono() + w.vault_mono();
         assert_eq!(held, w.mono_supply(), "every MONO sits in a known account");
     }
     assert!(sales > 0, "the loop exercised sales");
