@@ -145,10 +145,11 @@ flowchart TD
   Fin --> Rate["rate_match, once<br/>zero-sum Elo, K 40 under 20 games, else 20"]
   Rate --> Board["Leaderboard top 100<br/>and ranked profiles"]
   Rate --> Close["close_match<br/>unlocks the heroes"]
-  Board --> Pay["pay_season_rewards<br/>top 10 share the season vault"]
+  Fin -->|"not rated by the grace end"| Close
+  Board --> Pay["pay_season_rewards<br/>top 10 at end_ts share the season vault"]
 ```
 
-Ranked matches carry no stake. A rematch of a recent opponent and a result after the season grace both rate at K 0. A match between a provisional and an established player uses the established player's K for both sides, so every result nets zero rating.
+Ranked matches carry no stake. A rematch of a recent opponent rates at K 0. A match can be rated until the season's grace ends (1 hour after `end_ts`); after that it closes unrated, so the board is final from the grace end. A match between a provisional and an established player uses the established player's K for both sides, so every result nets zero rating.
 
 ### MONO, USDC and Stardust
 
@@ -176,7 +177,7 @@ Stardust and shards are counters on the `Player` account, not tokens, so they ca
 
 ### Instructions
 
-The 45 instructions fall into eight areas. `scripts/build-idl.py monomons-v4` generates the IDL at `idl/monomons-v4.json` from the program.
+The 44 instructions fall into eight areas. `scripts/build-idl.py monomons-v4` generates the IDL at `idl/monomons-v4.json` from the program.
 
 | Area | Instructions |
 |---|---|
@@ -187,7 +188,7 @@ The 45 instructions fall into eight areas. `scripts/build-idl.py monomons-v4` ge
 | Market (3) | `list`, `cancel`, `buy` (price in MONO, 5% fee) |
 | 1v1 duels and PvE (8) | `create_challenge`, `cancel_challenge`, `accept_challenge`, `take_turn`, `start_pve`, `commit_pve_turn`, `resolve_pve_turn`, `claim_timeout` |
 | 3v3 matches (9) | `create_match`, `join_match`, `cancel_match`, `close_match`, `commit`, `reveal_pick`, `reveal_turn`, `choose_replacement`, `claim_match_timeout` |
-| Ranked (6) | `create_profile`, `touch_profile`, `join_queue`, `leave_queue`, `pair_queue`, `rate_match` |
+| Ranked (5) | `create_profile`, `join_queue`, `leave_queue`, `pair_queue`, `rate_match` |
 
 ### Accounts
 
@@ -197,7 +198,7 @@ The 45 instructions fall into eight areas. `scripts/build-idl.py monomons-v4` ge
 | `HeroDef` | `hero`, id | Rarity, base stats, three abilities of up to three effects each, element, six constellation steps |
 | `Banner` | `banner`, id | Price, window, up to 16 hero slots with supply and minted counts, featured hero, odds, whether Stardust is accepted |
 | `Pity`, `Pull` | `pity`, banner, player. `pull`, key | Pity counters and the in-flight pull. The pull's target slot |
-| `Character` | `character`, pull, i. `loaner`, player, i | Owner, hero, serial, constellation, listed, in battle, loaner |
+| `Character` | `character`, pull, i. `loaner`, player, i | Owner, hero, serial, constellation, listed, in battle, loaner, soulbound |
 | `Player` | `player`, wallet | Stardust, shards, PvE progress, mission period |
 | `Listing` | `listing`, character | Seller and price |
 | `Enemy`, `Battle` | `enemy`, id. `battle`, character | A PvE opponent and the duel state |
@@ -210,7 +211,7 @@ Token accounts: the MONO mint (`mono_mint`), the season vault (`season_vault`) a
 
 ### Errors and events
 
-The program defines 88 errors, listed in `idl/monomons-v4.json` under `errors`. The four events are `PullRevealed`, `BattleFinished`, `MatchSettled` and `MatchRated`. `MatchSettled` carries the transcript hash, which lets anyone replay a match from its commitments.
+The program defines 91 errors, listed in `idl/monomons-v4.json` under `errors`. The four events are `PullRevealed`, `BattleFinished`, `MatchSettled` and `MatchRated`. `MatchSettled` carries the transcript hash, which lets anyone replay a match from its commitments.
 
 ## Randomness trust model
 
@@ -240,8 +241,8 @@ The numbers below are the ones the program is seeded with. `scripts/localnet/v4.
 | Market fee | 5% of the price, paid in MONO to the season vault. The admin can set it up to 20%. |
 | Wager tables (stake per side, rake on the pot) | 10 MONO 8%, 50 MONO 7%, 200 MONO 5%, 1,000 MONO 4%, 3,000 MONO 3%. The rake is capped at 150 MONO. |
 | Rake split | 60% burned, 40% to the season vault. A drawn match refunds both stakes with no rake. |
-| Season payout | After the season, ranks 1 to 10 take 15%, 10%, 7%, 5%, 4%, 3%, 2.5%, 1.5%, 1% and 1% of the season vault. |
-| Stardust | `claim_missions` pays 200 once per 30 days. A PvE win pays 4 to 30 by enemy, at most 100 per wallet per 30 days. Only the main banner accepts it. |
+| Season payout | After the season's grace, ranks 1 to 10 take 15%, 10%, 7%, 5%, 4%, 3%, 2.5%, 1.5%, 1% and 1% of the season vault. Ranks use each row's rating decayed to the season's `end_ts`. A season can be paid only until the next season ends; an unpaid season's share stays in the vault. |
+| Stardust | `claim_missions` pays 200 once per 30 days. A PvE win pays 4 to 30 by enemy, at most 100 per wallet per 30 days. Only the main banner accepts it. Heroes it summons are soulbound: they battle, ascend and fuse, but can't be listed. |
 | Fuse | A duplicate pays 9, 28 or 280 shards for a 3-star, 4-star or 5-star. |
 | Cosmetics | Three, priced in MONO, shards or both. |
 | Ranked | Cost cap of 7 per team of three (3-star 1, 4-star 2, 5-star 3). One ban. Up to six heroes brought. Rating starts at 1,000. Tiers at 1,100, 1,300, 1,500, 1,700 and 1,900. |
@@ -273,17 +274,17 @@ cargo test --release -p monomons-v4
 python3 scripts/build-idl.py monomons-v4
 ```
 
-`cargo test` does not rebuild the `.so`, so build first. The 205 tests are:
+`cargo test` does not rebuild the `.so`, so build first. The 210 tests are:
 
 | Suite | Tests | Covers |
 |---|---|---|
-| Unit tests in `src/` | 81 | Gacha pity and deck draws, combat, the commit hash layout, rating, constellations, validation |
+| Unit tests in `src/` | 82 | Gacha pity and deck draws, combat, the commit hash layout, rating, constellations, validation |
 | `tests/v4.rs` | 48 | Heroes, banners, summon, the market, PvE, Stardust, fuse, cosmetics |
-| `tests/ranked.rs` | 20 | Profiles, the queue, pairing, rating, the leaderboard, season rewards |
+| `tests/ranked.rs` | 22 | Profiles, the queue, pairing, rating, the leaderboard, the season grace, season rewards |
 | `tests/slot_hashes.rs` | 18 | Target slots, skipped slots, re-rolls, forfeits, aged-out hashes |
 | `tests/arena.rs` | 16 | 3v3 matches, commit-reveal, bans, replacements, timeouts, escrow and rake |
-| `tests/constellation.rs` | 15 | Ascension, the 15% power budget |
-| `tests/market.rs` | 7 | List, cancel, buy, the fee |
+| `tests/constellation.rs` | 16 | Ascension, fuse, the 15% power budget |
+| `tests/market.rs` | 8 | List, cancel, buy, the fee, soulbound Stardust summons |
 
 The LiteSVM tests also fuzz the MONO, USDC and Stardust invariants over seeded random action sequences.
 
@@ -326,7 +327,8 @@ The Assignment 2 program (version 3) is still live on devnet at `CSYXJneXt8EAQbh
 ## Known limits
 
 - Randomness is biasable by a slot leader, as described above.
-- Stardust summons from many free wallets can mint cards that the wallet then sells. A review of this build flagged it, and the fix is to make Stardust-minted heroes untradable like loaners. It is not in this build.
+- Every pull, PvE resolve and missions claim writes the `config` account to update the Stardust ledger, so under heavy load those transactions queue behind one write lock. A dedicated ledger account would remove it.
+- Seasons must be created with consecutive ids. A season's payout window ends when the season with the next id ends.
 - Queue entries pair when a player joins. There is no crank button, and a pair across neighbouring buckets needs someone to call `pair_queue` once 600 slots have passed.
 - The ranked ladder favors rarer rosters, as measured above.
 - Character art is one sprite per hero. Art and metadata are out of scope for the program.
