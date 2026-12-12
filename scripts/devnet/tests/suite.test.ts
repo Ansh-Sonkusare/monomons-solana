@@ -471,6 +471,26 @@ test("a ranked match pairs two queued players, rates once, and conserves rating"
   console.log(`  ranked match: winner ${done.winner === null ? "draw" : done.winner}, ratings A ${pa.rating} B ${pb.rating}`);
 });
 
+test("a wallet claims a unique name, case-insensitively, and releasing it frees it for another wallet", async () => {
+  const name = `t${randomBytes(4).toString("hex")}X`;
+  const claimIx = (w: Keypair, n: string) => m.claimUsername(n).accountsStrict({ owner: w.publicKey, playerRecord: PDA.player(w.publicKey), username: PDA.username(n), nameOf: PDA.nameOf(w.publicKey), systemProgram: TOKEN.systemProgram }).instruction();
+  const releaseIx = (w: Keypair, n: string) => m.releaseUsername().accountsStrict({ owner: w.publicKey, nameOf: PDA.nameOf(w.publicKey), username: PDA.username(n) }).instruction();
+  await send([await claimIx(A, name)], [A]);
+  const rec = await acct("username").fetch(PDA.username(name));
+  assert.ok(rec.owner.equals(A.publicKey));
+  assert.equal(rec.name, name, "the display keeps the typed casing");
+  assert.equal((await acct("username").fetch(PDA.nameOf(A.publicKey))).name, name);
+  await fails(send([await claimIx(B, name.toUpperCase())], [B]), "NameTaken");
+  await fails(send([await claimIx(A, "second")], [A]), "AlreadyNamed");
+  await fails(send([await claimIx(B, "admin")], [B]), "NameReserved");
+  await fails(send([await claimIx(B, "_x_")], [B]), "BadName");
+  await send([await releaseIx(A, name)], [A]);
+  assert.equal(await exists(PDA.username(name)), false);
+  await send([await claimIx(B, name.toLowerCase())], [B]);
+  assert.ok((await acct("username").fetch(PDA.username(name))).owner.equals(B.publicKey));
+  await send([await releaseIx(B, name.toLowerCase())], [B]);
+});
+
 test("the burners return their SOL to the admin", async () => {
   for (const p of [A, B]) {
     const left = await connection.getBalance(p.publicKey);

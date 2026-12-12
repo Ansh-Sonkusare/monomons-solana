@@ -62,6 +62,8 @@ export const PDA = {
   leaderboard: (id: number) => pda(s("leaderboard"), u16(id)),
   rank: (id: number, w: PublicKey) => pda(s("rank"), u16(id), w.toBuffer()),
   queue: (id: number, bucket: number) => pda(s("queue"), u16(id), Uint8Array.of(bucket)),
+  username: (name: string) => pda(s("username"), s(name.toLowerCase())),
+  nameOf: (w: PublicKey) => pda(s("name_of"), w.toBuffer()),
 };
 export const SLOT_HASHES = new PublicKey("SysvarS1otHashes111111111111111111111111111");
 export const TOKEN = { tokenProgram: TOKEN_PROGRAM_ID, associatedTokenProgram: ASSOCIATED_TOKEN_PROGRAM_ID, systemProgram: SystemProgram.programId };

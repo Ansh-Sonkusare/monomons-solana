@@ -177,7 +177,7 @@ Stardust and shards are counters on the `Player` account, not tokens, so they ca
 
 ### Instructions
 
-The 44 instructions fall into eight areas. `scripts/build-idl.py monomons-v4` generates the IDL at `idl/monomons-v4.json` from the program.
+The 46 instructions fall into nine areas. `scripts/build-idl.py monomons-v4` generates the IDL at `idl/monomons-v4.json` from the program.
 
 | Area | Instructions |
 |---|---|
@@ -189,6 +189,7 @@ The 44 instructions fall into eight areas. `scripts/build-idl.py monomons-v4` ge
 | 1v1 duels and PvE (8) | `create_challenge`, `cancel_challenge`, `accept_challenge`, `take_turn`, `start_pve`, `commit_pve_turn`, `resolve_pve_turn`, `claim_timeout` |
 | 3v3 matches (9) | `create_match`, `join_match`, `cancel_match`, `close_match`, `commit`, `reveal_pick`, `reveal_turn`, `choose_replacement`, `claim_match_timeout` |
 | Ranked (5) | `create_profile`, `join_queue`, `leave_queue`, `pair_queue`, `rate_match` |
+| Names (2) | `claim_username`, `release_username` |
 
 ### Accounts
 
@@ -205,13 +206,14 @@ The 44 instructions fall into eight areas. `scripts/build-idl.py monomons-v4` ge
 | `Match` | `match`, creator, nonce | Both brings, picks, team snapshots, field, commitments, clocks, transcript hash |
 | `Season`, `Leaderboard` | `season`, id. `leaderboard`, id | The season window and the top 100 ratings |
 | `RankedProfile`, `Queue` | `rank`, season, wallet. `queue`, season, bucket | Rating, record, recent opponents. Queued entries per bucket |
+| `Username` | `username`, lowercase name. `name_of`, wallet | Owner, display name, claim time. The same record at both seeds |
 | `Cosmetic`, `Wardrobe` | `cosmetic`, id. `cosmetics`, wallet | A cosmetic's prices and what a wallet owns |
 
 Token accounts: the MONO mint (`mono_mint`), the season vault (`season_vault`) and one escrow per match (`match_escrow`, match) or duel (`battle_escrow`, battle).
 
 ### Errors and events
 
-The program defines 91 errors, listed in `idl/monomons-v4.json` under `errors`. The four events are `PullRevealed`, `BattleFinished`, `MatchSettled` and `MatchRated`. `MatchSettled` carries the transcript hash, which lets anyone replay a match from its commitments.
+The program defines 95 errors, listed in `idl/monomons-v4.json` under `errors`. The four events are `PullRevealed`, `BattleFinished`, `MatchSettled` and `MatchRated`. `MatchSettled` carries the transcript hash, which lets anyone replay a match from its commitments.
 
 ## Randomness trust model
 
@@ -264,6 +266,31 @@ Only `buy_mono` touches USDC, so the treasury's USDC is the program's whole inco
 
 Rarity decides most uneven matches, and that is by design. Ranked uses the heroes a player owns, so pulling is how a player gets competitive. In this run the team with the higher rarity cost won 57 of 75 matches between unequal teams (76%). A larger earlier run on the `v4-merge` branch measured 83% (241 of 291). Skill still shows through, because smart play beats greedy play by 65 rating points with the same roster odds. The cost cap, the ban, the three free loaners and a constellation bonus of about 15% at most keep a free player in the game, but they do not make the ladder a pure skill contest. Bucketing by team cost is the obvious next step.
 
+## Usernames
+
+A player can claim one name, such as `Ansh_01`, and the app shows it instead of the wallet address on the ranked ladder, in 3v3 and duel opponents, and on marketplace listings. A wallet without a name still shows its short address.
+
+`claim_username(name)` writes one `Username` record (owner, display name, claim time) at two PDAs:
+
+- `["username", lowercase name]` makes the name unique regardless of case and resolves a name to its wallet.
+- `["name_of", wallet]` caps each wallet at one name and lets the app read a player's name in one fetch.
+
+The rules:
+
+- The claiming wallet signs the transaction. That signature is the proof that the wallet owns the address the name points to. The program derives both PDAs from the signer, so no wallet can claim a name for another wallet or release another wallet's name.
+- The wallet must be registered.
+- A name is 3 to 16 characters of `A-Z`, `a-z`, `0-9` and `_`, and does not start or end with `_`. The display keeps the typed casing. Uniqueness uses the lowercase form.
+- A short reserved list (`admin`, `monomons`, `mod`, `moderator`, `support`, `system`, `official`, `staff`, `team`, `root`) is refused in any casing.
+- Errors: `NameTaken`, `BadName`, `NameReserved`, `AlreadyNamed`. An unregistered wallet fails Anchor's `AccountNotInitialized` check on its player record.
+
+`release_username()` closes both PDAs and returns their rent to the owner. The name is free at once, and the wallet can claim a new one.
+
+There is no cooldown after a release. A cooldown needs state that outlives the release, which means the rent could not come back, and it would not stop the harm it is usually meant to stop. Ranked rows, matches and listings are keyed by wallet, not by name, so a released name that moves to another wallet takes none of the old owner's history with it.
+
+Names are not tradable. They are keyed by wallet, so they never move with a hero or a market sale. No instruction lets anyone other than the owner change or close a name, the admin included. A name is a player's identity, and an admin who could reassign it could impersonate any player on the ladder. Moderation, if it is ever needed, belongs in the app's display layer, where hiding a name does not change who owns it on-chain.
+
+The app has no off-chain "sign in with wallet" check. Name ownership is public on-chain state that anyone can read, and the game has no backend that would need a signed session. A signed message would prove nothing the chain does not already show.
+
 ## Build and test
 
 You need Agave (`cargo-build-sbf`, `solana-test-validator`), Rust, and Node 22 or newer.
@@ -274,7 +301,7 @@ cargo test --release -p monomons-v4
 python3 scripts/build-idl.py monomons-v4
 ```
 
-`cargo test` does not rebuild the `.so`, so build first. The 210 tests are:
+`cargo test` does not rebuild the `.so`, so build first. The 219 tests are:
 
 | Suite | Tests | Covers |
 |---|---|---|
@@ -285,6 +312,7 @@ python3 scripts/build-idl.py monomons-v4
 | `tests/arena.rs` | 16 | 3v3 matches, commit-reveal, bans, replacements, timeouts, escrow and rake |
 | `tests/constellation.rs` | 16 | Ascension, fuse, the 15% power budget |
 | `tests/market.rs` | 8 | List, cancel, buy, the fee, soulbound Stardust summons |
+| `tests/username.rs` | 9 | Claim, case-insensitive uniqueness, bad and reserved names, one name per wallet, release and reclaim, wrong signer, names across a sale |
 
 The LiteSVM tests also fuzz the MONO, USDC and Stardust invariants over seeded random action sequences.
 
@@ -294,7 +322,7 @@ To run the 3v3 match flow and the ranked queue end to end with bots, see `script
 
 `scripts/devnet/tests/suite.test.ts` is a black-box suite. It talks to the deployed program over RPC, so it needs no Rust. It runs against any cluster through three environment variables: `RPC_URL`, `PROGRAM_ID` and `ANCHOR_WALLET` (the admin keypair). It creates two fresh burner wallets, funds them from the admin, and returns the SOL at the end.
 
-It covers config and seed state, register and the loaner grant, `buy_mono`, summon x1 and x10 with the reveal sent by a different wallet, `PullInFlight`, Stardust missions and a Stardust summon, market list, cancel, buy and the 5% fee, ascend, fuse, a PvE battle that pays Stardust, a staked direct 3v3 match played to the end by commit-reveal with the 60/40 rake checked to the base unit, and a ranked match from the queue through `rate_match` to `close_match`.
+It covers config and seed state, register and the loaner grant, `buy_mono`, summon x1 and x10 with the reveal sent by a different wallet, `PullInFlight`, Stardust missions and a Stardust summon, market list, cancel, buy and the 5% fee, ascend, fuse, a PvE battle that pays Stardust, a staked direct 3v3 match played to the end by commit-reveal with the 60/40 rake checked to the base unit, a ranked match from the queue through `rate_match` to `close_match`, and a username claimed, refused to a second wallet in other casing, released and reclaimed.
 
 ```sh
 cd scripts/devnet && npm install
@@ -302,7 +330,7 @@ cd scripts/devnet && npm install
 RPC_URL=<rpc> PROGRAM_ID=<id> ANCHOR_WALLET=<admin.json> npm run setup && npm test   # any cluster
 ```
 
-Result on a local validator running this build: 25 of 25 tests pass. The full output is in [`docs/evidence/devnet-suite-localnet.txt`](docs/evidence/devnet-suite-localnet.txt) and a screenshot is in [`docs/screenshots/localnet-tests.png`](docs/screenshots/localnet-tests.png).
+Result on a local validator running this build: 26 of 26 tests pass. The username test needs the upgraded program, so devnet runs it only after the next upgrade. The full output is in [`docs/evidence/devnet-suite-localnet.txt`](docs/evidence/devnet-suite-localnet.txt) and a screenshot is in [`docs/screenshots/localnet-tests.png`](docs/screenshots/localnet-tests.png).
 
 ![Test suite passing on a local validator](docs/screenshots/localnet-tests.png)
 
