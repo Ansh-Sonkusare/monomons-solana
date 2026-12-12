@@ -1,0 +1,422 @@
+{
+  "measured": true,
+  "rpc": "http://127.0.0.1:9810",
+  "bots": 20,
+  "games_target": 12,
+  "idle_prob": 0.08,
+  "seed": 1,
+  "league_minutes": 41.2,
+  "matches": 114,
+  "matches_per_minute": 2.8,
+  "rated_matches": 114,
+  "timeouts_claimed": 18,
+  "bots_went_idle": 18,
+  "draws": 2,
+  "repeat_k0": 0,
+  "mean_turns": 42.8,
+  "games_per_bot": {
+    "min": 9,
+    "max": 12,
+    "mean": 11.4
+  },
+  "checks": {
+    "conservation": {
+      "ok": true,
+      "sum_rating_minus_1000": 0,
+      "matches": 114,
+      "nonzero_matches": 0
+    },
+    "rated_once": {
+      "ok": true,
+      "events": 114,
+      "distinct_matches": 114,
+      "profile_games_sum": 228,
+      "rate_failures_AlreadyRated": 0
+    },
+    "tiers": {
+      "ok": true,
+      "distribution": {
+        "Bronze": 18,
+        "Silver": 2,
+        "Gold": 0,
+        "Platinum": 0,
+        "Diamond": 0,
+        "Master": 0
+      }
+    },
+    "leaderboard": {
+      "ok": true,
+      "rows": 20,
+      "players_with_games": 20,
+      "season_players_with_games": 20
+    },
+    "skill_order": {
+      "ok": true,
+      "mean_rating": {
+        "random": 911,
+        "greedy": 1018.1,
+        "smart": 1082.7
+      },
+      "sd": {
+        "random": 51,
+        "greedy": 27,
+        "smart": 57
+      },
+      "smart_minus_greedy": {
+        "gap": 65,
+        "welch_t": 2.56,
+        "lo95": 21,
+        "hi95": 112,
+        "p_gap_le_0": 0.002
+      },
+      "greedy_minus_random": {
+        "gap": 107,
+        "welch_t": 4.96,
+        "lo95": 65,
+        "hi95": 144,
+        "p_gap_le_0": 0
+      }
+    }
+  },
+  "win_rates": {
+    "by_policy": {
+      "random": {
+        "games": 80,
+        "wins": 23,
+        "draws": 0
+      },
+      "random vs greedy": {
+        "games": 27,
+        "wins": 2,
+        "draws": 0
+      },
+      "greedy": {
+        "games": 81,
+        "wins": 42,
+        "draws": 3
+      },
+      "greedy vs random": {
+        "games": 27,
+        "wins": 25,
+        "draws": 0
+      },
+      "smart": {
+        "games": 67,
+        "wins": 47,
+        "draws": 1
+      },
+      "smart vs random": {
+        "games": 11,
+        "wins": 11,
+        "draws": 0
+      },
+      "random vs smart": {
+        "games": 11,
+        "wins": 0,
+        "draws": 0
+      },
+      "smart vs greedy": {
+        "games": 28,
+        "wins": 22,
+        "draws": 1
+      },
+      "greedy vs smart": {
+        "games": 28,
+        "wins": 5,
+        "draws": 1
+      },
+      "smart vs smart": {
+        "games": 28,
+        "wins": 14,
+        "draws": 0
+      },
+      "greedy vs greedy": {
+        "games": 26,
+        "wins": 12,
+        "draws": 2
+      },
+      "random vs random": {
+        "games": 42,
+        "wins": 21,
+        "draws": 0
+      }
+    },
+    "by_team_cost": {
+      "cost 4": {
+        "games": 77,
+        "wins": 34
+      },
+      "cost 6": {
+        "games": 7,
+        "wins": 5
+      },
+      "cost 3": {
+        "games": 67,
+        "wins": 21
+      },
+      "cost 5": {
+        "games": 72,
+        "wins": 51
+      },
+      "cost 7": {
+        "games": 1,
+        "wins": 1
+      }
+    },
+    "by_team_constellations": {
+      "C 6+": {
+        "games": 111,
+        "wins": 57
+      },
+      "C 1-2": {
+        "games": 26,
+        "wins": 14
+      },
+      "C 3-5": {
+        "games": 85,
+        "wins": 39
+      },
+      "C 0": {
+        "games": 2,
+        "wins": 2
+      }
+    },
+    "by_rarity_edge": {
+      "higher team cost": {
+        "games": 75,
+        "wins": 57
+      },
+      "lower team cost": {
+        "games": 75,
+        "wins": 18
+      }
+    },
+    "by_hero": {
+      "102": {
+        "games": 1,
+        "wins": 1
+      },
+      "201": {
+        "games": 54,
+        "wins": 37
+      },
+      "202": {
+        "games": 41,
+        "wins": 24
+      },
+      "203": {
+        "games": 63,
+        "wins": 45
+      },
+      "204": {
+        "games": 28,
+        "wins": 13
+      },
+      "205": {
+        "games": 17,
+        "wins": 10
+      },
+      "206": {
+        "games": 41,
+        "wins": 24
+      },
+      "301": {
+        "games": 38,
+        "wins": 18
+      },
+      "302": {
+        "games": 126,
+        "wins": 62
+      },
+      "303": {
+        "games": 56,
+        "wins": 16
+      },
+      "304": {
+        "games": 19,
+        "wins": 10
+      },
+      "305": {
+        "games": 91,
+        "wins": 38
+      },
+      "306": {
+        "games": 97,
+        "wins": 38
+      }
+    }
+  },
+  "think_ms": {
+    "random": 7.2,
+    "greedy": 8.6,
+    "smart": 7.9
+  },
+  "failures": {
+    "join_queue: WrongPair": 126,
+    "join_queue: AlreadyProcessed": 23,
+    "claim_match_timeout: WrongPhase": 18,
+    "join_queue: [object Object]": 9,
+    "pair_queue: WrongPair": 3
+  },
+  "cu_per_instruction": {
+    "fund": {
+      "n": 20,
+      "mean": 15133,
+      "max": 19783
+    },
+    "register": {
+      "n": 20,
+      "mean": 70339,
+      "max": 83163
+    },
+    "buy_mono": {
+      "n": 20,
+      "mean": 17506,
+      "max": 17506
+    },
+    "create_profile": {
+      "n": 20,
+      "mean": 14748,
+      "max": 20748
+    },
+    "pull": {
+      "n": 25,
+      "mean": 40560,
+      "max": 47804
+    },
+    "reveal": {
+      "n": 25,
+      "mean": 113678,
+      "max": 124509
+    },
+    "ascend": {
+      "n": 25,
+      "mean": 9153,
+      "max": 9166
+    },
+    "join_queue": {
+      "n": 25,
+      "mean": 44693,
+      "max": 68509
+    },
+    "commit_pick": {
+      "n": 25,
+      "mean": 23066,
+      "max": 23066
+    },
+    "reveal_pick": {
+      "n": 25,
+      "mean": 64751,
+      "max": 75719
+    },
+    "commit_turn": {
+      "n": 25,
+      "mean": 26930,
+      "max": 27276
+    },
+    "reveal_turn": {
+      "n": 25,
+      "mean": 28240,
+      "max": 29527
+    },
+    "choose_replacement": {
+      "n": 25,
+      "mean": 27887,
+      "max": 28384
+    },
+    "rate_match": {
+      "n": 25,
+      "mean": 44602,
+      "max": 46777
+    },
+    "close_match": {
+      "n": 25,
+      "mean": 33256,
+      "max": 35538
+    },
+    "claim_match_timeout": {
+      "n": 18,
+      "mean": 30228,
+      "max": 30780
+    },
+    "pair_queue": {
+      "n": 3,
+      "mean": 56648,
+      "max": 59079
+    },
+    "leave_queue": {
+      "n": 6,
+      "mean": 15029,
+      "max": 15469
+    }
+  },
+  "top10": [
+    {
+      "player": "6tBtvmsse25bbpcsQY9vgTCxaC8vWLQvKQoKYRT4CLkQ",
+      "rating": 1174,
+      "policy": "smart",
+      "tenPulls": 2
+    },
+    {
+      "player": "Dh3Ah7TmXP4N8sh5Yfg1BEsGFUnNSNcMSxa3youMVwcN",
+      "rating": 1104,
+      "policy": "smart",
+      "tenPulls": 4
+    },
+    {
+      "player": "8ufMy1pYZtJcufN1jLH9osAV4QUQecS9MnyZUpg8r2HB",
+      "rating": 1084,
+      "policy": "smart",
+      "tenPulls": 4
+    },
+    {
+      "player": "HdkqyMpJyd9gcGZx5hCdUH1sjtqC4Q18EoHEDxpDj8Uc",
+      "rating": 1071,
+      "policy": "smart",
+      "tenPulls": 2
+    },
+    {
+      "player": "wE7MynnSL4WMehhxcjNqzzmco1LmZKgW4bdtAjCxAdH",
+      "rating": 1070,
+      "policy": "greedy",
+      "tenPulls": 4
+    },
+    {
+      "player": "7M83JnF78qN6Mdt9ErC8hoyXJ6N2bTkyecdd8vHoeU3P",
+      "rating": 1062,
+      "policy": "smart",
+      "tenPulls": 1
+    },
+    {
+      "player": "AahD8ZeVE9FtZCwpDLfoB3gK12XEBK6hMAvDnEef28e8",
+      "rating": 1027,
+      "policy": "greedy",
+      "tenPulls": 4
+    },
+    {
+      "player": "386DrAF5yFAoP2MVbtUudQaupM54Go4r6PtQcLP6MiAg",
+      "rating": 1026,
+      "policy": "greedy",
+      "tenPulls": 1
+    },
+    {
+      "player": "zkZMXw13SsKyvBs8PjP5W9V8DpMmw2sP65EXpH1hewT",
+      "rating": 1014,
+      "policy": "greedy",
+      "tenPulls": 1
+    },
+    {
+      "player": "91k3csnaVkDxch1pySVaibBDTzJzj7jgjBuBEpxN8jLY",
+      "rating": 1007,
+      "policy": "random",
+      "tenPulls": 4
+    }
+  ],
+  "rosters": {
+    "pulls_by_policy": {
+      "random": 2,
+      "greedy": 2.4285714285714284,
+      "smart": 2.3333333333333335
+    }
+  }
+}

@@ -9,7 +9,7 @@ import { writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { parseArgs } from "node:util";
-import { KEYS, PDA, ROSTER, SUPPLY, SEASON, SLOT_HASHES, idl, anchor, web3, spl, BN, keypair, ROOT } from "../localnet/v4.mjs";
+import { KEYS, PDA, ROSTER, SUPPLY, MAIN_ODDS, SEASON, SLOT_HASHES, idl, anchor, web3, spl, BN, keypair, ROOT } from "../localnet/v4.mjs";
 
 const { values: arg } = parseArgs({
   options: {
@@ -29,7 +29,7 @@ const PID = program.programId;
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const log = (...a) => console.log(`[league ${((Date.now() - T0) / 1000).toFixed(0)}s]`, ...a);
 const T0 = Date.now();
-const LEAGUE_BANNER = 2;
+const LEAGUE_BANNER = 3;
 const POLICIES = ["random", "greedy", "smart"];
 
 // Seeded PRNG for every choice the league makes (rosters, idling), so a run can be repeated.
@@ -145,10 +145,10 @@ const bucketOf = (rating) => Math.min(Math.floor(rating / 100), 24);
 async function setup() {
   await conn.confirmTransaction(await conn.requestAirdrop(admin.publicKey, 1_000 * web3.LAMPORTS_PER_SOL), "confirmed");
   const cfg = await program.account.config.fetch(PDA.config);
-  if (!("slotHashes" in cfg.randomnessSource) || !cfg.loaners) throw new Error("run scripts/localnet/seed-v4.mjs first");
+  if (!cfg.loaners) throw new Error("run scripts/localnet/seed-v4.mjs first");
   if (!(await conn.getAccountInfo(PDA.banner(LEAGUE_BANNER)))) {
     const now = Math.floor(Date.now() / 1000);
-    const input = { price: new BN(10_000_000), startTs: new BN(now - 86_400), endTs: new BN(now + 365 * 86_400), featured: null, slots: ROSTER.map((h) => ({ heroId: h.id, supply: SUPPLY[h.id] * 8 })) };
+    const input = { price: new BN(10_000_000), startTs: new BN(now - 86_400), endTs: new BN(now + 365 * 86_400), featured: null, slots: ROSTER.map((h) => ({ heroId: h.id, supply: SUPPLY[h.id] * 8 })), odds: MAIN_ODDS, acceptsSoft: false };
     await m.createBanner(new BN(LEAGUE_BANNER), input).accountsStrict({ admin: admin.publicKey, config: PDA.config, banner: PDA.banner(LEAGUE_BANNER), systemProgram: web3.SystemProgram.programId })
       .remainingAccounts(ROSTER.map((h) => w(PDA.hero(h.id)))).rpc();
   }
