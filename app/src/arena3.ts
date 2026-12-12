@@ -127,10 +127,12 @@ export async function createProfile(w: Wallet, season: Season) {
   return send(w, [ix]);
 }
 
-const WIDEN_SLOTS = 600, EXPIRE_SLOTS = 1500;
+const WIDEN_SLOTS = 300, EXPIRE_SLOTS = 1500;
 type Pools = [QEntry[], QEntry[], QEntry[]];
-const eligible = (a: Pick2, b: QEntry) => !a.player.equals(b.player) && !a.recent.some((r) => r.equals(b.player)) && !b.recent.some((r) => r.equals(a.player));
-type Pick2 = { player: PublicKey; sinceSlot: number; recent: PublicKey[] };
+const eligible = (a: Pick2, b: QEntry) => !a.player.equals(b.player) && !a.recent.some((r) => r.eq(short8(b.player))) && !b.recent.some((r) => r.eq(short8(a.player)));
+/** The first 8 bytes of a key, little-endian: what the program's recent-opponent ring stores. */
+const short8 = (k: PublicKey) => new BN(k.toBytes().slice(0, 8), "le");
+type Pick2 = { player: PublicKey; sinceSlot: number; recent: BN[] };
 /** Port of `ranked::partner`: the oldest live eligible entry of the own bucket, else a neighbour once either side waited WIDEN_SLOTS. */
 export function partner(e: Pick2, pools: Pools, now: number): QEntry | null {
   const live = (p: number) => pools[p].filter((x) => now <= x.sinceSlot + EXPIRE_SLOTS).sort((a, b) => a.sinceSlot - b.sinceSlot);

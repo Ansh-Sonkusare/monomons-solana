@@ -149,7 +149,7 @@ flowchart TD
   Board --> Pay["pay_season_rewards<br/>top 10 at end_ts share the season vault"]
 ```
 
-Ranked matches carry no stake. A rematch of a recent opponent rates at K 0. A match can be rated until the season's grace ends (1 hour after `end_ts`); after that it closes unrated, so the board is final from the grace end. A match between a provisional and an established player uses the established player's K for both sides, so every result nets zero rating.
+Ranked matches carry no stake. A rematch of anyone from your last 32 opponents rates at K 0. A match can be rated until the season's grace ends (1 hour after `end_ts`); after that it closes unrated, so the board is final from the grace end. A match between a provisional and an established player uses the established player's K for both sides, so every result nets zero rating. If the result would raise the established side, it settles at half that K. Your shown tier rises as soon as you cross a line and drops only once you are 25 points under it. See docs/RANKED-TUNING.md.
 
 ### MONO, USDC and Stardust
 
@@ -247,7 +247,7 @@ The numbers below are the ones the program is seeded with. `scripts/localnet/v4.
 | Stardust | `claim_missions` pays 200 once per 30 days. A PvE win pays 4 to 30 by enemy, at most 100 per wallet per 30 days. Only the main banner accepts it. Heroes it summons are soulbound: they battle, ascend and fuse, but can't be listed. |
 | Fuse | A duplicate pays 9, 28 or 280 shards for a 3-star, 4-star or 5-star. |
 | Cosmetics | Three, priced in MONO, shards or both. |
-| Ranked | Cost cap of 7 per team of three (3-star 1, 4-star 2, 5-star 3). One ban. Up to six heroes brought. Rating starts at 1,000. Tiers at 1,100, 1,300, 1,500, 1,700 and 1,900. |
+| Ranked | Cost cap of 7 per team of three (3-star 1, 4-star 2, 5-star 3). One ban. Up to six heroes brought. Rating starts at 1,000. Tiers at 925, 1,015, 1,100, 1,180 and 1,300. |
 
 Only `buy_mono` touches USDC, so the treasury's USDC is the program's whole income. Every other MONO movement is a sink or a transfer, and the fuzz tests check that MONO supply equals purchases minus burns after every action.
 

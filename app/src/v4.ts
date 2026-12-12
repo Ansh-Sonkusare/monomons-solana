@@ -146,13 +146,13 @@ const toSnap = (s: any): Snap => ({ heroId: s.heroId, element: variant(s.element
 export const TIERS = ["Bronze", "Silver", "Gold", "Platinum", "Diamond", "Master"] as const;
 export type Tier = (typeof TIERS)[number];
 /** The program's `rating::tier`. */
-export const tierOf = (r: number): Tier => TIERS[r < 1100 ? 0 : r < 1300 ? 1 : r < 1500 ? 2 : r < 1700 ? 3 : r < 1900 ? 4 : 5];
-export const PROVISIONAL_GAMES = 20;
-export const RATING_BUCKETS = 25;
-export const bucketOf = (rating: number) => Math.min(Math.floor(rating / 100), RATING_BUCKETS - 1);
+export const tierOf = (r: number): Tier => TIERS[r < 925 ? 0 : r < 1015 ? 1 : r < 1100 ? 2 : r < 1180 ? 3 : r < 1300 ? 4 : 5];
+export const PROVISIONAL_GAMES = 10;
+export const RATING_BUCKETS = 6;
+export const bucketOf = (rating: number) => Math.min(Math.max(Math.floor((rating - 800) / 100), 0), RATING_BUCKETS - 1);
 export type Season = { id: number; startTs: number; endTs: number };
-export type Profile = { pk: PublicKey; player: PublicKey; rating: number; peak: number; games: number; wins: number; losses: number; draws: number; recent: PublicKey[]; nonce: BN; queued: boolean; activeMatch: PublicKey | null };
-export type QEntry = { player: PublicKey; sinceSlot: number; recent: PublicKey[]; rating: number; bring: PublicKey[] };
+export type Profile = { pk: PublicKey; player: PublicKey; rating: number; peak: number; games: number; wins: number; losses: number; draws: number; recent: BN[]; tierHeld: number; nonce: BN; queued: boolean; activeMatch: PublicKey | null };
+export type QEntry = { player: PublicKey; sinceSlot: number; recent: BN[]; rating: number; bring: PublicKey[] };
 export type Queue = { pk: PublicKey; bucket: number; entries: QEntry[] };
 export type Row = { player: PublicKey; rating: number };
 

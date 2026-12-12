@@ -64,7 +64,7 @@ export function CommitFlow() {
   );
 }
 
-const FROM = [1000, 1100, 1300, 1500, 1700, 1900];
+const FROM = [1000, 925, 1015, 1100, 1180, 1300];
 export function TierStrip() {
   return (
     <ul className="ob-tiers" aria-label="Ranked tiers">

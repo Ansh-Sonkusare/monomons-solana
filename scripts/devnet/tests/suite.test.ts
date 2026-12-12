@@ -432,7 +432,7 @@ test("a staked direct 3v3 match runs by commit-reveal to a settlement that pays 
 });
 
 test("a ranked match pairs two queued players, rates once, and conserves rating", async () => {
-  const season = 1, bucketOf = (r: number) => Math.min(Math.floor(r / 100), 24);
+  const season = 1, bucketOf = (r: number) => Math.min(Math.max(Math.floor((r - 800) / 100), 0), 5);
   const rank = (w: PublicKey) => PDA.rank(season, w);
   for (const p of [A, B]) await send([await m.createProfile().accountsStrict({ player: p.publicKey, season: PDA.season(season), profile: rank(p.publicKey), previous: PDA.rank((season + 65535) % 65536, p.publicKey), systemProgram: TOKEN.systemProgram }).instruction()], [p]);
   const prof = async (w: PublicKey) => acct("rankedProfile").fetch(rank(w));
